@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function teacherDoc() { return /databases/$(database)/documents/config/teacher; }
+    function isTeacher() { return signed() && exists(teacherDoc()) && get(teacherDoc()).data.uid == request.auth.uid; }
+    function myDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function approvedIn(c) { return signed() && exists(myDoc()) && get(myDoc()).data.status == 'approved' && get(myDoc()).data.classId == c; }
+
+    // מי המורה. הראשון שנרשם כמורה נקבע, ואי אפשר לשנות אחר כך.
+    match /config/teacher {
+      allow read: if true;
+      allow create: if signed() && !exists(teacherDoc()) && request.resource.data.uid == request.auth.uid;
+      allow update: if isTeacher() && request.resource.data.uid == resource.data.uid;
+    }
+    // כיתות: כל מי שמחובר יכול לחפש כיתה לפי קוד, רק המורה משנה.
+    match /classes/{id} {
+      allow read: if signed();
+      allow write: if isTeacher();
+    }
+    // תלמידים: נרשמים כ"ממתין", רק המורה מאשר ומעדכן ניקוד.
+    match /users/{uid} {
+      allow read: if isTeacher()
+        || (signed() && request.auth.uid == uid)
+        || (resource.data.status == 'approved' && approvedIn(resource.data.classId));
+      allow create: if signed() && request.auth.uid == uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.points == 0
+        && request.resource.data.keys().hasOnly(['name', 'username', 'classId', 'status', 'points', 'at']);
+      allow update: if isTeacher();
+      allow delete: if isTeacher() || (signed() && request.auth.uid == uid && resource.data.status != 'approved');
+    }
+    // שלבים ותרגולים: התלמיד רואה רק מה שהמורה פתח לכיתה שלו.
+    match /stages/{id} {
+      allow read: if isTeacher() || (resource.data.open == true && approvedIn(resource.data.classId));
+      allow write: if isTeacher();
+    }
+    match /exercises/{id} {
+      allow read: if isTeacher() || (resource.data.open == true && approvedIn(resource.data.classId));
+      allow write: if isTeacher();
+    }
+    // פתרונות לדוגמה: רק המורה.
+    match /keys/{id} {
+      allow read, write: if isTeacher();
+    }
+    // הגשות: התלמיד מגיש ורואה רק את שלו. רק המורה נותן ציון ומשוב.
+    match /subs/{id} {
+      allow read: if isTeacher() || (signed() && resource.data.uid == request.auth.uid);
+      allow create: if signed() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && approvedIn(request.resource.data.classId)
+        && request.resource.data.keys().hasOnly(['uid', 'exerciseId', 'classId', 'understanding', 'plan', 'code', 'status', 'attempt', 'at']);
+      allow update, delete: if isTeacher();
+    }
+  }
+}
