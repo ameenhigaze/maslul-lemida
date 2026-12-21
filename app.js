@@ -114,7 +114,8 @@ function vNotConfigured() {
 function vJoin() {
   const p = S.profile;
   band([], 'הצטרפות לכיתה', p?.status === 'rejected' ? 'המורה לא אישר את הבקשה. בדקו את הקוד ונסו שוב.' : 'הכניסו את קוד הכיתה שקיבלתם מהמורה.', null, '<button class="btn ghost" data-act="logout">יציאה</button>');
-  return `<div class="auth"><form class="card" data-form="join"><label for="j-code">קוד הכיתה</label><input id="j-code" class="code" autocapitalize="characters" autocorrect="off" spellcheck="false" required><div class="acts"><button class="btn or wide">שליחת בקשה</button></div><div class="status" role="alert"></div></form></div>`;
+  return `<div class="auth"><form class="card" data-form="join"><label for="j-code">קוד הכיתה</label><input id="j-code" class="code" autocapitalize="characters" autocorrect="off" spellcheck="false" required><div class="acts"><button class="btn or wide">שליחת בקשה</button></div><div class="status" role="alert"></div></form>
+    ${teacherInfo === null && !p ? `<div class="card"><b>זה חשבון המורה?</b><p class="mute" style="margin:4px 0 10px">עוד לא הוגדר מורה באפליקציה. אם פתחת את החשבון הזה בתור מורה, הגדר אותו כאן.</p><label for="t-name">השם שלך</label><input id="t-name" autocomplete="name"><div class="acts"><button class="btn wide" data-act="claimTeacher">הגדר אותי כמורה</button></div><div class="status" id="t-status" role="alert"></div></div>` : ''}</div>`;
 }
 function vWaiting() {
   band([], 'ממתין לאישור המורה', `שלום ${S.profile.name}. הבקשה להצטרף ל${S.myClass?.name || 'כיתה'} נשלחה.`, null, '<button class="btn ghost" data-act="logout">יציאה</button>');
@@ -310,6 +311,9 @@ const A = {
   async logout() { await signOut(auth); location.hash = 'login'; },
   async approve(id) { await updateDoc(doc(db, 'users', id), { status: 'approved', approvedAt: Date.now() }); toast('אושר'); },
   async reject(id) { await updateDoc(doc(db, 'users', id), { status: 'rejected' }); toast('נדחה'); },
+  async claimTeacher(_, b) { const name = val('t-name'), st = document.getElementById('t-status'); if (!name) { st.textContent = 'כתוב את השם שלך'; return; } b.disabled = true;
+    try { await setDoc(doc(db, 'config', 'teacher'), { uid: auth.currentUser.uid, name, username: auth.currentUser.email.split('@')[0] }); location.hash = 'home'; location.reload(); }
+    catch (e) { b.disabled = false; st.textContent = 'לא הצלחתי: ' + (e.code || e.message); } },
   async cancelJoin() { await deleteDoc(doc(db, 'users', auth.currentUser.uid)); },
   async setName(_, b) { const name = val('n-name'); if (!name) return; pendingName = { name, username: auth.currentUser.email.split('@')[0] }; closeSheet(); try { await requestJoin(b.dataset.code, pendingName.name, pendingName.username); } catch { toast('לא מצאתי כיתה עם הקוד הזה.'); } },
   copyInvite(id) { copy(inviteText(find('classes', id))); },
