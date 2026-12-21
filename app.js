@@ -86,7 +86,8 @@ function vLogin() {
   return `<div class="auth"><form class="card" data-form="login"><h2>כניסה</h2>
     <label for="l-user">שם משתמש</label><input id="l-user" class="code" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
     <label for="l-pass">סיסמה</label><input id="l-pass" type="password" autocomplete="current-password" required>
-    <div class="acts"><button class="btn or wide">כניסה</button></div><div class="status" role="alert"></div></form>
+    <div class="acts"><button class="btn or wide">כניסה</button></div><div class="status" role="alert"></div>
+    <button type="button" class="link" data-act="forgot">שכחתי שם משתמש או סיסמה</button></form>
     <div class="card"><b>תלמיד חדש?</b><p class="mute" style="margin:4px 0 10px">צריך את קוד הכיתה מהמורה.</p><a class="btn ghost wide" href="#signup">הרשמה</a></div>
     ${teacherInfo === null ? `<div class="card"><b>המורה עוד לא נרשם.</b><p class="mute" style="margin:4px 0 10px">החשבון הראשון שנפתח כאן הוא חשבון המורה.</p><a class="btn wide" href="#setup">פתיחת חשבון מורה</a></div>` : ''}
     ${installTip()}</div>`;
@@ -180,7 +181,9 @@ function vTeacherHome() {
     ${toReview.length ? `<section class="sec"><h2>הגשות שממתינות לך</h2><div class="card">${toReview.slice(0, 8).map(subRowTeacher).join('')}</div></section>` : ''}
     <section class="sec"><h2>הכיתות שלי</h2>${[...S.classes].sort(byOrder).map(c => `<a class="card row" href="#c-${esc(c.id)}"><div class="grow"><b style="font-size:19px">${esc(c.name)}</b><br><small>${esc(c.topic || '')} · ${classStudents(c.id).length} תלמידים · קוד <span dir="ltr">${esc(c.code)}</span></small></div>${S.users.some(u => u.classId === c.id && u.status === 'pending') ? '<span class="pill mid">בקשות חדשות</span>' : ''}</a>`).join('') || '<div class="card empty">אין עדיין כיתות. צור כיתה, ותקבל קוד שאותו שולחים לתלמידים.</div>'}</section>`;
 }
-function reqRow(u) { const c = find('classes', u.classId); return `<div class="row"><div class="grow"><b>${esc(u.name)}</b><br><small><span dir="ltr">@${esc(u.username)}</span> · ${esc(c?.name || '')} · ${date(u.at)}</small></div><button class="btn or sm" data-act="approve" data-id="${esc(u.id)}">אישור</button><button class="btn ghost sm" data-act="reject" data-id="${esc(u.id)}">דחייה</button></div>`; }
+const sameName = (a, b) => a.trim().replace(/\s+/g, ' ') === b.trim().replace(/\s+/g, ' ');
+function reqRow(u) { const c = find('classes', u.classId), olds = classStudents(u.classId), twin = olds.find(o => sameName(o.name, u.name));
+  return `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(u.name)}</b><br><small><span dir="ltr">@${esc(u.username)}</span> · ${esc(c?.name || '')} · ${date(u.at)}</small>${twin ? `<br><small class="pill mid">אולי שכח סיסמה? יש כבר תלמיד בשם הזה</small>` : ''}</div><button class="btn or sm" data-act="approve" data-id="${esc(u.id)}">אישור</button>${olds.length ? `<button class="btn sm" data-act="recover" data-id="${esc(u.id)}">שחזור</button>` : ''}<button class="btn ghost sm" data-act="reject" data-id="${esc(u.id)}">דחייה</button></div>`; }
 function subRowTeacher(u) { const s = find('users', u.uid), e = find('exercises', u.exerciseId); return `<a class="row" href="#r-${esc(u.id)}"><div class="grow"><b>${esc(s?.name || 'תלמיד')}</b> · ${esc(e?.title || 'תרגיל')}<div class="chips">${(u.errors || []).slice(0, 3).map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div><small>${date(u.at)}${u.attempt > 1 ? ` · ניסיון ${u.attempt}` : ''}</small></div>${scorePill(u)}</a>`; }
 
 function vClass(c) {
@@ -310,6 +313,18 @@ const A = {
   tab(id) { tab = id; render(); },
   async logout() { await signOut(auth); location.hash = 'login'; },
   async approve(id) { await updateDoc(doc(db, 'users', id), { status: 'approved', approvedAt: Date.now() }); toast('אושר'); },
+  forgot() { openSheet('שכחתי שם משתמש או סיסמה', `<p><b>שכחתי את שם המשתמש</b><br>פנו למורה. המורה רואה את שם המשתמש שלכם ברשימת הכיתה.</p>
+    <p><b>שכחתי את הסיסמה</b></p><ol style="padding-inline-start:20px;margin:0 0 12px"><li>לחצו "הרשמה" ופתחו חשבון חדש עם <b>שם משתמש חדש</b>.</li><li>כתבו את <b>אותו שם מלא</b> שהיה לכם, ואת קוד הכיתה.</li><li>בקשו מהמורה לבחור "שחזור". כל הנקודות והתשובות שלכם יעברו לחשבון החדש.</li></ol>
+    <div class="acts"><a class="btn or wide" href="#signup" data-act="closeForgot">להרשמה</a></div>`); },
+  closeForgot() { sheet.hidden = true; sbody.innerHTML = ''; location.hash = 'signup'; },
+  recover(id) { const u = find('users', id), olds = classStudents(u.classId), twin = olds.find(o => sameName(o.name, u.name));
+    openSheet('שחזור חשבון', `<p class="mute" style="margin-top:0"><b>${esc(u.name)}</b> <span dir="ltr">@${esc(u.username)}</span> פתח חשבון חדש. בחר את החשבון הישן שלו. הנקודות והתשובות יעברו לחשבון החדש, והחשבון הישן ייסגר.</p>
+      ${[...olds].sort((a, b) => (b === twin) - (a === twin)).map(o => `<button class="row" style="width:100%;text-align:start;background:none;border:0;border-bottom:1px solid #e3edf5;font:inherit;cursor:pointer" data-act="doRecover" data-id="${esc(id)}" data-from="${esc(o.id)}"><div class="grow"><b>${esc(o.name)}</b>${o === twin ? ' <span class="pill mid">אותו שם</span>' : ''}<br><small dir="ltr" style="display:inline-block">@${esc(o.username)}</small></div><span class="pill">${o.points || 0} נק'</span></button>`).join('')}`); },
+  async doRecover(id, b) { if (!sure(b)) return; const from = b.dataset.from, old = find('users', from), batch = writeBatch(db);
+    S.subs.filter(x => x.uid === from).forEach(x => { batch.update(doc(db, 'subs', x.id), { uid: id }); x.uid = id; });
+    batch.update(doc(db, 'users', id), { status: 'approved', approvedAt: Date.now(), points: old.points || 0, recoveredFrom: old.username });
+    batch.update(doc(db, 'users', from), { status: 'merged', mergedInto: id });
+    await batch.commit(); await recalcPoints(id); closeSheet(); toast('החשבון שוחזר. התלמיד יכול להמשיך מאיפה שעצר'); },
   async reject(id) { await updateDoc(doc(db, 'users', id), { status: 'rejected' }); toast('נדחה'); },
   async claimTeacher(_, b) { const name = val('t-name'), st = document.getElementById('t-status'); if (!name) { st.textContent = 'כתוב את השם שלך'; return; } b.disabled = true;
     try { await setDoc(doc(db, 'config', 'teacher'), { uid: auth.currentUser.uid, name, username: auth.currentUser.email.split('@')[0] }); location.hash = 'home'; location.reload(); }
