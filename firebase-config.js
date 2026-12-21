@@ -8,4 +8,4 @@ export const firebaseConfig = {
 };
 
 // מודלים של Gemini למשוב AI, לפי סדר העדפה. אם הראשון לא זמין, האפליקציה עוברת לבא.
-export const aiModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+export const aiModels = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];

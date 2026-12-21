@@ -1,7 +1,7 @@
 // משוב AI דרך Firebase AI Logic (Gemini). אם ה-AI לא מופעל בפרויקט, הפונקציות זורקות שגיאה והאפליקציה ממשיכה בלעדיו.
 import { getAI, getGenerativeModel, GoogleAIBackend } from './vendor/firebase.js';
 
-let ai = null, models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+let ai = null, models = ['gemini-flash-latest', 'gemini-3.5-flash-lite'];
 export function initAI(app, list) { if (list?.length) models = list; try { ai = getAI(app, { backend: new GoogleAIBackend() }); } catch (e) { console.warn('AI init', e); } }
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -10,18 +10,21 @@ function parse(text) {
   const m = String(text).match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]);
   throw new Error('bad-json');
 }
-export async function askJSON(prompt, { prefer = 0 } = {}) {
+export async function askJSON(prompt) {
   if (window.__aiStub) return window.__aiStub(prompt);
   if (!ai) throw new Error('ai-off');
   let last;
-  for (const name of [...models.slice(prefer), ...models.slice(0, prefer)]) {
-    const model = getGenerativeModel(ai, { model: name, generationConfig: { responseMimeType: 'application/json', temperature: 0.3 } });
-    for (let t = 0; t < 3; t++) {
+  // כמה סבבים על כל המודלים: אם מודל עמוס, עוברים מיד לבא; מודל שלא קיים יוצא מהרשימה.
+  for (let round = 0; round < 3; round++) {
+    for (const name of [...models]) {
+      const model = getGenerativeModel(ai, { model: name, generationConfig: { responseMimeType: 'application/json', temperature: 0.3 } });
       try { const r = await model.generateContent(prompt); return parse(r.response.text()); }
       catch (e) { last = e; const s = String(e?.message || e);
-        if (/429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|overloaded/i.test(s)) { await wait(3000 * (t + 1) + Math.random() * 2000); continue; }
-        break; }
+        if (/404|NOT_FOUND|no longer available|not found/i.test(s) && models.length > 1) { models = models.filter(m => m !== name); continue; }
+        if (/429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|overloaded/i.test(s)) continue;
+        throw e; }
     }
+    await wait(2500 * (round + 1) + Math.random() * 1500);
   }
   throw last || new Error('ai-failed');
 }
