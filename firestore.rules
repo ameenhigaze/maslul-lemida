@@ -13,6 +13,11 @@ service cloud.firestore {
       allow create: if signed() && !exists(teacherDoc()) && request.resource.data.uid == request.auth.uid;
       allow update: if isTeacher() && request.resource.data.uid == resource.data.uid;
     }
+    // נושא ההתראות לטלפון של המורה (ntfy). התלמידים צריכים אותו כדי לשלוח התראה כשהם מגישים.
+    match /config/notify {
+      allow read: if signed();
+      allow write: if isTeacher();
+    }
     // כיתות: כל מי שמחובר יכול לחפש כיתה לפי קוד, רק המורה משנה.
     match /classes/{id} {
       allow read: if signed();
@@ -49,8 +54,16 @@ service cloud.firestore {
       allow create: if signed() && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
         && approvedIn(request.resource.data.classId)
-        && request.resource.data.keys().hasOnly(['uid', 'exerciseId', 'classId', 'understanding', 'plan', 'code', 'status', 'attempt', 'at']);
-      allow update, delete: if isTeacher();
+        && request.resource.data.keys().hasOnly(['uid', 'exerciseId', 'classId', 'understanding', 'plan', 'code', 'status', 'attempt', 'at', 'type', 'answer', 'selfScore', 'secs', 'pasted', 'typed']);
+      // התלמיד יכול רק להוסיף להגשה שלו את המשוב המיידי של ה-AI, לפני שהמורה בדק.
+      allow update: if isTeacher()
+        || (signed() && resource.data.uid == request.auth.uid && resource.data.status == 'pending'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aiFeedback']));
+      allow delete: if isTeacher();
+    }
+    // הערות ה-AI למורה (ציון מוצע וחשד לשימוש ב-AI): רק המורה.
+    match /notes/{id} {
+      allow read, write: if isTeacher();
     }
   }
 }

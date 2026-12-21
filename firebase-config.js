@@ -6,3 +6,6 @@ export const firebaseConfig = {
   projectId: "maslul-1b3c9",
   appId: "1:771545153681:web:3c86cccfa0bfe5f3163f30"
 };
+
+// מודלים של Gemini למשוב AI, לפי סדר העדפה. אם הראשון לא זמין, האפליקציה עוברת לבא.
+export const aiModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];

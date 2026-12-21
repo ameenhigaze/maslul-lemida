@@ -89,3 +89,26 @@ textarea.code{min-height:170px;background:#0f2033;color:#e6f0f8;border-color:#0f
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 .link { display: block; margin: 12px auto 0; background: none; border: 0; color: #1f6fa8; font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer; padding: 6px; }
+
+/* auto exercises + AI */
+.opts{display:grid;gap:8px;margin:12px 0}
+.opt{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:48px;padding:10px 14px;text-align:start;font:inherit;cursor:pointer}
+.opt[aria-pressed=true]{border-color:var(--ink);background:var(--soft);font-weight:600}
+.lines{display:grid;gap:6px;margin:8px 0;direction:ltr}
+.line{border:1.5px solid #29415c;background:#0f2033;color:#e6f0f8;border-radius:10px;min-height:44px;padding:8px 12px;text-align:left;font:14px/1.4 ui-monospace,Consolas,monospace;cursor:pointer;white-space:pre-wrap}
+.line[aria-pressed=true]{border-color:var(--or);background:#3a2410}
+.line.picked{background:#173a2c;border-color:var(--ok)}
+.lines .ph{border:1.5px dashed var(--line);border-radius:10px;padding:10px;color:var(--mute);text-align:center;direction:rtl}
+pre.code input.blank{display:inline-block;width:auto;min-height:0;height:auto;margin:0 2px;box-shadow:none;outline-offset:1px;font:inherit;background:#fff;color:#10223a;border:0;border-bottom:2px solid var(--or);border-radius:4px;padding:1px 4px;min-width:3ch;max-width:100%}
+pre.code input.blank.good{border-bottom-color:var(--ok);background:#dff5ec}
+pre.code input.blank.wrong{border-bottom-color:var(--bad);background:#fde8e6}
+.res{border-radius:14px;padding:12px 14px;margin:12px 0;font-size:16px}
+.res.good{background:#dff5ec;color:#0c5a40}.res.wrong{background:#fde8e6;color:#8a1c14}
+.ai{border:1.5px solid #b9dcf2;background:linear-gradient(180deg,#f2f9fe,#fff)}
+.ai h3{margin:0 0 6px;font-size:17px}
+.ai p{margin:6px 0}
+.warn{background:#fff1e6;border:1.5px solid #ffc999;border-radius:14px;padding:12px 14px;margin-bottom:14px}
+.warn.high{background:#fde8e6;border-color:#f3a59f}
+.kind{font-size:12px;font-weight:600;color:var(--ord);background:#fff1e6;border-radius:99px;padding:1px 8px;margin-inline-start:6px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--sky);border-top-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-inline-end:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
