@@ -21,7 +21,7 @@ export async function askJSON(prompt) {
       try { const r = await model.generateContent(prompt); return parse(r.response.text()); }
       catch (e) { last = e; const s = String(e?.message || e);
         if (/404|NOT_FOUND|no longer available|not found/i.test(s) && models.length > 1) { models = models.filter(m => m !== name); continue; }
-        if (/429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|overloaded/i.test(s)) continue;
+        if (/429|RESOURCE_EXHAUSTED|503|504|UNAVAILABLE|overloaded|DEADLINE|Deadline|timed? ?out/i.test(s)) continue;
         throw e; }
     }
     await wait(2500 * (round + 1) + Math.random() * 1500);
@@ -106,7 +106,7 @@ export function lessonPrompt({ topic, learned, notes }) {
 ${notes ? `הערות של המורה: ${String(notes).slice(0, 500)}\n` : ''}אחר כך כתוב 2 שאלות תרגול על הנושא, מהקלה לקשה. סוגים אפשריים:
 - "choice": שאלה אמריקאית. בשדה opts: כל תשובה בשורה, וכוכבית * בתחילת התשובה הנכונה היחידה.
 - "output": "מה יודפס?". בשדה code: קוד C# קצר. בשדה out: הפלט המדויק, כל שורה בשורה.
-- "blank": השלמת חסר. בשדה code: קוד שבו כל חלק חסר בתוך [[ ]], ותשובות נכונות נוספות מופרדות ב-|, למשל [[i++|i += 1]].
+- "blank": השלמת חסר. בשדה code: קוד שבו כל חלק חסר בתוך [[ ]], ותשובות נכונות נוספות מופרדות ב-|, למשל [[i++|i += 1]]. בתוך [[ ]] רק החלק החסר עצמו, בלי ; בסוף.
 - "code": התלמיד כותב קוד קצר. בשדה code: פתרון לדוגמה.
 לכל שאלה כתוב explain: הסבר של דרך הפתרון שלב אחרי שלב, שיוצג לתלמיד אם טעה.
 כתוב הכל בעברית. קוד ושמות פקודות באנגלית.
