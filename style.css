@@ -112,3 +112,16 @@ pre.code input.blank.wrong{border-bottom-color:var(--bad);background:#fde8e6}
 .kind{font-size:12px;font-weight:600;color:var(--ord);background:#fff1e6;border-radius:99px;padding:1px 8px;margin-inline-start:6px}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--sky);border-top-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-inline-end:6px}
 @keyframes sp{to{transform:rotate(360deg)}}
+
+/* lessons */
+.lesson{line-height:1.7}
+.lesson h3{font-size:18px;margin:16px 0 6px}
+.lesson h3:first-child{margin-top:0}
+.lesson p{margin:6px 0}
+.lesson ul{margin:6px 0;padding-inline-start:22px}
+.lesson code,.q code{direction:ltr;unicode-bidi:isolate;background:#e4eef6;border-radius:6px;padding:0 5px;font:14px ui-monospace,Consolas,monospace}
+.checks{display:grid;gap:6px}
+.check{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;min-height:46px;cursor:pointer;background:var(--card);margin:0}
+.check input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--ink)}
+.check:has(input:checked){border-color:var(--ink);background:var(--soft)}
+[data-qb] select{margin:6px 0}

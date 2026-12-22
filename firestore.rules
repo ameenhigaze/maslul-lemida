@@ -61,6 +61,19 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aiFeedback']));
       allow delete: if isTeacher();
     }
+    // נושאים ללמידה אישית: התלמיד רואה רק נושא שהמורה שלח אליו.
+    match /lessons/{id} {
+      allow read: if isTeacher() || (signed() && request.auth.uid in resource.data.assigned);
+      allow write: if isTeacher();
+    }
+    // ההתקדמות של תלמיד בנושא: התלמיד כותב רק את שלו.
+    match /lessonRuns/{id} {
+      allow read: if isTeacher() || (signed() && resource.data.uid == request.auth.uid);
+      allow create, update: if signed() && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.lessonId + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'lessonId', 'classId', 'read', 'res', 'at']);
+      allow delete: if isTeacher();
+    }
     // הערות ה-AI למורה (ציון מוצע וחשד לשימוש ב-AI): רק המורה.
     match /notes/{id} {
       allow read, write: if isTeacher();
