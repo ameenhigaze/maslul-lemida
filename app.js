@@ -630,7 +630,7 @@ function vLessonsTab(c) {
   return `<p class="mute" style="margin-top:0">נושא הוא הסבר מלא ושאלות תרגול, שאתה שולח רק לתלמידים שבחרת.</p>
     <div class="card">${ls.map(l => { const done = (l.assigned || []).filter(u => lessonStatus(l, u).done).length;
       return `<a class="row" href="#n-${esc(l.id)}"><div class="grow"><b>${esc(l.title)}</b><br><small>${(l.assigned || []).length} תלמידים · ${done} סיימו · ${(l.qs || []).length} שאלות</small></div></a>`; }).join('') || '<div class="empty">אין עדיין נושאים.</div>'}</div>
-    <div class="acts"><button class="btn or" data-act="lessonForm" data-id="${esc(c.id)}">נושא חדש</button></div>`;
+    <div class="acts"><button class="btn or" data-act="lessonForm" data-id="${esc(c.id)}">נושא חדש</button>${ls.length ? `<button class="btn" data-act="bulkAssign" data-id="${esc(c.id)}">שליחת כמה נושאים לכמה תלמידים</button>` : ''}</div>`;
 }
 function vLessonT(l) {
   const c = find('classes', l.classId), studs = classStudents(l.classId), as = new Set(l.assigned || []);
@@ -755,6 +755,15 @@ Object.assign(A, {
     for (const l of classLessons(s.classId)) { const has = (l.assigned || []).includes(uid); if (has === on.has(l.id)) continue; n++;
       batch.update(doc(db, 'lessons', l.id), { assigned: on.has(l.id) ? [...(l.assigned || []), uid] : (l.assigned || []).filter(x => x !== uid) }); }
     try { await batch.commit(); closeSheet(); toast(n ? 'עודכן' : 'לא היה שינוי'); } catch (err) { setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השמירה נכשלה.'); } },
+  bulkAssign(cid) { const ls = classLessons(cid);
+    openSheet('שליחת נושאים לתלמידים', `<label>1. בחר נושאים</label><div class="checks">${ls.map(l => `<label class="check"><input type="checkbox" name="ls" value="${esc(l.id)}"><span>${esc(l.title)}</span></label>`).join('')}</div>
+      <label style="margin-top:14px">2. בחר תלמידים</label>${studentPicker(cid, new Set())}
+      <p class="mute">כל תלמיד שתבחר יקבל את כל הנושאים שסימנת. תלמידים שכבר קיבלו נושא לא יושפעו.</p>
+      <div class="acts"><button class="btn or" data-act="saveBulk" data-id="${esc(cid)}">שליחה</button></div><div class="status" role="alert"></div>`); },
+  async saveBulk(cid) { const lids = [...sbody.querySelectorAll('input[name=ls]:checked')].map(i => i.value), us = pickedStudents();
+    if (!lids.length || !us.length) return setStatus('בחר לפחות נושא אחד ותלמיד אחד.');
+    const batch = writeBatch(db); for (const id of lids) { const l = find('lessons', id); batch.update(doc(db, 'lessons', id), { assigned: [...new Set([...(l.assigned || []), ...us])] }); }
+    try { await batch.commit(); closeSheet(); toast(`${lids.length} נושאים נשלחו ל-${us.length} תלמידים`); } catch (err) { setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השליחה נכשלה.'); } },
   lessonQ(lid, b) { const l = find('lessons', lid), i = +b.dataset.q, q = l.qs[i];
     if (q.type === 'code') return solveLessonCode(l, i);
     solveAuto({ ...q, id: lid + ':' + i, title: `${l.title} · שאלה ${i + 1}`, question: q.prompt, points: 0 }, { lesson: true, tries: () => runOf(lid, auth.currentUser.uid)?.res?.['q' + i]?.tries || 0, onSave: (_, r) => saveRun(l, i, r.detail.ok) }); }
