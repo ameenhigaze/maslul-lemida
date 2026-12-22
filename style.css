@@ -125,3 +125,9 @@ pre.code input.blank.wrong{border-bottom-color:var(--bad);background:#fde8e6}
 .check input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--ink)}
 .check:has(input:checked){border-color:var(--ink);background:var(--soft)}
 [data-qb] select{margin:6px 0}
+.lesson .fig{margin:12px 0}
+.lesson .fig svg{display:block;width:100%;max-width:440px;height:auto;margin:0 auto;background:#fff;border:1px solid #e3ebf3;border-radius:12px;padding:6px}
+.subj{font-size:16px;margin:16px 0 6px;color:#12233a}
+.numrow{display:flex;align-items:center;gap:10px}
+.numrow input{flex:1;font-size:20px;text-align:left}
+.numrow b{font-size:18px;min-width:2ch}

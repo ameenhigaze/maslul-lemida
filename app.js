@@ -1,9 +1,10 @@
 import { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator,
   getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, connectFirestoreEmulator, getDocs } from './vendor/firebase.js';
 import * as CFG from './firebase-config.js';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade } from './kinds.js';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js';
 import { COURSES } from './courses.js';
-import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt } from './ai.js';
+import { FIGS } from './figs.js';
+import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt } from './ai.js';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -53,8 +54,9 @@ function md(t) {
     return part.split(/\n{2,}/).map(block => { const lines = block.split('\n').filter(l => l.trim()); if (!lines.length) return '';
       let out = '', list = [];
       const flush = () => { if (list.length) { out += `<ul>${list.map(x => `<li>${inline(x)}</li>`).join('')}</ul>`; list = []; } };
-      for (const l of lines) { const m = l.match(/^\s*[-*•]\s+(.*)/), h = l.match(/^#{1,4}\s+(.*)/);
-        if (m) list.push(m[1]); else { flush(); out += h ? `<h3>${inline(h[1])}</h3>` : `<p>${inline(l)}</p>`; } }
+      for (const l of lines) { const m = l.match(/^\s*[-*•]\s+(.*)/), h = l.match(/^#{1,4}\s+(.*)/), fg = l.match(/^\[\[fig:(\w+)\]\]$/);
+        if (fg) { flush(); out += FIGS[fg[1]] ? `<div class="fig">${FIGS[fg[1]]}</div>` : ''; }
+        else if (m) list.push(m[1]); else { flush(); out += h ? `<h3>${inline(h[1])}</h3>` : `<p>${inline(l)}</p>`; } }
       flush(); return out; }).join('');
   }).join('');
 }
@@ -583,6 +585,7 @@ function solveAuto(e, opt = {}) {
     if (e.type === 'choice') return `<div class="opts">${e.items.map((o, i) => `<button class="opt" data-act="autoPick" data-id="${i}" aria-pressed="${st.pick === i}">${esc(o)}</button>`).join('')}</div>`;
     if (e.type === 'bug') return `<p class="mute" style="margin:10px 0 4px">לחצו על השורה שיש בה באג:</p><div class="lines">${e.items.map((l, i) => `<button class="line" data-act="autoPick" data-id="${i}" aria-pressed="${st.pick === i}">${esc(l) || ' '}</button>`).join('')}</div>`;
     if (e.type === 'output') return `<pre class="code">${esc(e.code)}</pre><label for="a-out">מה יודפס?</label><textarea id="a-out" class="code" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="כל שורה של פלט בשורה נפרדת">${esc(st.out)}</textarea>`;
+    if (e.type === 'num') return `<label for="a-out">התשובה שלכם${e.unit ? ` (ב-${esc(e.unit)})` : ''}</label><div class="numrow"><input id="a-out" inputmode="decimal" autocomplete="off" dir="ltr" value="${esc(st.out)}" placeholder="מספר בלבד"><b>${esc(e.unit || '')}</b></div><p class="mute" style="margin:4px 0 0">אפשר לעגל. מקבלים סטייה קטנה.</p>`;
     if (e.type === 'blank') return `<p class="mute" style="margin:10px 0 4px">השלימו את החסר:</p><pre class="code">${e.items.map((seg, i) => esc(seg) + (i < n - 1 ? `<input class="blank${st.res?.detail?.marks ? (st.res.detail.marks[i] ? ' good' : ' wrong') : ''}" data-b="${i}" value="${esc(st.blanks[i] || '')}" size="${Math.max(3, (st.blanks[i] || '').length + 1)}" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="חסר ${i + 1}">` : '')).join('')}</pre>`;
     if (e.type === 'order') { const left = e.items.map((l, i) => i).filter(i => !st.order.includes(i));
       return `<label>הסדר שלך</label><div class="lines">${st.order.map(i => `<button class="line picked" data-act="autoUnpick" data-id="${i}">${esc(e.items[i])}</button>`).join('') || '<div class="ph">לחצו על השורות למטה לפי הסדר הנכון</div>'}</div>
@@ -591,7 +594,7 @@ function solveAuto(e, opt = {}) {
   };
   const resHtml = () => { const r = st.res; if (!r) return ''; const f = attemptFactor(r.attempt);
     if (opt.lesson) { if (r.detail.ok) return '<div class="res good"><b>✓ נכון! כל הכבוד.</b></div>';
-      const extra = e.type === 'blank' ? `${r.detail.marks.filter(Boolean).length} מתוך ${r.detail.marks.length} נכונים.` : e.type === 'order' ? (r.detail.prefix ? `${r.detail.prefix} השורות הראשונות במקום הנכון.` : '') : '';
+      const extra = e.type === 'blank' ? `${r.detail.marks.filter(Boolean).length} מתוך ${r.detail.marks.length} נכונים.` : e.type === 'order' ? (r.detail.prefix ? `${r.detail.prefix} השורות הראשונות במקום הנכון.` : '') : e.type === 'num' ? 'בדקו את הנוסחה, את היחידות ואת החישוב.' : '';
       return `<div class="res wrong"><b>✗ עוד לא.</b> ${extra}</div>${e.explain ? `<div class="card ai lesson"><h3>דרך הפתרון</h3>${md(e.explain)}</div>` : ''}<p class="mute">קראו את ההסבר ונסו שוב.</p>`; }
     if (r.detail.ok) return `<div class="res good"><b>✓ נכון!</b> ${r.attempt > 1 ? `ניסיון ${r.attempt}, ` : ''}${Math.round(e.points * f)} נקודות יתווספו לך.</div>`;
     const extra = e.type === 'blank' ? `${r.detail.marks.filter(Boolean).length} מתוך ${r.detail.marks.length} נכונים. המסומנים באדום עוד לא.` : e.type === 'order' ? (r.detail.prefix ? `${r.detail.prefix} השורות הראשונות במקום הנכון.` : 'כבר השורה הראשונה לא במקום.') : 'נסו לעקוב אחרי הקוד שורה אחרי שורה.';
@@ -602,7 +605,8 @@ function solveAuto(e, opt = {}) {
   A.autoUnpick = i => { st.order = st.order.filter(x => x !== +i); st.res = null; draw(); };
   A.autoCheck = async (_, b) => {
     readInputs();
-    const answer = e.type === 'choice' || e.type === 'bug' ? st.pick : e.type === 'output' ? st.out : e.type === 'order' ? st.order.map(i => e.items[i]) : Array.from({ length: n - 1 }, (_, i) => (st.blanks[i] || '').trim());
+    if (e.type === 'num' && !isFinite(parseNum(st.out))) return setStatus('כתבו מספר, למשל 2.5 או -5.');
+    const answer = e.type === 'choice' || e.type === 'bug' ? st.pick : e.type === 'output' || e.type === 'num' ? st.out : e.type === 'order' ? st.order.map(i => e.items[i]) : Array.from({ length: n - 1 }, (_, i) => (st.blanks[i] || '').trim());
     if (answer == null || (e.type === 'output' && !st.out.trim()) || (e.type === 'order' && st.order.length < n) || (e.type === 'blank' && answer.some(x => !x))) return setStatus(e.type === 'order' ? 'סדרו את כל השורות לפני הבדיקה.' : e.type === 'blank' ? 'מלאו את כל החסרים.' : 'בחרו או כתבו תשובה.');
     b.disabled = true; const r = await checkLocal(e, answer), attempt = myTries() + 1;
     if (opt.onSave) { try { await opt.onSave(answer, r); } catch (err) { console.warn(err); } st.res = { ...r, attempt }; return draw(); }
@@ -613,7 +617,7 @@ function solveAuto(e, opt = {}) {
   draw();
 }
 /* ---------- נושאים ללמידה אישית ---------- */
-const LQ = { choice: 'שאלה אמריקאית', output: 'מה יודפס?', blank: 'השלמת חסר', order: 'סידור שורות', bug: 'מצא את הבאג', code: 'כתיבת קוד (נבדק ב-AI)' };
+const LQ = { choice: 'שאלה אמריקאית', output: 'מה יודפס?', blank: 'השלמת חסר', order: 'סידור שורות', bug: 'מצא את הבאג', code: 'כתיבת קוד (נבדק ב-AI)', num: 'חישוב: תשובה מספרית', text: 'הסבר במילים (נבדק ב-AI)' };
 const classLessons = cid => S.lessons.filter(l => l.classId === cid).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
 const runOf = (lid, uid) => S.runs.find(r => r.lessonId === lid && r.uid === uid);
 function lessonStatus(l, uid) {
@@ -630,8 +634,8 @@ function runDetail(l, uid) {
 function vLessonsTab(c) {
   const ls = classLessons(c.id), mine = ls.filter(l => !l.course);
   return `<section class="sec"><h2>ספריית קורסים</h2><p class="mute" style="margin-top:0">קורסי למידה עצמית מוכנים: הסבר בכמה עמודים, ובסוף שאלות שה-AI בודק ונותן עליהן משוב. בחר קורס ובחר מי ילמד אותו.</p>
-    <div class="card">${COURSES.map(co => { const l = ls.find(x => x.course === co.id), n = (l?.assigned || []).length, done = l ? (l.assigned || []).filter(u => lessonStatus(l, u).done).length : 0;
-      return `<div class="row"><div class="grow"><b>${esc(co.title)}</b><br><small>${esc(co.desc)} · ${co.pages.length} עמודים · ${co.qs.length} שאלות${n ? ` · <a href="#n-${esc(l.id)}">נשלח ל-${n}, ${done} סיימו</a>` : ''}</small></div><button class="btn ${n ? 'ghost' : 'or'} sm" data-act="sendCourse" data-id="${esc(c.id)}" data-co="${esc(co.id)}">${n ? 'עוד תלמידים' : 'שליחה'}</button></div>`; }).join('')}</div></section>
+    ${[...new Set(COURSES.map(co => co.subject || 'C#'))].map(sub => `<h3 class="subj">${esc(sub === 'C#' ? 'תכנות ב-C#' : sub)}</h3><div class="card">${COURSES.filter(co => (co.subject || 'C#') === sub).map(co => { const l = ls.find(x => x.course === co.id), n = (l?.assigned || []).length, done = l ? (l.assigned || []).filter(u => lessonStatus(l, u).done).length : 0;
+      return `<div class="row"><div class="grow"><b>${esc(co.title)}</b><br><small>${esc(co.desc)} · ${co.pages.length} עמודים · ${co.qs.length} שאלות${n ? ` · <a href="#n-${esc(l.id)}">נשלח ל-${n}, ${done} סיימו</a>` : ''}</small></div><button class="btn ${n ? 'ghost' : 'or'} sm" data-act="sendCourse" data-id="${esc(c.id)}" data-co="${esc(co.id)}">${n ? 'עוד תלמידים' : 'שליחה'}</button></div>`; }).join('')}</div>`).join('')}</section>
     <section class="sec"><h2>נושאים שכתבת</h2><p class="mute" style="margin-top:0">אפשר גם לכתוב נושא משלך, לבד או עם AI.</p>
     <div class="card">${mine.map(l => { const done = (l.assigned || []).filter(u => lessonStatus(l, u).done).length;
       return `<a class="row" href="#n-${esc(l.id)}"><div class="grow"><b>${esc(l.title)}</b><br><small>${(l.assigned || []).length} תלמידים · ${done} סיימו · ${(l.qs || []).length} שאלות</small></div></a>`;  }).join('') || '<div class="empty">אין עדיין נושאים משלך.</div>'}</div></section>
@@ -644,7 +648,7 @@ function vLessonT(l) {
     `<button class="btn or" data-act="assignLesson" data-id="${esc(l.id)}">בחירת תלמידים</button><button class="btn ghost" data-act="lessonForm" data-id="${esc(l.classId)}" data-l="${esc(l.id)}">עריכה</button>`);
   return `<section class="sec"><h2>התלמידים שקיבלו את הנושא</h2><div class="card">${mine.map(s => { const st = lessonStatus(l, s.id);
       const r = runOf(l.id, s.id), answers = (l.qs || []).map((q, i) => [q, i, r?.res?.['q' + i]]).filter(x => x[2]?.ans);
-      return `<a class="row" href="#s-${esc(s.id)}"><div class="grow"><b>${esc(s.name)}</b><br><small>${esc(runDetail(l, s.id))}</small></div><span class="pill ${st.cls}">${st.txt}</span></a>${answers.length ? `<details style="margin:-4px 0 8px"><summary><small>הקוד שכתב ומשוב ה-AI</small></summary>${answers.map(([q, i, x]) => `<p style="margin:8px 0 2px"><b>שאלה ${i + 1}</b> ${x.ok ? '✓' : '✗'}</p><pre class="code">${esc(x.ans)}</pre>${x.fb ? `<p class="mute" style="margin:0">${esc(x.fb)}</p>` : ''}`).join('')}</details>` : ''}`; }).join('') || '<div class="empty">עוד לא בחרת תלמידים. לחץ "בחירת תלמידים".</div>'}</div></section>
+      return `<a class="row" href="#s-${esc(s.id)}"><div class="grow"><b>${esc(s.name)}</b><br><small>${esc(runDetail(l, s.id))}</small></div><span class="pill ${st.cls}">${st.txt}</span></a>${answers.length ? `<details style="margin:-4px 0 8px"><summary><small>התשובה שכתב ומשוב ה-AI</small></summary>${answers.map(([q, i, x]) => `<p style="margin:8px 0 2px"><b>שאלה ${i + 1}</b> ${x.ok ? '✓' : '✗'}</p><pre class="code">${esc(x.ans)}</pre>${x.fb ? `<p class="mute" style="margin:0">${esc(x.fb)}</p>` : ''}`).join('')}</details>` : ''}`; }).join('') || '<div class="empty">עוד לא בחרת תלמידים. לחץ "בחירת תלמידים".</div>'}</div></section>
     ${l.pages ? `<section class="sec"><h2>עמודי הקורס</h2>${l.pages.map((pg, i) => `<details class="card"><summary><b>עמוד ${i + 1}: ${esc((pg.match(/^##\s+(.*)/m) || [])[1] || '')}</b></summary><div class="lesson">${md(pg)}</div></details>`).join('')}</section>` : `<section class="sec"><h2>ההסבר</h2><div class="card lesson">${md(l.body)}</div></section>`}
     ${(l.qs || []).length ? `<section class="sec"><h2>שאלות התרגול</h2>${l.qs.map((q, i) => `<div class="card"><b>שאלה ${i + 1} · ${esc(LQ[q.type] || '')}</b><div class="q" style="margin:6px 0">${esc(q.prompt)}</div>${q.code ? `<pre class="code">${esc(q.code)}</pre>` : ''}${q.explain ? `<details><summary>דרך הפתרון (מוצג לתלמיד אחרי טעות)</summary><div class="lesson">${md(q.explain)}</div></details>` : ''}</div>`).join('')}</section>` : ''}`;
 }
@@ -682,11 +686,13 @@ async function saveRun(l, i, ok, extra = {}) {
 const markedRead = new Set();
 function markRead(l) { if (!S.got.runs || runOf(l.id, auth.currentUser.uid) || markedRead.has(l.id)) return; markedRead.add(l.id); saveRun(l, null).catch(err => console.warn('mark read', err)); }
 
-const QG = { '': [], choice: ['p', 'opts', 'ex'], output: ['p', 'code', 'out', 'ex'], blank: ['p', 'code', 'ex'], order: ['p', 'code', 'ex'], bug: ['p', 'code', 'ex'], code: ['p', 'code', 'ex'] };
+const QG = { '': [], choice: ['p', 'opts', 'ex'], output: ['p', 'code', 'out', 'ex'], blank: ['p', 'code', 'ex'], order: ['p', 'code', 'ex'], bug: ['p', 'code', 'ex'], code: ['p', 'code', 'ex'], num: ['p', 'out', 'ex'], text: ['p', 'code', 'ex'] };
 function qKind(i, t) {
   const box = sbody.querySelector(`[data-qb="${i}"]`); if (!box) return;
   box.querySelectorAll('[data-g]').forEach(el => { el.hidden = !(QG[t] || []).includes(el.dataset.g); });
-  const h = box.querySelector('.q-help'); if (h) h.textContent = t === 'code' ? 'פתרון לדוגמה בקוד. ה-AI משווה אליו את הקוד של התלמיד.' : KINDS[t]?.help || '';
+  const h = box.querySelector('.q-help'); if (h) h.textContent = t === 'code' ? 'פתרון לדוגמה בקוד. ה-AI משווה אליו את הקוד של התלמיד.' : t === 'text' ? 'תשובה לדוגמה. ה-AI משווה אליה את התשובה של התלמיד.' : KINDS[t]?.help || '';
+  box.querySelector('.q-code')?.classList.toggle('code', t !== 'text');
+  const ol = box.querySelector('[data-g=out] label'); if (ol) ol.textContent = t === 'num' ? 'התשובה הנכונה (מספר. מקבלים סטייה של 3%)' : 'הפלט הנכון';
 }
 function studentPicker(cid, chosen) {
   const studs = classStudents(cid);
@@ -697,20 +703,20 @@ const pickedStudents = () => [...sbody.querySelectorAll('input[name=as]:checked'
 async function buildQ(src) {
   const t = src.type; if (!t) return null;
   if (!src.prompt.trim()) return { error: 'כתוב את השאלה.' };
-  if (t === 'code') { if (!src.code.trim()) return { error: 'כתוב פתרון לדוגמה.' }; return { q: { type: t, prompt: src.prompt.trim(), explain: src.explain.trim(), sol: src.code.trim() } }; }
+  if (t === 'code' || t === 'text') { if (!src.code.trim()) return { error: t === 'text' ? 'כתוב תשובה לדוגמה.' : 'כתוב פתרון לדוגמה.' }; return { q: { type: t, prompt: src.prompt.trim(), explain: src.explain.trim(), sol: src.code.trim() } }; }
   const r = await build(t, src); if (r.error) return { error: r.error };
   return { q: { type: t, prompt: src.prompt.trim(), explain: src.explain.trim(), ...r.pub } };
 }
 function solveLessonCode(l, i) {
-  const q = l.qs[i]; let code = '', res = null;
-  const draw = () => openSheet(`${l.title} · שאלה ${i + 1}`, `<div class="q">${esc(q.prompt)}</div><label for="lc-code">הקוד שלך</label><textarea id="lc-code" class="code" spellcheck="false" autocapitalize="off" autocorrect="off" style="min-height:170px">${esc(code)}</textarea>
+  const q = l.qs[i], isText = q.type === 'text'; let code = '', res = null;
+  const draw = () => openSheet(`${l.title} · שאלה ${i + 1}`, `<div class="q">${esc(q.prompt)}</div><label for="lc-code">${isText ? 'התשובה שלך' : 'הקוד שלך'}</label>${isText ? `<textarea id="lc-code" style="min-height:150px" placeholder="כתבו במילים שלכם">${esc(code)}</textarea>` : `<textarea id="lc-code" class="code" spellcheck="false" autocapitalize="off" autocorrect="off" style="min-height:170px">${esc(code)}</textarea>`}
     ${res ? (res.ok ? `<div class="res good"><b>✓ נכון!</b> ${esc(res.feedback || '')}</div>` : `<div class="res wrong"><b>✗ עוד לא.</b> ${esc(res.feedback || '')}</div>${res.fixed ? `<details class="card"><summary><b>הקוד שלך אחרי תיקון</b> <small class="mute">(נסו קודם לבד)</small></summary><pre class="code">${esc(res.fixed)}</pre></details>` : ''}${res.explain || q.explain ? `<div class="card ai lesson"><h3>דרך הפתרון</h3>${md(res.explain || q.explain)}</div>` : ''}`) : ''}
     <div class="acts">${res?.ok ? '<button class="btn or" data-act="close">סיום</button>' : `<button class="btn or" data-act="lessonCodeCheck">${res ? 'בדיקה שוב' : 'בדיקה'}</button>`}</div><div class="status" role="alert"></div>`);
   A.lessonCodeCheck = async (_, b) => {
-    code = document.getElementById('lc-code').value; if (!code.trim()) return setStatus('כתבו קוד לפני הבדיקה.');
-    b.disabled = true; setStatus('ה-AI בודק את הקוד…');
-    try { const r = await askJSON(codeCheckPrompt({ topic: l.title, question: q.prompt, sol: q.sol, code })); res = { ok: !!r.ok, feedback: str(r.feedback), explain: str(r.explain), fixed: r.ok ? '' : String(r.fixed || '').trim().slice(0, 3000) }; }
-    catch (err) { console.warn(err); res = { ok: false, feedback: 'לא הצלחתי לבדוק את הקוד כרגע. הנה דרך הפתרון, ונסו שוב בעוד דקה.', explain: '' }; b.disabled = false; draw(); return; }
+    code = document.getElementById('lc-code').value; if (!code.trim()) return setStatus(isText ? 'כתבו תשובה לפני הבדיקה.' : 'כתבו קוד לפני הבדיקה.');
+    b.disabled = true; setStatus(isText ? 'ה-AI בודק את התשובה…' : 'ה-AI בודק את הקוד…');
+    try { const r = await askJSON(isText ? textCheckPrompt({ subject: l.subject, topic: l.title, question: q.prompt, sol: q.sol, answer: code }) : codeCheckPrompt({ topic: l.title, question: q.prompt, sol: q.sol, code })); res = { ok: !!r.ok, feedback: str(r.feedback), explain: str(r.explain), fixed: r.ok ? '' : String(r.fixed || '').trim().slice(0, 3000) }; }
+    catch (err) { console.warn(err); res = { ok: false, feedback: isText ? 'לא הצלחתי לבדוק את התשובה כרגע. הנה דרך הפתרון, ונסו שוב בעוד דקה.' : 'לא הצלחתי לבדוק את הקוד כרגע. הנה דרך הפתרון, ונסו שוב בעוד דקה.', explain: '' }; b.disabled = false; draw(); return; }
     try { await saveRun(l, i, res.ok, { ans: code.slice(0, 3000), fb: res.feedback }); } catch (err) { console.warn(err); }
     draw();
   };
@@ -789,7 +795,7 @@ Object.assign(A, {
     try {
       if (l) { await updateDoc(doc(db, 'lessons', l.id), { assigned: us }); }
       else { const qs = []; for (const src of co.qs) { const r = await buildQ({ opts: '', code: '', out: '', explain: '', ...src }); if (r?.error) throw new Error(r.error); qs.push(r.q); }
-        const r = await addDoc(collection(db, 'lessons'), { title: co.title, course: co.id, pages: co.pages, body: '', qs, assigned: us, classId: cid, at: Date.now() });
+        const r = await addDoc(collection(db, 'lessons'), { title: co.title, course: co.id, subject: co.subject || 'C#', pages: co.pages, body: '', qs, assigned: us, classId: cid, at: Date.now() });
         await setDoc(doc(db, 'keys', 'ls_' + r.id), { qs: co.qs }); }
       closeSheet(); toast(us.length ? `הקורס "${co.title}" נשלח ל-${us.length} תלמידים` : 'נשמר. לא נבחרו תלמידים.');
     } catch (err) { b.disabled = false; setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השליחה נכשלה: ' + (err.code || err.message)); } },
@@ -803,7 +809,7 @@ Object.assign(A, {
     const batch = writeBatch(db); for (const id of lids) { const l = find('lessons', id); batch.update(doc(db, 'lessons', id), { assigned: [...new Set([...(l.assigned || []), ...us])] }); }
     try { await batch.commit(); closeSheet(); toast(`${lids.length} נושאים נשלחו ל-${us.length} תלמידים`); } catch (err) { setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השליחה נכשלה.'); } },
   lessonQ(lid, b) { const l = find('lessons', lid), i = +b.dataset.q, q = l.qs[i];
-    if (q.type === 'code') return solveLessonCode(l, i);
+    if (q.type === 'code' || q.type === 'text') return solveLessonCode(l, i);
     solveAuto({ ...q, id: lid + ':' + i, title: `${l.title} · שאלה ${i + 1}`, question: q.prompt, points: 0 }, { lesson: true, tries: () => runOf(lid, auth.currentUser.uid)?.res?.['q' + i]?.tries || 0, onSave: (_, r) => saveRun(l, i, r.detail.ok) }); }
 });
 function sure(b) { if (b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = 'לחץ שוב לאישור'; return false; }

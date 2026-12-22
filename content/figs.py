@@ -1,0 +1,145 @@
+# שרטוטי מעגלים לקורסי האלקטרוניקה. מריצים: python3 content/figs.py  => נוצר figs.js
+import math, json, os
+INK, ACC, MUTE = '#1d2b3a', '#e8711c', '#6b7a8a'
+class Fig:
+    def __init__(s, w, h): s.w, s.h, s.p = w, h, []
+    def add(s, x): s.p.append(x); return s
+    def wire(s, *pts): s.add('<polyline fill="none" points="%s"/>' % ' '.join('%g,%g' % p for p in pts)); return s
+    def dot(s, x, y): return s.add(f'<circle cx="{x}" cy="{y}" r="3.5" fill="{INK}"/>')
+    def term(s, x, y): return s.add(f'<circle cx="{x}" cy="{y}" r="4" fill="#fff"/>')
+    def text(s, x, y, t, c=INK, size=14, anchor='middle', bold=False):
+        return s.add(f'<text x="{x}" y="{y}" fill="{c}" font-size="{size}" text-anchor="{anchor}" stroke="none"{" font-weight=\"700\"" if bold else ""}>{t}</text>')
+    # רכיב בעל שני הדקים, בין שתי נקודות (בכל כיוון)
+    def part(s, kind, a, b, label=None, lx=0, ly=0, lc=ACC, anchor='middle'):
+        (x1, y1), (x2, y2) = a, b; d = math.hypot(x2 - x1, y2 - y1); c = d / 2; ang = math.degrees(math.atan2(y2 - y1, x2 - x1))
+        body, half = BODY[kind](c)
+        g = f'<g transform="translate({x1},{y1}) rotate({ang:g})"><line x1="0" y1="0" x2="{c-half}" y2="0"/><line x1="{c+half}" y1="0" x2="{d}" y2="0"/>{body}</g>'
+        s.add(g)
+        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+        if kind in ('A', 'V'): s.text(mx, my + 5, kind, INK, 15, bold=True)
+        if label: s.text(mx + lx, my + ly, label, lc, 14, anchor, True)
+        return s
+    def svg(s):
+        return (f'<svg viewBox="0 0 {s.w} {s.h}" xmlns="http://www.w3.org/2000/svg" stroke="{INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
+                f'font-family="system-ui,Arial,sans-serif" direction="ltr">' + ''.join(s.p) + '</svg>')
+def zig(c):
+    pts = [(c - 21, 0)] + [(c - 21 + 3.5 + 7 * i, -7 if i % 2 == 0 else 7) for i in range(6)] + [(c + 21, 0)]
+    return '<polyline fill="none" points="%s"/>' % ' '.join('%g,%g' % p for p in pts), 21
+BODY = {
+ 'R': zig,
+ 'C': lambda c: (f'<line x1="{c-5}" y1="-14" x2="{c-5}" y2="14" stroke-width="3"/><line x1="{c+5}" y1="-14" x2="{c+5}" y2="14" stroke-width="3"/>', 5),
+ 'BAT': lambda c: (f'<line x1="{c-5}" y1="-16" x2="{c-5}" y2="16"/><line x1="{c+5}" y1="-8" x2="{c+5}" y2="8" stroke-width="5"/>', 5),
+ 'D': lambda c: (f'<polygon points="{c-10},-10 {c-10},10 {c+9},0" fill="#fff"/><line x1="{c+10}" y1="-11" x2="{c+10}" y2="11" stroke-width="2.5"/>', 10),
+ 'LED': lambda c: (f'<polygon points="{c-10},-10 {c-10},10 {c+9},0" fill="#fff"/><line x1="{c+10}" y1="-11" x2="{c+10}" y2="11" stroke-width="2.5"/>'
+                   f'<g stroke="{ACC}"><line x1="{c-2}" y1="-13" x2="{c+6}" y2="-23"/><polyline fill="none" points="{c+1},-22 {c+6},-23 {c+5},-18"/><line x1="{c+5}" y1="-11" x2="{c+13}" y2="-21"/><polyline fill="none" points="{c+8},-20 {c+13},-21 {c+12},-16"/></g>', 10),
+ 'Z': lambda c: (f'<polygon points="{c-10},-10 {c-10},10 {c+9},0" fill="#fff"/><polyline fill="none" stroke-width="2.5" points="{c+5},-13 {c+10},-11 {c+10},11 {c+15},13"/>', 10),
+ 'LAMP': lambda c: (f'<circle cx="{c}" cy="0" r="13" fill="#fff8e6"/><line x1="{c-9}" y1="-9" x2="{c+9}" y2="9"/><line x1="{c-9}" y1="9" x2="{c+9}" y2="-9"/>', 13),
+ 'SW': lambda c: (f'<circle cx="{c-14}" cy="0" r="3" fill="{INK}"/><circle cx="{c+14}" cy="0" r="3" fill="{INK}"/><line x1="{c-14}" y1="0" x2="{c+12}" y2="-13"/>', 14),
+ 'A': lambda c: (f'<circle cx="{c}" cy="0" r="13" fill="#fff"/>', 13),
+ 'V': lambda c: (f'<circle cx="{c}" cy="0" r="13" fill="#fff"/>', 13),
+ 'AC': lambda c: (f'<circle cx="{c}" cy="0" r="15" fill="#fff"/><path fill="none" d="M{c-9},0 q4.5,-10 9,0 t9,0" transform="rotate(90 {c} 0)"/>', 15),
+}
+def ground(f, x, y): return f.wire((x, y), (x, y + 10)).add(f'<line x1="{x-12}" y1="{y+10}" x2="{x+12}" y2="{y+10}"/><line x1="{x-7}" y1="{y+15}" x2="{x+7}" y2="{y+15}"/><line x1="{x-2}" y1="{y+20}" x2="{x+2}" y2="{y+20}"/>')
+def axes(f, x0, y0, x1, y1, xl, yl, yneg=None):
+    f.add(f'<g stroke="{MUTE}" stroke-width="1.5"><line x1="{x0}" y1="{y0}" x2="{x1}" y2="{y0}"/><line x1="{x0}" y1="{yneg or y0}" x2="{x0}" y2="{y1}"/>'
+          f'<polyline fill="none" points="{x1-7},{y0-4} {x1},{y0} {x1-7},{y0+4}"/><polyline fill="none" points="{x0-4},{y1+7} {x0},{y1} {x0+4},{y1+7}"/></g>')
+    f.text(x1 - 4, y0 + 18, xl, MUTE, 13, 'end'); f.text(x0 + 8, y1 + 4, yl, MUTE, 13, 'start')
+def curve(f, pts, color=ACC, w=2.5, dash=''):
+    f.add(f'<polyline fill="none" stroke="{color}" stroke-width="{w}"{" stroke-dasharray=\"%s\"" % dash if dash else ""} points="%s"/>' % ' '.join('%.1f,%.1f' % p for p in pts))
+
+F = {}
+# 1. מעגל בסיסי: סוללה, מתג, נורה
+f = Fig(320, 190); f.wire((60, 100), (60, 40), (260, 40), (260, 70)).wire((260, 130), (260, 160), (60, 160), (60, 130))
+f.part('BAT', (60, 130), (60, 70), '9V', -32, 5).part('SW', (110, 40), (210, 40)).wire((60, 40), (110, 40)).part('LAMP', (260, 70), (260, 130))
+f.text(42, 78, '+', INK, 16, bold=True); f.text(160, 22, 'מתג', MUTE, 13); f.text(292, 104, 'נורה', MUTE, 13)
+for x, y, rot in ((160, 160, 180),): f.add(f'<polygon points="{x-6},{y-6} {x+6},{y} {x-6},{y+6}" fill="{ACC}" stroke="{ACC}" transform="rotate({rot} {x} {y})"/>')
+f.text(160, 182, 'I  כיוון הזרם המוסכם', ACC, 13); F['basic'] = f.svg()
+# 2. מדידה: אמפרמטר בטור, וולטמטר במקביל
+f = Fig(340, 220); f.part('BAT', (50, 150), (50, 70), 'E', -24, 5).wire((50, 70), (50, 40), (100, 40)).part('A', (100, 40), (170, 40)).wire((170, 40), (240, 40), (240, 75))
+f.part('R', (240, 75), (240, 145), 'R', 22, 5).wire((240, 145), (240, 180), (50, 180), (50, 150)).dot(240, 60).dot(240, 165).wire((240, 60), (300, 60), (300, 75)).part('V', (300, 75), (300, 145)).wire((300, 145), (300, 165), (240, 165))
+f.text(135, 22, 'אמפרמטר: בטור', MUTE, 13); f.text(305, 200, 'וולטמטר: במקביל', MUTE, 13, 'end'); F['meters'] = f.svg()
+# 3. נגדים בטור
+f = Fig(360, 200); f.part('BAT', (40, 140), (40, 60), '12V', -28, 5).wire((40, 60), (40, 40), (70, 40)).part('R', (70, 40), (150, 40), 'R1', 0, -16).part('R', (150, 40), (230, 40), 'R2', 0, -16).part('R', (230, 40), (310, 40), 'R3', 0, -16)
+f.wire((310, 40), (330, 40), (330, 170), (40, 170), (40, 140)); f.text(185, 160, 'אותו זרם I עובר בכל הנגדים', ACC, 13); F['series'] = f.svg()
+# 4. נגדים במקביל
+f = Fig(340, 210); f.part('BAT', (40, 145), (40, 65), 'V', -22, 5).wire((40, 65), (40, 40), (280, 40)).wire((40, 145), (40, 175), (280, 175))
+for x, n in ((170, 1), (280, 2)): f.part('R', (x, 40), (x, 175), f'R{n}', 26, 5)
+f.dot(170, 40).dot(170, 175); f.text(110, 30, 'I', ACC, 14, bold=True); f.text(195, 80, 'I1', ACC, 13, bold=True); f.text(305, 80, 'I2', ACC, 13, bold=True)
+f.text(110, 200, 'I = I1 + I2', ACC, 13, bold=True); F['parallel'] = f.svg()
+# 5. מחלק מתח
+f = Fig(300, 240); f.term(60, 30).text(60, 18, 'Vin', ACC, 14, bold=True).part('R', (60, 34), (60, 104), 'R1', 26, 5).part('R', (60, 104), (60, 174), 'R2', 26, 5).dot(60, 104)
+f.wire((60, 104), (170, 104)).term(174, 104).text(186, 109, 'Vout', ACC, 14, 'start', True); ground(f, 60, 174); f.text(150, 230, 'Vout = Vin · R2 / (R1 + R2)', INK, 13, bold=True); F['divider'] = f.svg()
+# 6. מעגל RC
+f = Fig(340, 200); f.part('BAT', (40, 140), (40, 60), 'E', -22, 5).wire((40, 60), (40, 40), (70, 40)).part('SW', (70, 40), (130, 40)).part('R', (130, 40), (250, 40), 'R', 0, -16).wire((250, 40), (290, 40), (290, 70))
+f.part('C', (290, 70), (290, 140), 'C', 24, 5).wire((290, 140), (290, 170), (40, 170), (40, 140)); F['rc'] = f.svg()
+# 7. גרף טעינת קבל
+f = Fig(340, 220); axes(f, 40, 180, 320, 20, 't', 'Vc'); tau = 50
+curve(f, [(40 + t, 180 - 140 * (1 - math.exp(-t / tau))) for t in range(0, 270, 3)])
+curve(f, [(40, 40), (310, 40)], MUTE, 1.2, '5 5'); f.text(316, 45, 'E', MUTE, 13, 'start')
+for k, lab in ((1, 'τ'), (5, '5τ')):
+    x = 40 + k * tau; y = 180 - 140 * (1 - math.exp(-k)); curve(f, [(x, 180), (x, y)], MUTE, 1.2, '4 4'); f.text(x, 198, lab, INK, 13, bold=True)
+f.text(40 + tau + 6, 180 - 140 * 0.632 - 6, '63%', ACC, 13, 'start', True); f.text(40 + 5 * tau, 30, '99%', ACC, 13, 'middle', True); F['rccurve'] = f.svg()
+# 8. LED עם נגד טורי
+f = Fig(340, 200); f.part('BAT', (40, 140), (40, 60), '9V', -26, 5).wire((40, 60), (40, 40), (90, 40)).part('R', (90, 40), (190, 40), 'R', 0, -16).part('LED', (190, 40), (290, 40)).wire((290, 40), (310, 40), (310, 170), (40, 170), (40, 140))
+f.text(240, 80, 'LED  2V, 20mA', MUTE, 13); f.text(140, 80, 'מגביל זרם', MUTE, 13); F['led'] = f.svg()
+# 9. אופיין דיודה
+f = Fig(340, 220); axes(f, 170, 150, 330, 20, 'V', 'I', 200); f.add(f'<line x1="20" y1="150" x2="170" y2="150" stroke="{MUTE}" stroke-width="1.5"/>')
+curve(f, [(170 + v, 150 - min(125, 0.4 * math.exp((v - 40) / 9))) for v in range(0, 100)] if False else [(170 + v, 150 - min(128, 0.03 * math.exp(v / 9.5))) for v in range(0, 92)])
+curve(f, [(30, 205), (45, 153), (60, 151), (170, 150)]); curve(f, [(240, 150), (240, 30)], MUTE, 1.2, '4 4'); f.text(240, 168, '0.7V', INK, 13, bold=True)
+f.text(290, 95, 'קדמי: מוליכה', ACC, 13); f.text(100, 140, 'אחורי: כמעט 0', MUTE, 13); f.text(50, 214, 'פריצה', MUTE, 12); F['diodeiv'] = f.svg()
+# 10. מיישר חצי גל
+f = Fig(340, 200); f.part('AC', (40, 140), (40, 60), '~', 0, 0, INK).wire((40, 60), (40, 40), (90, 40)).part('D', (90, 40), (190, 40), 'D', 0, -18).wire((190, 40), (260, 40), (260, 70))
+f.part('R', (260, 70), (260, 140), 'RL', -26, 5).wire((260, 140), (260, 170), (40, 170), (40, 140)); f.text(40, 30, 'Vin', ACC, 13, bold=True); f.text(282, 110, 'Vout', ACC, 13, 'start', True); F['halfwave'] = f.svg()
+# 11. צורות גל: כניסה, חצי גל, גל מלא, אחרי סינון
+f = Fig(340, 300)
+def wave(y0, kind, label):
+    axes(f, 40, y0, 320, y0 - 50, 't', ''); f.text(330, y0 - 44, label, INK, 13, 'end', True)
+    pts = []; vc = 0
+    for i in range(0, 271, 2):
+        v = math.sin(i / 270 * 4 * math.pi)
+        if kind == 'half': v = max(0, v)
+        if kind == 'full': v = abs(v)
+        if kind == 'filt': vc = v = max(abs(v), vc * 0.985)
+        pts.append((40 + i, y0 - 38 * v))
+    curve(f, pts)
+wave(60, 'in', 'כניסה'); f.add(f'<line x1="40" y1="60" x2="40" y2="100" stroke="{MUTE}" stroke-width="1.5"/>')
+wave(150, 'half', 'חצי גל'); wave(220, 'full', 'גל מלא'); wave(290, 'filt', 'עם קבל סינון')
+F['waves'] = f.svg()
+# 12. גשר דיודות
+f = Fig(360, 240); T, Rr, B, L = (160, 30), (230, 100), (160, 170), (90, 100)
+f.part('D', L, T).part('D', B, Rr).part('D', L, B).part('D', T, Rr)
+f.dot(*T).dot(*Rr).dot(*B).dot(*L); f.wire(T, (160, 10), (30, 10), (30, 70)).part('AC', (30, 70), (30, 140)).wire((30, 140), (30, 210), (160, 210), B)
+f.wire(Rr, (300, 100), (300, 120)).part('R', (300, 120), (300, 190), 'RL', 24, 5).wire((300, 190), (300, 225), (70, 225), (70, 100), L)
+f.text(255, 92, '+', ACC, 16, bold=True); f.text(84, 120, '−', ACC, 16, bold=True); F['bridge'] = f.svg()
+# 13. טרנזיסטור NPN כמתג
+f = Fig(340, 260)
+def npn(f, x, y):  # בסיס משמאל ב-(x-30,y), קולט למעלה, פולט למטה
+    f.add(f'<circle cx="{x}" cy="{y}" r="24" fill="#fff"/><line x1="{x-30}" y1="{y}" x2="{x-9}" y2="{y}"/><line x1="{x-9}" y1="{y-13}" x2="{x-9}" y2="{y+13}" stroke-width="3"/>'
+          f'<line x1="{x-9}" y1="{y-6}" x2="{x+8}" y2="{y-20}"/><line x1="{x+8}" y1="{y-20}" x2="{x+8}" y2="{y-34}"/><line x1="{x-9}" y1="{y+6}" x2="{x+8}" y2="{y+20}"/><line x1="{x+8}" y1="{y+20}" x2="{x+8}" y2="{y+34}"/>'
+          f'<polygon points="{x+8},{y+20} {x-2},{y+18} {x+4},{y+11}" fill="{INK}"/>')
+npn(f, 192, 160); f.text(160, 152, 'B', MUTE, 12, bold=True); f.text(214, 128, 'C', MUTE, 12, bold=True); f.text(214, 200, 'E', MUTE, 12, bold=True)
+f.term(200, 22).text(200, 14, '+Vcc', ACC, 13, bold=True).part('R', (200, 26), (200, 76), 'RC', 26, 5).part('LED', (200, 76), (200, 126)); ground(f, 200, 194)
+f.term(40, 160).text(40, 145, 'Vin', ACC, 13, bold=True).part('R', (44, 160), (162, 160), 'RB', 0, -16); f.text(260, 250, 'IC = β · IB', INK, 13, bold=True); F['bjtswitch'] = f.svg()
+# 14. מגבר שרת מהפך / לא מהפך
+def opamp(f, x, y, inv_top=True):  # משולש: כניסות ב-x, מוצא ב-x+80
+    f.add(f'<polygon points="{x},{y-40} {x},{y+40} {x+80},{y}" fill="#fff"/>')
+    f.text(x + 12, y - 14, '−' if inv_top else '+', INK, 18, bold=True); f.text(x + 12, y + 26, '+' if inv_top else '−', INK, 18, bold=True)
+f = Fig(360, 220); opamp(f, 170, 120); f.term(30, 100).text(30, 88, 'Vin', ACC, 13, bold=True).part('R', (34, 100), (130, 100), 'Rin', 0, -16).wire((130, 100), (170, 100)).dot(140, 100)
+f.wire((140, 100), (140, 40)).part('R', (140, 40), (280, 40), 'Rf', 0, -16).wire((280, 40), (280, 120)).wire((250, 120), (320, 120)).dot(280, 120).term(324, 120).text(324, 145, 'Vout', ACC, 13, bold=True)
+f.wire((170, 140), (150, 140), (150, 160)); ground(f, 150, 160); f.text(240, 210, 'Vout = −(Rf / Rin) · Vin', INK, 13, bold=True); F['inv'] = f.svg()
+f = Fig(360, 240); opamp(f, 170, 100, False); f.term(30, 80).text(30, 68, 'Vin', ACC, 13, bold=True).wire((34, 80), (170, 80))
+f.wire((170, 120), (140, 120), (140, 150)).dot(140, 150).part('R', (140, 150), (140, 200), 'R1', -26, 5); ground(f, 140, 200)
+f.wire((140, 150), (190, 150)).part('R', (190, 150), (280, 150), 'Rf', 0, 22).wire((280, 150), (280, 100)).wire((250, 100), (320, 100)).dot(280, 100).term(324, 100).text(324, 125, 'Vout', ACC, 13, bold=True)
+f.text(250, 234, 'Vout = (1 + Rf / R1) · Vin', INK, 13, bold=True); F['noninv'] = f.svg()
+# 15. מטען וזרם: חוט עם אלקטרונים
+f = Fig(340, 130); f.add(f'<rect x="20" y="45" width="300" height="40" rx="20" fill="#f3f7fb"/>')
+for i, x in enumerate(range(50, 300, 42)): f.add(f'<circle cx="{x}" cy="{65 + (6 if i % 2 else -6)}" r="7" fill="#dbe9f7"/>').text(x, 70 + (6 if i % 2 else -6), '−', INK, 13, bold=True)
+f.add(f'<line x1="250" y1="25" x2="90" y2="25" stroke="{MUTE}"/><polygon points="90,25 100,20 100,30" fill="{MUTE}" stroke="{MUTE}"/>').text(170, 18, 'תנועת האלקטרונים', MUTE, 12)
+f.add(f'<line x1="90" y1="105" x2="250" y2="105" stroke="{ACC}"/><polygon points="250,105 240,100 240,110" fill="{ACC}" stroke="{ACC}"/>').text(170, 125, 'כיוון הזרם המוסכם (מ-+ ל-−)', ACC, 12)
+F['wire'] = f.svg()
+
+out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'figs.js')
+open(out, 'w', encoding='utf-8').write('// נוצר אוטומטית מ-content/figs.py. לא לערוך ידנית.\nexport const FIGS = ' + json.dumps(F, ensure_ascii=False, indent=0) + ';\n')
+html = '<meta charset=utf-8><body dir=rtl style="font-family:sans-serif">' + ''.join(f'<h3>{k}</h3><div style="max-width:360px;border:1px solid #ccc">{v}</div>' for k, v in F.items())
+open('/tmp/claude-0/s/937094100141/scratchpad/figs.html', 'w', encoding='utf-8').write(html)
+print(len(F), 'figs')

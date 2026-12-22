@@ -4,7 +4,7 @@
 import json, os
 
 C = []
-def course(id, title, desc, pages, qs): C.append({'id': id, 'title': title, 'desc': desc, 'pages': [p.strip() for p in pages], 'qs': qs})
+def course(id, title, desc, pages, qs, subject='C#'): C.append({'id': id, 'subject': subject, 'title': title, 'desc': desc, 'pages': [p.strip() for p in pages], 'qs': qs})
 
 # ---------------------------------------------------------------- 1
 course('io', 'קלט ופלט', 'Console.WriteLine, Console.ReadLine והמרה למספרים', [
@@ -757,7 +757,15 @@ Console.WriteLine(max);
   'explain': '1. קולטים 8 ציונים בלולאה.\n2. מתחילים עם `max = g[0]` ו-`pos = 0`.\n3. עוברים מאינדקס 1. כשמוצאים ציון גדול יותר, מעדכנים **גם** את max **וגם** את pos = i. שימו לב לסוגריים המסולסלים, כי יש שתי פקודות.\n4. מדפיסים את max ואת pos.'},
 ])
 
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'electronics.py'), encoding='utf-8').read())
+
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'courses.js')
 with open(out, 'w', encoding='utf-8') as f:
     f.write('// נוצר אוטומטית מ-content/courses.py. לא לערוך ידנית.\nexport const COURSES = ' + json.dumps(C, ensure_ascii=False, indent=1) + ';\n')
-print('courses:', len(C), [ (c['id'], len(c['pages']), len(c['qs'])) for c in C ])
+print('courses:', len(C), [ (c['subject'], c['id'], len(c['pages']), len(c['qs'])) for c in C ])
+for c in C:
+    for q in c['qs']:
+        if q['type'] == 'num': print('  ', c['id'], q['num'], q['unit'])
+    for pg in c['pages']:
+        import re
+        for m in re.findall(r'\[\[fig:(\w+)\]\]', pg): assert m in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'figs.js'), encoding='utf-8').read(), m
