@@ -5,6 +5,7 @@ import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from
 import { COURSES } from './courses.js';
 import { FIGS } from './figs.js';
 import { mountSims } from './sims.js';
+import { courseArt, subjectBanner, artBg } from './art.js';
 import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt } from './ai.js';
 const { firebaseConfig } = CFG;
 
@@ -103,8 +104,9 @@ function listen(q, key, map) {
 function stopAll() { subsc.forEach(f => f()); subsc = []; S = blank(); }
 
 /* ---------- header ---------- */
-function band(crumbs, title, sub, figs, actions, dark) {
-  head.parentElement.classList.toggle('dark', !!dark);
+function band(crumbs, title, sub, figs, actions, dark, art) {
+  const bp = head.parentElement, bg = art ? artBg(art) : '';
+  bp.classList.toggle('dark', !!dark || !!bg); bp.classList.toggle('art', !!bg); bp.style.cssText = bg;
   head.innerHTML = `${crumbs.length ? `<nav class="crumb">${crumbs.map(([h, t]) => `<a href="#${h}">${esc(t)}</a>`).join('<span aria-hidden="true">›</span>')}</nav>` : ''}<h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}${figs?.length ? `<div class="figs">${figs.map(([v, l, hot]) => `<div class="fig${hot ? ' hot' : ''}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>` : ''}${actions ? `<div class="bar-actions">${actions}</div>` : ''}`;
 }
 
@@ -159,19 +161,23 @@ function myStats() {
   return { uid, mates, rank, solved };
 }
 function myPoints() { const p = S.profile; return S.got.runs && S.got.lessons ? (p.points || 0) - (p.cpts || 0) + lessonPtsOf(auth.currentUser.uid) : (p.points || 0); }
-function contCard(uid) {
-  const open = S.lessons.filter(l => !lessonStatus(l, uid).done); if (!open.length) return '';
+function nextLesson(uid) {
+  const open = S.lessons.filter(l => !lessonStatus(l, uid).done);
   const started = open.filter(l => runOf(l.id, uid)).sort((a, b) => (runOf(b.id, uid).at || 0) - (runOf(a.id, uid).at || 0));
-  const l = started[0] || open.sort((a, b) => (a.sentAt?.[uid] || a.at || 0) - (b.sentAt?.[uid] || b.at || 0))[0];
+  return [started[0] || [...open].sort((a, b) => (a.sentAt?.[uid] || a.at || 0) - (b.sentAt?.[uid] || b.at || 0))[0], open];
+}
+function contCard(uid) {
+  const [l, open] = nextLesson(uid); if (!l) return '';
   const r = runOf(l.id, uid), st = lessonStatus(l, uid), np = (l.pages || []).length, nq = (l.qs || []).length, pg = r ? Math.min(np, (r.res?.page ?? 0) + 1) : 0;
   const inQs = np && r && pg >= np && Object.keys(r.res || {}).some(k => /^q\d/.test(k));
   const where = !r ? (np ? `${np} עמודים ו-${nq} שאלות` : 'נושא חדש') : np ? (inQs ? `שאלות הסיום: ${st.ok}/${nq} נכונות` : `עמוד ${pg} מתוך ${np}`) : `${st.ok}/${nq} שאלות נכונות`;
   const pct = Math.round(((np ? pg : r ? 1 : 0) + st.ok) / ((np || 1) + nq) * 100);
-  return `<a class="cont" href="#l-${esc(l.id)}"><small>${r ? 'המשך מאיפה שעצרת' : 'מחכה לך'}${open.length === 2 ? ' · עוד נושא אחד פתוח' : open.length > 2 ? ` · עוד ${open.length - 1} נושאים פתוחים` : ''}</small><b>${esc(l.title)}</b><span>${esc(where)}</span><div class="meter"><i style="width:${pct}%"></i></div><span class="go">${r ? 'המשך' : 'להתחיל'} ←</span></a>`;
+  const co = courseOf(l);
+  return `<a class="cont${co ? ' art' : ''}" href="#l-${esc(l.id)}"${co ? ` style="${esc(artBg(co))}"` : ''}><small>${r ? 'המשך מאיפה שעצרת' : 'מחכה לך'}${open.length === 2 ? ' · עוד נושא אחד פתוח' : open.length > 2 ? ` · עוד ${open.length - 1} נושאים פתוחים` : ''}</small><b>${esc(l.title)}</b><span>${esc(where)}</span><div class="meter"><i style="width:${pct}%"></i></div><span class="go">${r ? 'המשך' : 'להתחיל'} ←</span></a>`;
 }
 function vStudentHome() {
   const p = S.profile, { uid, mates, rank, solved } = myStats();
-  band([], 'שלום ' + p.name.split(' ')[0], S.myClass?.name || '', [[myPoints(), 'נקודות', 1], [(rank || '–') + '/' + mates.length, 'מקום בכיתה'], [solved, 'תרגולים נפתרו']], '<button class="btn ghost sm" data-act="logout">יציאה</button>', 1);
+  band([], 'שלום ' + p.name.split(' ')[0], S.myClass?.name || '', [[myPoints(), 'נקודות', 1], [(rank || '–') + '/' + mates.length, 'מקום בכיתה'], [solved, 'תרגולים נפתרו']], '<button class="btn ghost sm" data-act="logout">יציאה</button>', 1, courseOf(nextLesson(uid)[0]));
   const stages = S.stages.filter(s => s.classId === p.classId).sort(byOrder);
   const fresh = subsOf(u => u.status === 'reviewed' && Date.now() - (u.reviewedAt || 0) < 4 * 864e5).slice(0, 3);
   const pend = subsOf(u => u.status !== 'reviewed').length;
@@ -185,7 +191,7 @@ function vStudentHome() {
   }).join('');
   const max = Math.max(1, ...mates.map(x => x.points || 0));
   const myLs = [...S.lessons].sort((a, b) => (lessonStatus(a, uid).done - lessonStatus(b, uid).done) || (b.at ?? 0) - (a.at ?? 0));
-  return `${contCard(uid)}${myLs.length ? `<section class="sec"><h2>נושאים שהמורה בחר בשבילך</h2><div class="card">${myLs.map(l => { const x = lessonStatus(l, uid); return `<a class="row" href="#l-${esc(l.id)}"><div class="grow"><b>${esc(l.title)}</b><br><small>${l.pages ? `קורס · ${l.pages.length} עמודים ו-${(l.qs || []).length} שאלות` : `הסבר${(l.qs || []).length ? ` ו-${l.qs.length} שאלות תרגול` : ''}`}</small></div><span class="pill ${x.cls}">${x.txt}</span></a>`; }).join('')}</div></section>` : ''}
+  return `${contCard(uid)}${myLs.length ? `<section class="sec"><h2>נושאים שהמורה בחר בשבילך</h2><div class="card">${myLs.map(l => { const x = lessonStatus(l, uid); return `<a class="row" href="#l-${esc(l.id)}">${courseArt(courseOf(l), 'art thumb')}<div class="grow"><b>${esc(l.title)}</b><br><small>${l.pages ? `קורס · ${l.pages.length} עמודים ו-${(l.qs || []).length} שאלות` : `הסבר${(l.qs || []).length ? ` ו-${l.qs.length} שאלות תרגול` : ''}`}</small></div><span class="pill ${x.cls}">${x.txt}</span></a>`; }).join('')}</div></section>` : ''}
     ${fresh.length ? `<section class="sec"><h2>משוב חדש</h2><div class="card">${fresh.map(subRowStudent).join('')}</div></section>` : ''}
     ${pend ? `<p class="note">${pend} הגשות ממתינות לבדיקת המורה. הנקודות יתעדכנו אחרי הבדיקה.</p>` : ''}
     <section class="sec"><h2>המסלול שלי</h2>${st || '<div class="card empty">המורה עוד לא פתח שלבים. הם יופיעו כאן.</div>'}</section>
@@ -682,8 +688,8 @@ function runDetail(l, uid) {
 function vLessonsTab(c) {
   const ls = classLessons(c.id), mine = ls.filter(l => !l.course);
   return `<section class="sec"><h2>ספריית קורסים</h2><p class="mute" style="margin-top:0">קורסי למידה עצמית מוכנים: הסבר בכמה עמודים, ובסוף שאלות שה-AI בודק ונותן עליהן משוב. בחר קורס ובחר מי ילמד אותו.</p>
-    ${[...new Set(COURSES.map(co => co.subject || 'C#'))].map(sub => `<h3 class="subj">${esc(sub === 'C#' ? 'תכנות ב-C#' : sub)}</h3><div class="card">${COURSES.filter(co => (co.subject || 'C#') === sub).map(co => { const l = ls.find(x => x.course === co.id), n = (l?.assigned || []).length, done = l ? (l.assigned || []).filter(u => lessonStatus(l, u).done).length : 0;
-      return `<div class="row"><div class="grow"><b>${esc(co.title)}</b><br><small>${esc(co.desc)} · ${co.pages.length} עמודים · ${co.qs.length} שאלות${n ? ` · <a href="#n-${esc(l.id)}">נשלח ל-${n}, ${done} סיימו</a>` : ''}</small></div><button class="btn ${n ? 'ghost' : 'or'} sm" data-act="sendCourse" data-id="${esc(c.id)}" data-co="${esc(co.id)}">${n ? 'עוד תלמידים' : 'שליחה'}</button></div>`; }).join('')}</div>`).join('')}</section>
+    ${[...new Set(COURSES.map(co => co.subject || 'C#'))].map(sub => `<div class="subjban">${subjectBanner(sub, COURSES)}<h3>${esc(sub === 'C#' ? 'תכנות ב-C#' : sub)}</h3><small>${COURSES.filter(co => (co.subject || 'C#') === sub).length} קורסים</small></div><div class="card">${COURSES.filter(co => (co.subject || 'C#') === sub).map(co => { const l = ls.find(x => x.course === co.id), n = (l?.assigned || []).length, done = l ? (l.assigned || []).filter(u => lessonStatus(l, u).done).length : 0;
+      return `<div class="row">${courseArt(co, 'art thumb')}<div class="grow"><b>${esc(co.title)}</b><br><small>${esc(co.desc)} · ${co.pages.length} עמודים · ${co.qs.length} שאלות${n ? ` · <a href="#n-${esc(l.id)}">נשלח ל-${n}, ${done} סיימו</a>` : ''}</small></div><button class="btn ${n ? 'ghost' : 'or'} sm" data-act="sendCourse" data-id="${esc(c.id)}" data-co="${esc(co.id)}">${n ? 'עוד תלמידים' : 'שליחה'}</button></div>`; }).join('')}</div>`).join('')}</section>
     <section class="sec"><h2>נושאים שכתבת</h2><p class="mute" style="margin-top:0">אפשר גם לכתוב נושא משלך, לבד או עם AI.</p>
     <div class="card">${mine.map(l => { const done = (l.assigned || []).filter(u => lessonStatus(l, u).done).length;
       return `<a class="row" href="#n-${esc(l.id)}"><div class="grow"><b>${esc(l.title)}</b><br><small>${(l.assigned || []).length} תלמידים · ${done} סיימו · ${(l.qs || []).length} שאלות</small></div></a>`;  }).join('') || '<div class="empty">אין עדיין נושאים משלך.</div>'}</div></section>
@@ -693,7 +699,7 @@ function vLessonT(l) {
   const c = find('classes', l.classId), studs = classStudents(l.classId), as = new Set(l.assigned || []);
   const mine = studs.filter(s => as.has(s.id)), done = mine.filter(s => lessonStatus(l, s.id).done).length, opened = mine.filter(s => runOf(l.id, s.id)).length;
   band([['home', 'ראשי'], ['c-' + l.classId, c?.name || 'כיתה']], l.title, 'נושא ללמידה אישית', [[mine.length, 'תלמידים'], [opened, 'פתחו'], [done, 'סיימו', 1]],
-    `<button class="btn or" data-act="assignLesson" data-id="${esc(l.id)}">בחירת תלמידים</button><button class="btn ghost" data-act="lessonForm" data-id="${esc(l.classId)}" data-l="${esc(l.id)}">עריכה</button>`);
+    `<button class="btn or" data-act="assignLesson" data-id="${esc(l.id)}">בחירת תלמידים</button><button class="btn ghost" data-act="lessonForm" data-id="${esc(l.classId)}" data-l="${esc(l.id)}">עריכה</button>`, 0, courseOf(l));
   return `<section class="sec"><h2>התלמידים שקיבלו את הנושא</h2><div class="card">${mine.map(s => { const st = lessonStatus(l, s.id);
       const r = runOf(l.id, s.id), answers = (l.qs || []).map((q, i) => [q, i, r?.res?.['q' + i]]).filter(x => x[2]?.ans);
       return `<a class="row" href="#s-${esc(s.id)}"><div class="grow"><b>${esc(s.name)}</b><br><small>${esc(runDetail(l, s.id))}</small></div><span class="pill ${st.cls}">${st.txt}</span></a>${answers.length ? `<details style="margin:-4px 0 8px"><summary><small>התשובה שכתב ומשוב ה-AI</small></summary>${answers.map(([q, i, x]) => `<p style="margin:8px 0 2px"><b>שאלה ${i + 1}</b> ${x.ok ? '✓' : '✗'}</p><pre class="code">${esc(x.ans)}</pre>${x.fb ? `<p class="mute" style="margin:0">${esc(x.fb)}</p>` : ''}`).join('')}</details>` : ''}`; }).join('') || '<div class="empty">עוד לא בחרת תלמידים. לחץ "בחירת תלמידים".</div>'}</div></section>
@@ -721,14 +727,14 @@ function celebrate(l, r, uid) {
   const boom = sheet.hidden && Date.now() - Number(localStorage.getItem(key) || 0) < 6000;
   const first = qs.filter((_, i) => firstTry(r?.res?.['q' + i])).length, cks = Object.keys(r?.res || {}).filter(k => /^c\d+$/.test(k) && r.res[k]?.first).length;
   const next = S.lessons.filter(x => x.id !== l.id && !lessonStatus(x, uid).done).sort((a, b) => !!runOf(b.id, uid) - !!runOf(a.id, uid) || (a.sentAt?.[uid] || a.at || 0) - (b.sentAt?.[uid] || b.at || 0))[0];
-  return `<section class="card celebrate">${boom ? confetti() : ''}<div class="trophy">🏆</div><h2>סיימת את הקורס!</h2><p class="mute" style="margin:0">${esc(l.title)}</p>
+  return `<section class="card celebrate">${boom ? confetti() : ''}${courseArt(courseOf(l), 'art celart')}<div class="trophy">🏆</div><h2>סיימת את הקורס!</h2><p class="mute" style="margin:0">${esc(l.title)}</p>
     <div class="celstats"><div><b>+${coursePts(l, r)}</b><small>נקודות</small></div><div><b>${first}/${qs.length}</b><small>נכון בניסיון ראשון</small></div>${np ? `<div><b>${cks}/${np}</b><small>בדוק את עצמך מהניסיון הראשון</small></div>` : ''}</div>
     ${next ? `<a class="btn or" href="#l-${esc(next.id)}">הקורס הבא: ${esc(next.title)} ←</a>` : '<p style="margin:8px 0 0"><b>סיימת את כל מה שקיבלת. כל הכבוד!</b></p>'}</section>`;
 }
 function vCourse(l) {
   const uid = auth.currentUser.uid, r = runOf(l.id, uid), qs = l.qs || [], np = l.pages.length, st = lessonStatus(l, uid);
   let p = cpage[l.id]; if (p == null) p = cpage[l.id] = st.done || r?.res?.page >= np - 1 && r?.res?.q0 ? np : Math.min(r?.res?.page ?? 0, np - 1);
-  band([['home', 'המסלול שלי']], l.title, 'קורס למידה עצמית', [[Math.min(p + 1, np) + '/' + np, 'עמודים'], [st.ok + '/' + qs.length, 'שאלות נכונות', 1]], '', 1);
+  band([['home', 'המסלול שלי']], l.title, 'קורס למידה עצמית', [[Math.min(p + 1, np) + '/' + np, 'עמודים'], [st.ok + '/' + qs.length, 'שאלות נכונות', 1]], '', 1, courseOf(l));
   const steps = `<div class="steps" style="flex-wrap:wrap">${l.pages.map((_, i) => `<span class="${i < p ? 'done' : i === p ? 'on' : ''}">${i + 1}</span>`).join('')}<span class="${p === np ? 'on' : st.done ? 'done' : ''}">שאלות</span></div><div class="meter" style="margin:6px 0 14px"><i style="width:${Math.round(Math.min(p, np) / np * 100)}%"></i></div>`;
   const co = courseOf(l);
   if (p < np) { const ck = co?.checks?.[p], cs = ckState[l.id + ':' + p], passed = !ck || r?.res?.['c' + p]?.ok || cs?.ok;
