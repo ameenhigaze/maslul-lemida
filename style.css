@@ -249,3 +249,18 @@ svg.thumb{width:72px;height:52px;border-radius:12px;flex:none;box-shadow:0 2px 6
 .fixrow pre.code{margin:4px 0 0}
 .subh{font-size:16px;margin:14px 0 6px}
 .res code,.fixrow code,.opt code,.row small code,.note code,.review code{direction:ltr;unicode-bidi:isolate;background:#ffffffb3;border-radius:6px;padding:0 5px;font:14px ui-monospace,Consolas,monospace}
+/* מבחן */
+.opt.picked{border-color:#2563eb;background:#e6efff;font-weight:700}
+.prdots span.ans{background:#2563eb;color:#fff}
+.prdots span[data-act]{cursor:pointer}
+.extimer{position:sticky;top:6px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--ink);color:#fff;border-radius:14px;padding:10px 16px;margin:0 0 10px;box-shadow:0 6px 18px rgba(16,34,58,.18)}
+.extimer b{font:700 22px ui-monospace,Consolas,monospace;direction:ltr}
+.extimer b.low{color:#ffb4ab;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.45}}
+.exnav{display:flex;align-items:center}
+.examcard{border:2px solid #2563eb;background:linear-gradient(160deg,#eef4ff,#fff)}
+.examcard h3{margin:0 0 4px}
+.exintro ul{padding-inline-start:20px}.exintro li{margin:6px 0}
+.exres h2{font-size:44px;margin:2px 0}
+.exq summary{cursor:pointer;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}

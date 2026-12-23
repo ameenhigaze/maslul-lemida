@@ -494,9 +494,67 @@ for cid, qs in P.items():
             res.append(d)
     outp[cid] = res
 
+# ======================= מספרים משתנים =======================
+import math, itertools, re as _re
+from variants import V
+def _J(a, b, s, sep):
+    out, v = [], a
+    while (s > 0 and v <= b) or (s < 0 and v >= b): out.append(str(v)); v += s
+    return sep.join(out)
+def _COLL(n):
+    c = 0
+    while n != 1: n = n // 2 if n % 2 == 0 else 3 * n + 1; c += 1
+    return c
+def _POW(k, L):
+    x = 1
+    while x < L: x *= k
+    return x
+ENV = {'idiv': lambda a, b: a // b, 'sqrt': math.sqrt, 'exp': math.exp, 'ceil': math.ceil, 'abs': abs, 'min': min, 'max': max,
+       'J': _J, 'SUM': lambda a, b, s: sum(int(x) for x in _J(a, b, s, ' ').split()), 'fact': math.factorial,
+       'DIGITS': lambda n: len(str(n)), 'DSUM': lambda n: sum(map(int, str(n))), 'REV': lambda n: int(str(n)[::-1]),
+       'POWUP': _POW, 'COLL': _COLL, 'GR': lambda g: 'A' if g >= 90 else 'B' if g >= 80 else 'C' if g >= 70 else 'F'}
+def _ev(e, env): return eval(e, {'__builtins__': {}}, {**ENV, **env})
+def _fmt(x):
+    if isinstance(x, str): return x
+    if isinstance(x, float) and abs(x - round(x)) < 1e-9: x = int(round(x))
+    if isinstance(x, int): return str(x)
+    return ('%.4f' % x).rstrip('0').rstrip('.')
+def _sub(t, env):
+    if t is None: return None
+    t = _re.sub(r'\{=([^{}]+)\}', lambda m: _fmt(_ev(m.group(1), env)), t)
+    return _re.sub(r'\{(\w+)\}', lambda m: _fmt(env[m.group(1)]) if m.group(1) in env else m.group(0), t)
+NV = 8
+for (cid, i), t in V.items():
+    base = outp[cid][i]; k = base['k']
+    combos = [dict(zip(t['v'], c)) for c in itertools.product(*t['v'].values())]
+    r2 = random.Random(f'{cid}#{i}'); r2.shuffle(combos)
+    vs = []
+    for env in combos:
+        d = {'q': _sub(t['q'], env) if t['q'] else base['q'], 'sol': _sub(t['sol'], env)}
+        if k == 'num':
+            a = float(_ev(t['a'], env)); tol = base['tol']
+            if abs(a) < 1e-12: continue
+            d['a'] = round(a, 6)
+            d['miss'] = [[round(float(_ev(m, env)), 6), _sub(w, env)] for m, w in t['miss'].items()]
+            d['miss'] = [m for m in d['miss'] if abs(m[0] - a) > tol * abs(a) + 1e-9]
+        else:
+            d['code'] = _sub(t['code'], env); d['a'] = _sub(t['a'], env)
+            d['miss'] = {_sub(m, env): _sub(w, env) for m, w in t['miss'].items()}
+            d['miss'] = {m: w for m, w in d['miss'].items() if m.strip() != d['a'].strip()}
+        key = d.get('code') or d['q']
+        if key == base.get('code') or (k == 'num' and d['q'] == base['q']): continue
+        if any((v.get('code') or v['q']) == key for v in vs): continue
+        assert '{' not in d['q'] and '{=' not in d['sol'] and not _re.search(r'\{[a-zA-Z]\}', d['sol'] + d['q']), (cid, i, d)
+        vs.append(d)
+        if len(vs) >= NV: break
+    assert vs, (cid, i)
+    if len(vs) < 4: print('few variants', cid, i, len(vs))
+    base['vs'] = vs
+
 here = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(here, '..', 'practice.js'), 'w', encoding='utf-8') as f:
     f.write('// נוצר אוטומטית מ-content/practice.py. לא לערוך ידנית.\nexport const PRACTICE = ' + json.dumps(outp, ensure_ascii=False, indent=0) + ';\n')
 with open(os.path.join(here, 'practice_cs.json'), 'w', encoding='utf-8') as f:
-    json.dump([{'id': f'{cid}#{i}', 'code': q['code'], 'out': q['a'], 'miss': list(q['miss'])} for cid, qs in P.items() for i, q in enumerate(qs) if q['k'] == 'out'], f, ensure_ascii=False)
+    json.dump([{'id': f'{cid}#{i}', 'code': q['code'], 'out': q['a'], 'miss': list(q['miss'])} for cid, qs in P.items() for i, q in enumerate(qs) if q['k'] == 'out']
+              + [{'id': f'{cid}#{i}v{j}', 'code': v['code'], 'out': v['a'], 'miss': list(v['miss'])} for cid, qs in outp.items() for i, q in enumerate(qs) if q['k'] == 'out' for j, v in enumerate(q.get('vs', []))], f, ensure_ascii=False)
 print('courses', len(outp), 'questions', sum(map(len, outp.values())))
