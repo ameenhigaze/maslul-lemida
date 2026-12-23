@@ -4,6 +4,7 @@ import * as CFG from './firebase-config.js';
 import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js';
 import { COURSES } from './courses.js';
 import { FIGS } from './figs.js';
+import { mountSims } from './sims.js';
 import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt } from './ai.js';
 const { firebaseConfig } = CFG;
 
@@ -55,8 +56,9 @@ function md(t) {
     return part.split(/\n{2,}/).map(block => { const lines = block.split('\n').filter(l => l.trim()); if (!lines.length) return '';
       let out = '', list = [];
       const flush = () => { if (list.length) { out += `<ul>${list.map(x => `<li>${inline(x)}</li>`).join('')}</ul>`; list = []; } };
-      for (const l of lines) { const m = l.match(/^\s*[-*•]\s+(.*)/), h = l.match(/^#{1,4}\s+(.*)/), fg = l.match(/^\[\[fig:(\w+)\]\]$/);
+      for (const l of lines) { const m = l.match(/^\s*[-*•]\s+(.*)/), h = l.match(/^#{1,4}\s+(.*)/), fg = l.match(/^\[\[fig:(\w+)\]\]$/), sm = l.match(/^\[\[(sim|trace):(\w+)\]\]$/);
         if (fg) { flush(); out += FIGS[fg[1]] ? `<div class="cfig">${FIGS[fg[1]]}</div>` : ''; }
+        else if (sm) { flush(); out += `<div class="sim" data-${sm[1]}="${sm[2]}"></div>`; }
         else if (m) list.push(m[1]); else { flush(); out += h ? `<h3>${inline(h[1])}</h3>` : `<p>${inline(l)}</p>`; } }
       flush(); return out; }).join('');
   }).join('');
@@ -360,13 +362,13 @@ function render() {
   else if (k === 'f' && find('subs', id)) html = vFeedback(find('subs', id), false);
   else if (k === 'l' && find('lessons', id)) { html = vLessonS(find('lessons', id)); markRead(find('lessons', id)); }
   else html = vStudentHome();
-  app.innerHTML = html;
+  app.innerHTML = html; mountSims(app);
 }
 function sheetBusy() { return !sheet.hidden && sheet.contains(document.activeElement) && document.activeElement.matches('input,textarea,select'); }
 addEventListener('hashchange', () => { scrollTo(0, 0); render(); });
 
 /* ---------- sheet ---------- */
-function openSheet(title, html) { $('#stitle').textContent = title; sbody.innerHTML = html; sheet.hidden = false; sbody.querySelector('input,textarea,select')?.focus({ preventScroll: true }); }
+function openSheet(title, html) { $('#stitle').textContent = title; sbody.innerHTML = html; mountSims(sbody); sheet.hidden = false; sbody.querySelector('input,textarea,select')?.focus({ preventScroll: true }); }
 function closeSheet() { sheet.hidden = true; sbody.innerHTML = ''; render(); }
 
 /* ---------- auth flows ---------- */

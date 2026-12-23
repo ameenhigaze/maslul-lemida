@@ -759,6 +759,13 @@ Console.WriteLine(max);
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'electronics.py'), encoding='utf-8').read())
 
+# סימולציות ומעקב קוד: נוספים בסוף העמוד, לפני "בדוק את עצמך".
+LIVE = {('inc', 2): 'trace:inc', ('if', 3): 'trace:if', ('for', 3): 'trace:for', ('while', 3): 'trace:while', ('arr', 3): 'trace:arr',
+        ('e-ohm', 1): 'sim:ohm', ('e-power', 1): 'sim:ohm', ('e-kirch', 2): 'sim:divider', ('a-cap', 2): 'sim:rc', ('a-diode', 2): 'sim:led', ('a-opamp', 3): 'sim:opamp'}
+for c in C:
+    for i in range(len(c['pages'])):
+        m = LIVE.get((c['id'], i))
+        if m: c['pages'][i] += '\n\n## ' + ('נסו בעצמכם: הריצו שורה אחרי שורה' if m.startswith('trace') else 'נסו בעצמכם') + '\n[[' + m + ']]'
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'checks.py'), encoding='utf-8').read())
 import random
 rnd = random.Random(7)
