@@ -1,14 +1,14 @@
 import { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator,
   getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, connectFirestoreEmulator, getDocs } from './vendor/firebase.js';
-import * as CFG from './firebase-config.js';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js';
-import { COURSES } from './courses.js';
-import { FIGS } from './figs.js';
-import { mountSims } from './sims.js';
-import { courseArt, subjectBanner, artBg } from './art.js';
-import { PRACTICE } from './practice.js';
-import { pfig, pneuCard } from './pneu/symbols.js';
-import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt } from './ai.js';
+import * as CFG from './firebase-config.js?v=202612232045';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612232045';
+import { COURSES } from './courses.js?v=202612232045';
+import { FIGS } from './figs.js?v=202612232045';
+import { mountSims } from './sims.js?v=202612232045';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202612232045';
+import { PRACTICE } from './practice.js?v=202612232045';
+import { pfig, pneuCard } from './pneu/symbols.js?v=202612232045';
+import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt } from './ai.js?v=202612232045';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
