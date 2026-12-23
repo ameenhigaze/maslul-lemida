@@ -108,7 +108,7 @@ function stopAll() { subsc.forEach(f => f()); subsc = []; S = blank(); }
 /* ---------- header ---------- */
 function band(crumbs, title, sub, figs, actions, dark, art) {
   const bp = head.parentElement, bg = art ? artBg(art) : '';
-  bp.classList.toggle('dark', !!dark || !!bg); bp.classList.toggle('art', !!bg); bp.style.cssText = bg;
+  bp.classList.remove('hero'); bp.classList.toggle('dark', !!dark || !!bg); bp.classList.toggle('art', !!bg); bp.style.cssText = bg;
   head.innerHTML = `${crumbs.length ? `<nav class="crumb">${crumbs.map(([h, t]) => `<a href="#${h}">${esc(t)}</a>`).join('<span aria-hidden="true">›</span>')}</nav>` : ''}<h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}${figs?.length ? `<div class="figs">${figs.map(([v, l, hot]) => `<div class="fig${hot ? ' hot' : ''}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>` : ''}${actions ? `<div class="bar-actions">${actions}</div>` : ''}`;
 }
 
@@ -280,15 +280,79 @@ function helpList() {
   return out.sort((a, b) => b.score - a.score);
 }
 const helpRow = h => `<a class="row" href="#s-${esc(h.s.id)}"><div class="grow"><b>${esc(h.s.name)}</b> <small class="mute">${esc(h.cls?.name || '')}</small>${h.rs.slice(0, 3).map(x => `<br><small>• ${esc(x[1])}</small>`).join('')}</div><span class="pill ${h.score >= 7 ? 'bad' : 'mid'}">${h.score >= 7 ? 'דחוף' : 'לבדוק'}</span></a>`;
+// ---------- דף המורה: עיצוב צבעוני עם איורים ----------
+const weekStart = () => { const d = new Date(now()); d.setHours(0, 0, 0, 0); return d.getTime() - d.getDay() * DAY; };
+function classArt(c) {
+  const l = classLessons(c.id).find(x => x.course); if (l) return courseOf(l);
+  const t = (c.topic || '') + ' ' + c.name; return COURSES.find(x => x.id === (/חשמל/.test(t) ? 'e-power' : /אלקטרוניקה|תקבילית/.test(t) ? 'a-opamp' : 'for'));
+}
+function classWeek(c) {
+  const ws = weekStart(), ids = new Set(classStudents(c.id).map(s => s.id)); let n = 0; const act = new Set();
+  for (const r of S.runs) if (ids.has(r.uid)) { for (const [k, v] of Object.entries(r.res || {})) if (/^[qx]\d+$/.test(k) && (v?.at || 0) >= ws) { n++; act.add(r.uid); } for (const x of r.res?.rv || []) if (x.at >= ws) { n += 2; act.add(r.uid); } }
+  for (const u of S.subs) if (ids.has(u.uid) && (u.at || 0) >= ws) { n++; act.add(u.uid); }
+  return { n, active: act.size, all: ids.size };
+}
+const greet = () => { const h = new Date().getHours(); return h < 5 ? 'לילה טוב' : h < 12 ? 'בוקר טוב' : h < 17 ? 'צהריים טובים' : h < 21 ? 'ערב טוב' : 'לילה טוב'; };
+const heroBand = (title, sub, pills, art) => { band([], title, sub, pills, '', 1, art); head.parentElement.classList.add('hero'); };
+const FACE = ['#d9423a', '#e5a400', '#7c4dff', '#16946a', '#2563eb', '#c2410c'];
+function helpChip(h) {
+  const t = h.rs[0][1], [e, w] = /ניסה/.test(t) ? ['🔁', 'טועה שוב'] : /תקוע/.test(t) ? ['🧱', 'תקוע'] : /לא פתח/.test(t) ? ['💤', 'לא פתח'] : ['💤', 'לא פעיל'];
+  return `<a class="chip" href="#s-${esc(h.s.id)}"><div class="face" style="background:${h.score >= 7 ? '#d9423a' : '#e5a400'}">${esc(h.s.name.trim()[0] || '?')}<em>${e}</em></div><b>${esc(h.s.name.split(' ')[0])}</b><small>${w}</small></a>`;
+}
+function classTile(c) {
+  const rev = S.subs.filter(u => u.classId === c.id && u.status !== 'reviewed').length, pend = classStudents(c.id, 'pending').length, w = classWeek(c), co = classArt(c);
+  return `<a class="tile" href="#c-${esc(c.id)}" style="${esc(artBg(co))}">${rev || pend ? `<span class="badge">${pend ? `${pend} בקשות` : `${rev} לבדיקה`}</span>` : ''}<div class="tx"><b>${esc(c.name)}</b>${esc(c.topic || co?.subject || '')} · ${w.all} תלמידים<br><small>השבוע למדו ${w.active}/${w.all}</small></div></a>`;
+}
+function goalCard(c) {
+  const w = classWeek(c), g = c.goal, d = 6 - new Date(now()).getDay();
+  if (!g) return '';
+  const p = Math.min(100, Math.round(w.n / g * 100));
+  return `<div class="card goalc" data-act="setGoal" data-id="${esc(c.id)}" role="button"><h3>🎯 יעד שבועי של ${esc(c.name)}${p >= 100 ? ' · הושג! 🎉' : ''}</h3><small>${w.n} מתוך ${g} שאלות נפתרו השבוע</small><div class="goal"><i style="width:${p}%"></i></div><small class="mute">${d ? `עוד ${d} ימים` : 'היום אחרון בשבוע'}</small></div>`;
+}
 function vTeacherHome() {
-  const pend = S.users.filter(u => u.status === 'pending'), toReview = subsOf(u => u.status !== 'reviewed');
-  band([], 'שלום ' + (teacherInfo?.name || 'המורה'), 'הכיתות, הבקשות וההגשות שלך.', [[S.classes.length, 'כיתות'], [S.users.filter(u => u.status === 'approved').length, 'תלמידים'], [pend.length, 'ממתינים לאישור', pend.length > 0], [toReview.length, 'הגשות לבדיקה', toReview.length > 0]],
-    '<button class="btn or" data-act="classForm">כיתה חדשה</button><button class="btn ghost" data-act="settings">AI והתראות</button><button class="btn ghost" data-act="logout">יציאה</button>');
+  const pend = S.users.filter(u => u.status === 'pending'), toReview = subsOf(u => u.status !== 'reviewed'), h = helpList(), cls = [...S.classes].sort(byOrder);
+  heroBand(`${greet()}, ${(teacherInfo?.name || 'המורה').split(' ')[0]}`, new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }),
+    [[toReview.length, 'לבדיקה', toReview.length > 0], [pend.length, 'ממתינים', pend.length > 0], [h ? h.length : '…', 'צריכים עזרה']], cls[0] ? classArt(cls[0]) : COURSES.find(x => x.id === 'a-opamp'));
   const alerts = [rulesOld ? '<b>צריך לעדכן את חוקי האבטחה ב-Firebase</b> כדי שהבדיקה האוטומטית, משוב ה-AI וההתראות יעבדו.' : '', aiState === 'off' ? '<b>משוב ה-AI עוד לא מופעל.</b> צריך להפעיל אותו פעם אחת ב-Firebase.' : '', !S.notify ? 'רוצה לקבל התראה בטלפון כשתלמיד מגיש?' : ''].filter(Boolean);
-  return `${alerts.length ? `<div class="warn">${alerts.map(a => `<p style="margin:0 0 6px">${a}</p>`).join('')}<button class="btn sm" data-act="settings">להגדרה</button></div>` : ''}${pend.length ? `<section class="sec"><h2>בקשות הצטרפות</h2><div class="card">${pend.map(reqRow).join('')}</div></section>` : ''}
-    ${(h => h == null ? '' : `<section class="sec"><h2>מי צריך עזרה</h2>${h.length ? `<div class="card">${h.slice(0, 6).map(helpRow).join('')}${h.length > 6 ? `<details><summary><small>עוד ${h.length - 6} תלמידים</small></summary>${h.slice(6).map(helpRow).join('')}</details>` : ''}</div>` : '<div class="card empty">אין כרגע תלמיד תקוע. כולם מתקדמים 👍</div>'}</section>`)(helpList())}
-    ${toReview.length ? `<section class="sec"><h2>הגשות שממתינות לך</h2><div class="card">${toReview.slice(0, 8).map(subRowTeacher).join('')}</div></section>` : ''}
-    <section class="sec"><h2>הכיתות שלי</h2>${[...S.classes].sort(byOrder).map(c => `<a class="card row" href="#c-${esc(c.id)}"><div class="grow"><b style="font-size:19px">${esc(c.name)}</b><br><small>${esc(c.topic || '')} · ${classStudents(c.id).length} תלמידים · קוד <span dir="ltr">${esc(c.code)}</span></small></div>${S.users.some(u => u.classId === c.id && u.status === 'pending') ? '<span class="pill mid">בקשות חדשות</span>' : ''}</a>`).join('') || '<div class="card empty">אין עדיין כיתות. צור כיתה, ותקבל קוד שאותו שולחים לתלמידים.</div>'}</section>`;
+  return `<div class="tbody">${alerts.length ? `<div class="warn">${alerts.map(a => `<p style="margin:0 0 6px">${a}</p>`).join('')}<button class="btn sm" data-act="settings">להגדרה</button></div>` : ''}
+    ${pend.length ? `<div class="card"><h3>🙋 בקשות הצטרפות</h3>${pend.map(reqRow).join('')}</div>` : ''}
+    ${h == null ? '' : `<div class="card"><h3>🆘 מי צריך עזרה</h3>${h.length ? `<div class="chips hs">${h.map(helpChip).join('')}</div><details class="more"><summary>פירוט</summary>${h.slice(0, 12).map(helpRow).join('')}</details>` : '<p class="mute" style="margin:0">אין כרגע תלמיד תקוע. כולם מתקדמים 👍</p>'}</div>`}
+    ${cls.map(goalCard).join('')}
+    ${toReview.length ? `<div class="card"><h3>📝 הגשות שממתינות לך</h3>${toReview.slice(0, 5).map(subRowTeacher).join('')}${toReview.length > 5 ? `<p class="mute" style="margin:6px 0 0"><small>ועוד ${toReview.length - 5}. בכל כיתה בלשונית "משובים".</small></p>` : ''}</div>` : ''}
+    <h3 class="tsec">הכיתות שלי</h3>${cls.map(classTile).join('') || '<div class="card empty">אין עדיין כיתות. צור כיתה, ותקבל קוד שאותו שולחים לתלמידים.</div>'}
+    <div class="acts"><button class="btn or" data-act="classForm">כיתה חדשה</button>${cls.length && !cls.some(c => c.goal) ? `<button class="btn ghost" data-act="setGoal" data-id="${esc(cls[0].id)}">🎯 יעד שבועי לכיתה</button>` : ''}<button class="btn ghost" data-act="settings">AI והתראות</button><button class="btn ghost" data-act="logout">יציאה</button></div></div>`;
+}
+function vTClasses() {
+  const cls = [...S.classes].sort(byOrder);
+  heroBand('הכיתות שלי', `${cls.length} כיתות · ${S.users.filter(u => u.status === 'approved').length} תלמידים`, null, cls[0] ? classArt(cls[0]) : null);
+  return `<div class="tbody">${cls.map(c => classTile(c) + goalCard(c)).join('') || '<div class="card empty">אין עדיין כיתות.</div>'}<div class="acts"><button class="btn or" data-act="classForm">כיתה חדשה</button>${cls.length ? `<button class="btn ghost" data-act="setGoal" data-id="${esc(cls[0].id)}">🎯 יעד שבועי</button>` : ''}</div></div>`;
+}
+function vTLibrary() {
+  heroBand('ספריית הקורסים', `${COURSES.length} קורסים מוכנים, עם תרגול ומבחנים`, null, COURSES.find(x => x.id === 'e-ohm'));
+  const subs = [...new Set(COURSES.map(co => co.subject || 'C#'))];
+  return `<div class="tbody">${subs.map(sb => `<div class="subjban">${subjectBanner(sb, COURSES)}<h3>${esc(sb === 'C#' ? 'תכנות ב-C#' : sb)}</h3><small>${COURSES.filter(co => (co.subject || 'C#') === sb).length} קורסים</small></div><div class="card">${COURSES.filter(co => (co.subject || 'C#') === sb).map(co => {
+    const sent = S.lessons.filter(l => l.course === co.id), n = sent.reduce((a, l) => a + (l.assigned || []).length, 0);
+    return `<div class="row">${courseArt(co, 'art thumb')}<div class="grow"><b>${esc(co.title)}</b><br><small>${esc(co.desc)} · ${co.pages.length} עמודים${PRACTICE[co.id] ? ' · תרגול 10 שאלות' : ''}${n ? ` · אצל ${n} תלמידים` : ''}</small></div><button class="btn ${n ? 'ghost' : 'or'} sm" data-act="libSend" data-co="${esc(co.id)}">שליחה</button></div>`; }).join('')}</div>`).join('')}</div>`;
+}
+function vTGrades() {
+  const cls = [...S.classes].sort(byOrder);
+  heroBand('ציונים', 'מבחנים, תרגול וייצוא לאקסל', null, COURSES.find(x => x.id === 'arr'));
+  return `<div class="tbody">${cls.map(c => { const studs = classStudents(c.id), xs = classExams(c.id), sc = xs.flatMap(x => examRows(x).filter(w => w.sub).map(w => w.sub.score));
+    let pok = 0, pn = 0; for (const l of S.lessons.filter(l => l.classId === c.id && PRACTICE[l.course])) for (const s of studs) { const r = runOf(l.id, s.id); PRACTICE[l.course].forEach((_, i) => { const x = r?.res?.['x' + i]; if (x) { pn++; if (x.ok) pok++; } }); }
+    return `<div class="card"><h3>${esc(c.name)} <small class="mute">· ${studs.length} תלמידים</small></h3>
+      <div class="celstats" style="justify-content:flex-start;margin:4px 0 10px"><div><b>${avg(sc) ?? '–'}</b><small>ממוצע מבחנים</small></div><div><b>${pn ? Math.round(pok / pn * 100) + '%' : '–'}</b><small>הצלחה בתרגול</small></div><div><b>${xs.length}</b><small>מבחנים</small></div></div>
+      ${xs.map(x => { const d = examRows(x).filter(w => w.sub), a = avg(d.map(w => w.sub.score)); return `<a class="row" href="#t-${esc(x.id)}"><div class="grow"><b>${esc(x.title)}</b><br><small>${date(x.at)} · הגישו ${d.length}/${(x.assigned || []).length}</small></div>${a != null ? `<span class="pill ${scoreCls(a)}">${a}</span>` : ''}</a>`; }).join('')}
+      ${studs.length ? `<details class="more"><summary>הדירוג בכיתה</summary>${studs.slice(0, 40).map((s, i) => `<a class="row" href="#s-${esc(s.id)}"><span class="rank">${i + 1}</span><div class="grow"><b>${esc(s.name)}</b></div><span class="pill mid">${s.points || 0} נק'</span></a>`).join('')}</details>` : ''}
+      <div class="acts"><button class="btn or sm" data-act="exportGrades" data-id="${esc(c.id)}">📥 ייצוא לאקסל</button><button class="btn ghost sm" data-act="examForm" data-id="${esc(c.id)}">מבחן חדש</button></div></div>`; }).join('') || '<div class="card empty">אין עדיין כיתות.</div>'}</div>`;
+}
+const TTABS = [['home', '🏠', 'ראשי'], ['k-cls', '👥', 'כיתות'], ['k-lib', '📚', 'קורסים'], ['k-grades', '📊', 'ציונים']];
+function tabBar(h) {
+  let nav = document.getElementById('tnav');
+  if (!teacher || !auth.currentUser) { if (nav) nav.hidden = true; document.body.classList.remove('tch'); return; }
+  if (!nav) { nav = document.createElement('nav'); nav.id = 'tnav'; nav.setAttribute('aria-label', 'ניווט'); document.body.appendChild(nav); }
+  const cur = h.startsWith('k-') ? h : h.startsWith('c-') || h.startsWith('s-') || h.startsWith('t-') || h.startsWith('n-') || h.startsWith('e-') || h.startsWith('r-') ? (h.startsWith('t-') ? 'k-grades' : h.startsWith('n-') ? 'k-lib' : 'k-cls') : 'home';
+  nav.hidden = false; document.body.classList.add('tch');
+  nav.innerHTML = TTABS.map(([k, i, l]) => `<a href="#${k}"${k === cur ? ' class="on" aria-current="page"' : ''}><b>${i}</b>${l}</a>`).join('');
 }
 const sameName = (a, b) => a.trim().replace(/\s+/g, ' ') === b.trim().replace(/\s+/g, ' ');
 function reqRow(u) { const c = find('classes', u.classId), olds = classStudents(u.classId), twin = olds.find(o => sameName(o.name, u.name));
@@ -298,7 +362,7 @@ function subRowTeacher(u) { const s = find('users', u.uid), e = find('exercises'
 function vClass(c) {
   const studs = classStudents(c.id), pend = classStudents(c.id, 'pending'), subs = S.subs.filter(u => u.classId === c.id), toReview = subs.filter(u => u.status !== 'reviewed');
   band([['home', 'ראשי']], c.name, c.topic || '', [[studs.length, 'תלמידים'], [pend.length, 'ממתינים', pend.length > 0], [toReview.length, 'לבדיקה', toReview.length > 0], [classStages(c.id).filter(s => s.open).length + '/' + classStages(c.id).length, 'שלבים פתוחים']],
-    `<button class="btn ghost" data-act="classForm" data-id="${esc(c.id)}">עריכת הכיתה</button>`);
+    `<button class="btn ghost" data-act="classForm" data-id="${esc(c.id)}">עריכת הכיתה</button>`, 1, classArt(c));
   const tabs = [['students', 'תלמידים'], ['stages', 'שלבים'], ['lessons', 'נושאים'], ['review', `משובים${toReview.length ? ' (' + toReview.length + ')' : ''}`], ['map', 'מפת קשיים'], ['rank', 'דירוג']];
   let body = '';
   if (tab === 'students') {
@@ -363,7 +427,7 @@ function render() {
   else if (!auth.currentUser) html = k === 'signup' ? vSignup(false) : k === 'setup' && teacherInfo === null ? vSignup(true) : vLogin();
   else if (teacher) {
     const m = { c: ['classes', vClass], e: ['exercises', vExercise], s: ['users', vStudentCard], r: ['subs', u => vFeedback(u, true)], n: ['lessons', vLessonT], t: ['exams', vExamT] }[k], item = m && find(m[0], id);
-    html = item ? m[1](item) : vTeacherHome();
+    html = item ? m[1](item) : k === 'k' && id === 'cls' ? vTClasses() : k === 'k' && id === 'lib' ? vTLibrary() : k === 'k' && id === 'grades' ? vTGrades() : vTeacherHome();
   } else if (S.profile === undefined) { app.innerHTML = '<div class="card empty">טוען…</div>'; return; }
   else if (!S.profile || S.profile.status === 'rejected') html = vJoin();
   else if (S.profile.status === 'pending') html = vWaiting();
@@ -373,7 +437,7 @@ function render() {
   else if (k === 'l' && find('lessons', id)) { html = vLessonS(find('lessons', id)); markRead(find('lessons', id)); }
   else html = vStudentHome();
   const keep = app.querySelector('#prIn'), kv = keep && !keep.disabled ? keep.value : null, kf = keep && document.activeElement === keep;
-  app.innerHTML = html; mountSims(app);
+  app.innerHTML = html; mountSims(app); tabBar(h);
   if (kv) { const el = app.querySelector('#prIn'); if (el && !el.disabled && !el.value && el.dataset.k === keep.dataset.k) { el.value = kv; if (kf) el.focus({ preventScroll: true }); } }
 }
 function sheetBusy() { return !sheet.hidden && sheet.contains(document.activeElement) && document.activeElement.matches('input,textarea,select'); }
@@ -485,6 +549,16 @@ async function recalcPoints(uid) {
   await updateDoc(doc(db, 'users', uid), { points: total + c, cpts: c });
 }
 const A = {
+  setGoal(cid) { const cls = [...S.classes].sort(byOrder);
+    openSheet('🎯 יעד שבועי', `<p class="mute" style="margin-top:0">כמה שאלות הכיתה צריכה לפתור יחד השבוע? נספרות שאלות תרגול, שאלות סיום, חזרות והגשות. היעד מתחיל מחדש בכל יום ראשון.</p>
+      <label for="g-c">כיתה</label><select id="g-c">${cls.map(c => `<option value="${esc(c.id)}"${c.id === cid ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+      <label for="g-n">היעד</label><select id="g-n">${[0, 30, 50, 100, 150, 200, 300, 500, 800].map(v => `<option value="${v}"${(find('classes', cid)?.goal || 100) === v ? ' selected' : ''}>${v ? v + ' שאלות' : 'בלי יעד'}</option>`).join('')}</select>
+      <div class="acts"><button class="btn or" data-act="saveGoal">שמירה</button></div><div class="status" role="alert"></div>`); },
+  async saveGoal() { const cid = $('#g-c').value, g = +$('#g-n').value; try { await updateDoc(doc(db, 'classes', cid), { goal: g }); closeSheet(); toast(g ? `היעד נשמר: ${g} שאלות השבוע` : 'היעד בוטל'); } catch (err) { setStatus('השמירה נכשלה: ' + (err.code || err.message)); } },
+  libSend(_, b) { const cls = [...S.classes].sort(byOrder), co = b.dataset.co; if (!cls.length) { toast('קודם צריך ליצור כיתה'); return; }
+    if (cls.length === 1) return A.sendCourse(cls[0].id, { dataset: { co } });
+    openSheet('לאיזו כיתה לשלוח?', `<div class="card">${cls.map(c => `<div class="row"><div class="grow"><b>${esc(c.name)}</b><br><small>${classStudents(c.id).length} תלמידים</small></div><button class="btn or sm" data-act="sendCourse" data-id="${esc(c.id)}" data-co="${esc(co)}">שליחה</button></div>`).join('')}</div>`); },
+
   // ---- מבחנים ----
   async exStart(id) { const ex = find('exams', id), uid = auth.currentUser.uid; if (runOf(id, uid)?.res?.start) return render();
     exState[id] = { k: 0 }; await saveRun(ex, null, null, { set: { plan: examPlan(ex, uid).map(p => p.join(':')), start: now(), a: {} } }); render(); scrollTo(0, 0); },

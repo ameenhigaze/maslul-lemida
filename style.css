@@ -264,3 +264,40 @@ svg.thumb{width:72px;height:52px;border-radius:12px;flex:none;box-shadow:0 2px 6
 .exres h2{font-size:44px;margin:2px 0}
 .exq summary{cursor:pointer;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* מורה: עיצוב צבעוני עם איורים */
+body.tch main{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+body.tch .card{border:0;border-radius:20px;box-shadow:0 6px 20px #10223a17;padding:14px 16px;margin-bottom:14px}
+body.tch .card h3{font-size:17px;margin:0 0 10px}
+.band.hero{padding-bottom:46px;min-height:210px}
+.band.hero h1{font-size:clamp(26px,7vw,36px)}
+.band.hero .figs{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.band.hero .fig{display:flex;align-items:baseline;gap:6px;border-radius:99px;padding:6px 14px;background:#ffffffe6;color:var(--ink);backdrop-filter:none}
+.band.hero .fig b{font-size:16px;display:inline}
+.band.hero .fig span{font-size:14px;font-weight:600}
+.band.hero .fig.hot{background:var(--or);color:#fff}
+.tbody{margin-top:-46px;position:relative}
+.tsec{font-size:18px;margin:18px 4px 10px}
+.chips.hs{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+.chips.hs::-webkit-scrollbar{display:none}
+.chip{width:78px;flex:none;text-align:center;text-decoration:none;color:inherit}
+.chip .face{width:58px;height:58px;border-radius:50%;margin:0 auto 4px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;color:#fff;position:relative}
+.chip .face em{position:absolute;bottom:-2px;left:-2px;font-style:normal;font-size:15px;background:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px #0003}
+.chip b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip small{color:var(--mute);font-size:12px}
+details.more summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:4px}
+.goalc{cursor:pointer}
+.goal{height:12px;background:#eef2f6;border-radius:9px;overflow:hidden;margin:8px 0 4px}.goal i{display:block;height:100%;background:linear-gradient(90deg,#16946a,#4fd1a0);border-radius:9px}
+.tile{display:block;border-radius:20px;overflow:hidden;position:relative;min-height:132px;margin-bottom:12px;color:#fff;text-decoration:none;box-shadow:0 6px 20px #10223a22}
+.tile .tx{position:absolute;right:16px;bottom:12px;left:16px;text-shadow:0 2px 8px #0008;line-height:1.35}
+.tile .tx b{font-size:24px;display:block}
+.tile .tx small{opacity:.95}
+.tile .badge{position:absolute;left:12px;top:12px;background:var(--or);color:#fff;border-radius:99px;padding:3px 11px;font-size:13px;font-weight:700}
+#tnav{position:fixed;bottom:0;left:0;right:0;z-index:9;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -4px 16px #10223a12}
+#tnav a{flex:1;text-align:center;padding:8px 0 8px;font-size:12px;color:#7a8a9c;text-decoration:none;max-width:190px;margin:0 auto}
+#tnav a b{display:block;font-size:22px;line-height:1.25}
+#tnav a.on{color:var(--or);font-weight:700}
+body.tch #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+body.tch .band:not(.art){background:linear-gradient(135deg,#2a1d6b,#5b3fd1);color:#fff}
+body.tch .band:not(.art) .fig{background:#ffffff26;color:#fff}
+body.tch .band:not(.art) .fig.hot{background:var(--or)}
+body.tch .band:not(.art) .crumb a{color:#fff}
+body.tch .band .btn.ghost{background:#ffffffe6;color:var(--ink);border-color:transparent}
