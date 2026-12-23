@@ -34,7 +34,7 @@ main{padding:16px}
 .sm{font:500 15px Rubik,sans-serif;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 .sp{flex:1}
 #desc{padding:14px 16px 4px;margin:0;max-width:75ch}
-.key{padding:0 16px 14px;margin:0;font-size:14px;color:var(--mut)}
+.key{padding:10px 16px 14px;margin:0;font-size:14px;color:var(--mut)}
 .key b{font-weight:700}.ka{color:var(--air)}.kd{color:var(--dead)}
 aside{display:grid;gap:18px;align-content:start}
 .card{background:var(--panel);border-radius:14px;padding:14px 16px}
@@ -47,7 +47,28 @@ select{width:100%;font:16px Rubik,sans-serif;min-height:44px;margin-top:4px;padd
 .ro div{border-top:1px solid var(--line);padding-top:6px}
 .ro dt{font-size:13px;color:var(--mut)}
 .ro dd{margin:0;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
-.calc p{margin:0 0 8px;font-size:15px}.calc code{direction:ltr;unicode-bidi:isolate;display:inline-block;font:700 15px ui-monospace,Consolas,monospace;background:var(--bg);border-radius:6px;padding:1px 6px}.calc small{color:var(--mut)}
+.calc p{margin:0 0 8px;font-size:15px}.calc code{direction:ltr;unicode-bidi:isolate;display:inline-block;font:700 13px ui-monospace,Consolas,monospace;background:var(--bg);border-radius:6px;padding:1px 6px}.calc small{color:var(--mut)}
+#mode{display:flex;gap:4px;padding:4px;margin:0 0 14px;background:var(--panel);border-radius:14px;max-width:460px}
+#mode button{flex:1;font:700 16px Rubik,sans-serif;min-height:44px;padding:6px 10px;border:0;border-radius:10px;background:none;color:var(--ink);cursor:pointer}
+#mode button[aria-pressed=true]{background:var(--hdr);color:#fff}
+#learn{padding:16px;border-top:2px solid var(--line);background:var(--panel)}
+#learn h2{font-size:20px;line-height:1.35;margin:6px 0 12px;max-width:60ch}
+#learn p{margin:0 0 12px;max-width:70ch}
+#learn .n{margin:0;font-size:14px;color:var(--mut)}
+#learn .act{display:flex;flex-wrap:wrap;gap:10px}
+.opts{display:grid;gap:8px;margin-bottom:12px}
+.opts button{font:500 16px/1.4 Rubik,sans-serif;text-align:start;min-height:48px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.opts button:not(:disabled):hover{border-color:var(--air)}
+.opts button:disabled{cursor:default;opacity:.6}
+.opts .mine{border-color:var(--ink);opacity:1!important}.opts .yes{border-color:var(--air);opacity:1!important;font-weight:700}
+.opts small{display:block;font-size:14px;font-weight:700}.opts .yes small{color:var(--air)}.opts .no small{color:var(--acc)}
+.go{background:var(--hdr)!important;border-color:var(--hdr)!important;color:#fff!important;font-weight:700!important}
+.res{list-style:none;margin:0 0 14px;padding:0}.res li{padding:8px 0;border-top:1px solid var(--line)}.res b{color:var(--air)}.res .x{color:var(--acc)}
+#learn button:focus-visible,#mode button:focus-visible{outline:3px solid var(--air);outline-offset:2px}
+.ro .hl{border-top:3px solid var(--acc)}.ro .hl dt{color:var(--ink);font-weight:700}
+fieldset{border:0;padding:0;margin:0}fieldset:disabled{opacity:.55}
+[hidden]{display:none!important}
+.port{fill:var(--ink);font:800 12px Rubik,sans-serif;text-anchor:middle}
 #warn{margin:10px 0 0;color:var(--acc);font-weight:700;font-size:14px}
 .plot{margin-top:18px;border:2px solid var(--line);border-radius:14px;padding:12px 14px}
 .plot h2{font-size:18px;margin:0 0 4px}
@@ -90,15 +111,17 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))!important}
 <header><div>
 <a class="back" href="../" onclick="if(history.length>1&&document.referrer.startsWith(location.origin)){history.back();return false}">→ חזרה לקורס</a>
 <h1>סימולטור בוכנות אוויר</h1>
-<p>בחרו מעגל פנאומטי, הפעילו את הלחצנים — על המסך או ישירות על השסתום בשרטוט — וצפו בבוכנה, בלחצים בתאים ובזמני המהלך בזמן אמת.</p>
+<p>בחרו מעגל פנאומטי ונסו לנבא מה יקרה במצב הלמידה, או הפעילו את הלחצנים — על המסך או ישירות על השסתום בשרטוט — וצפו בבוכנה, בלחצים בתאים ובזמני המהלך בזמן אמת.</p>
 </div></header>
 <main>
+<div id="mode" role="group" aria-label="מצב עבודה"><button data-m="0">ניסוי חופשי</button><button data-m="1">למידה עם ניבוי</button></div>
 <nav class="scroll" id="tabs" aria-label="מעגלים"></nav>
 <div class="grid">
 <section>
 <div class="stage">
 <svg id="svg" viewBox="0 0 720 380" role="img" aria-label="שרטוט המעגל הפנאומטי"></svg>
-<div class="bar"><div id="ctrls" style="display:flex;gap:10px;flex-wrap:wrap"></div><span class="sp"></span>
+<div id="learn" hidden></div>
+<div class="bar" id="bar"><div id="ctrls" style="display:flex;gap:10px;flex-wrap:wrap"></div><span class="sp"></span>
 <button class="sm" id="pause">השהיה</button><button class="sm" id="reset">איפוס</button></div>
 </div>
 <p id="desc"></p>
@@ -132,6 +155,7 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))!important}
 </div>
 <div class="card">
 <h2>פרמטרים</h2>
+<fieldset id="pars">
 <label>לחץ אספקה <span id="o_ps"></span><input type="range" id="ps" min="1" max="10" step="0.5"></label>
 <label>קוטר בוכנה / מוט<select id="bore"></select></label>
 <label>אורך מהלך <span id="o_stroke"></span><input type="range" id="stroke" min="25" max="500" step="25"></label>
@@ -141,6 +165,7 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))!important}
 <label>מצערת 1V2 (קו A) — מהירות חזרה <span id="o_thA"></span><input type="range" id="thA" min="3" max="100" step="1"></label>
 <label>מצערת 1V3 (קו B) — מהירות יציאה <span id="o_thB"></span><input type="range" id="thB" min="3" max="100" step="1"></label>
 </div>
+</fieldset>
 <label>מהירות הדמיה<select id="speed"><option value="1">זמן אמת ×1</option><option value="0.5">האטה ×0.5</option><option value="0.25">האטה ×0.25</option><option value="0.1">הילוך איטי ×0.1</option></select></label>
 </div>
 </aside>
@@ -149,12 +174,13 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))!important}
 <footer>המודל מחשב זרימה דרך השסתומים (לפי ISO 6358), דחיסת אוויר בתאים, חיכוך ואינרציה. התוצאות מקורבות ומתאימות להמחשה ולימוד. <a href="control.html" style="color:var(--air)">למחולל פיקוד בשיטת הקסקדה (כמה בוכנות)</a></footer>
 <script>
 {
+let learn=null, best=[];
 const Patm=1.013, $=s=>document.querySelector(s);
 const svg=$('#svg'), cv=$('#cv');
 const BORES={16:6,20:8,25:10,32:12,40:16,50:20,63:20,80:25,100:25};
 const P={ps:6,bore:32,stroke:200,mass:5,force:0,thA:40,thB:40,speed:1,sc:0};
 try{Object.assign(P,JSON.parse(localStorage.getItem('pneu-sim')||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem('pneu-sim',JSON.stringify(P))}catch(e){}};
+const save=()=>{if(learn)return;try{localStorage.setItem('pneu-sim',JSON.stringify(P))}catch(e){}};
 
 /* ---------- symbols ---------- */
 const ln=(d,a='')=>`<path class="ln" d="${d}" ${a}/>`;
@@ -202,12 +228,13 @@ function cylSvg(single){
  txt(150,50,'1A1');
 }
 const DEFS=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="fill" d="M0 1L10 5L0 9z"/></marker></defs>`;
-const lines2=t=>cylSvg(0)+ln('M170 120V215H281V250','data-p="A"')+ln('M390 120V230H309V250','data-p="B"')+
+const port=a=>a.map(([n,x,y])=>`<text class="port" x="${x}" y="${y}">${n}</text>`).join('');
+const lines2=t=>port([[4,271,246],[2,319,246],[5,261,313],[1,314,330],[3,329,313]])+cylSvg(0)+ln('M170 120V215H281V250','data-p="A"')+ln('M390 120V230H309V250','data-p="B"')+
  (t?thr(170,170,'A')+thr(390,170,'B')+txt(150,174,'1V2','end')+txt(426,174,'1V3'):'')+
  gauge(225,215,'A')+gauge(350,230,'B')+src(295,300)+exh(274,300)+exh(316,300);
 const MV=o=>valve(Object.assign({id:'m',x0:260,y:250,w:70,h:50,t:'52',lab:'1V1'},o));
 const SV=(id,x0,y,L,R,act,lab)=>valve({id,x0,y,w:50,h:40,t:'32',L,R,act,lab,lx:x0-50,ly:y+54});
-const gateSc=k=>lines2(0)+MV({L:'pilot',R:'spring',sL:'p14'})+
+const gateSc=k=>lines2(0)+port([[14,130,268]])+MV({L:'pilot',R:'spring',sL:'p14'})+
  ln('M200 358V330H90V275H180','data-s="p14"')+`<g class="gate" data-s="p14"><rect class="box" x="180" y="358" width="40" height="24"/><text class="gt" x="200" y="375">${k}</text></g>`+txt(226,375,'1V2')+
  ln('M95 420V370H180','data-s="o1"')+ln('M305 420V370H220','data-s="o2"')+
  SV('v1',70,420,'push','spring','s1','1S1')+SV('v2',280,420,'push','spring','s2','1S2')+
@@ -218,11 +245,11 @@ const SC=[
 {t:'חד־פעולתית · 3/2',h:372,single:1,
  d:'בוכנה חד־פעולתית עם קפיץ חזרה. כל עוד לוחצים על הלחצן, שסתום 3/2 (רגיל סגור) מחבר את האספקה (1) לתא A והבוכנה יוצאת. בשחרור, התא מתרוקן דרך פתח הפליטה (3) והקפיץ מחזיר את הבוכנה. נסו להגדיל את הכוח הנגדי ולראות מתי הבוכנה נעצרת.',
  c:[{k:'s1',l:'לחצן 1S1',m:1}],
- svg:()=>cylSvg(1)+exh(390,120)+txt(400,140,'נשימה')+ln('M170 120V215H295V250','data-p="A"')+gauge(225,215,'A')+
+ svg:()=>port([[2,305,246],[1,264,330],[3,320,313]])+cylSvg(1)+exh(390,120)+txt(400,140,'נשימה')+ln('M170 120V215H295V250','data-p="A"')+gauge(225,215,'A')+
   valve({id:'m',x0:265,y:250,w:60,h:50,t:'32',L:'push',R:'spring',act:'s1',lab:'1S1'})+src(283,300)+exh(307,300),
  logic:i=>({v:{m:i.s1},A:i.s1?'P':'E',s:{}})},
 {t:'דו־פעולתית · 5/2',h:372,
- d:'שסתום 5/2 עם ידית נועלת שולט בבוכנה דו־פעולתית. במצב אחד האספקה (1) מוזנת לתא A דרך פתח 4 ותא B מתרוקן דרך 3 — הבוכנה יוצאת. במצב השני ההפך, דרך פתחים 2 ו־5. השסתום נשאר במצבו גם אחרי שעוזבים את הידית.',
+ d:'שסתום 5/2 עם ידית נועלת שולט בבוכנה דו־פעולתית. במצב אחד האספקה (1) מוזנת לתא A דרך פתח 4 ותא B מתרוקן דרך 3 — הבוכנה יוצאת. במצב השני ההפך: האוויר נכנס דרך פתח 2 ותא A מתרוקן דרך פתח 5. השסתום נשאר במצבו גם אחרי שעוזבים את הידית.',
  c:[{k:'s1',l:'ידית 1V1'}],
  svg:()=>lines2(0)+MV({L:'lever',act:'s1'}),
  logic:i=>({v:{m:i.s1},A:i.s1?'P':'E',B:i.s1?'E':'P',s:{}})},
@@ -234,7 +261,7 @@ const SC=[
 {t:'מחזור אוטומטי',h:510,thr:1,
  d:'שסתום 5/2 עם פיקוד אוויר משני הצדדים — שסתום זיכרון. מתג ההפעלה 1S1 בטור עם מפסק הגבול a0 (בוכנה בפנים) שולח אות ל־14 והבוכנה יוצאת; בהגעה ל־a1 נשלח אות ל־12 והיא חוזרת. כל עוד המתג פתוח — הבוכנה נעה הלוך ושוב.',
  c:[{k:'st',l:'מתג הפעלה 1S1'}],
- svg:()=>lines2(1)+MV({L:'pilot',R:'pilot',sL:'p14',sR:'p12'})+
+ svg:()=>lines2(1)+port([[14,130,268],[12,465,268]])+MV({L:'pilot',R:'pilot',sL:'p14',sR:'p12'})+
   ln('M135 340V330H90V275H180','data-s="p14"')+ln('M505 340V275H410','data-s="p12"')+ln('M135 430V405H125V380','data-s="st"')+
   SV('a0',110,340,'roller','spring','','1S2 (a0)')+SV('a1',480,340,'roller','spring','','1S3 (a1)')+SV('st',110,430,'lever','','st','1S1')+
   exh(145,380)+src(495,380)+exh(515,380)+src(125,470)+exh(145,470)+
@@ -266,14 +293,14 @@ function render(){
  svg.innerHTML=DEFS+sc.svg();
  E={p:[...svg.querySelectorAll('[data-p]')],s:[...svg.querySelectorAll('[data-s]')],v:[...svg.querySelectorAll('[data-v]')],
   g:[...svg.querySelectorAll('[data-g]')],t:[...svg.querySelectorAll('[data-t]')],pis:$('#pis'),rod:$('#rod'),load:$('#load'),chA:$('#chA'),chB:$('#chB'),spr:$('#spr'),lt:$('#lt')};
- $('#tabs').innerHTML=SC.map((s,i)=>`<button role="tab" data-i="${i}" aria-selected="${i==P.sc}">${s.t}</button>`).join('');
+ $('#tabs').innerHTML=SC.map((s,i)=>`<button role="tab" data-i="${i}" aria-selected="${i==P.sc}">${s.t}${best[i]!=null?` · ${best[i]}/${LS[i].length}`:''}</button>`).join('');
  $('#ctrls').innerHTML=sc.c.map(c=>`<button class="btn${IN[c.k]?' on':''}" data-k="${c.k}">${c.l}<small>${c.m?'החזיקו ללחיצה':'לחיצה מחליפה מצב'}${c.key?` · מקש ${c.key.toUpperCase()}`:''}</small></button>`).join('');
  $('#desc').textContent=sc.d;
  $('#thr').style.display=sc.thr?'':'none';
  $('#rB').parentNode.style.opacity=sc.single?.4:1;
  if($('#calc'))calc();
 }
-function setTab(i){P.sc=i;save();IN={};resetState();render();}
+function setTab(i){if(learn){startLesson(i);return}P.sc=i;save();IN={};resetState();render();}
 const mix=r=>`color-mix(in srgb, var(--air) ${Math.round(r*100)}%, var(--dead))`;
 function update(){
  const sc=SC[P.sc], L=P.stroke/1000, f=st.x/L, xp=152+f*200, o=st.o||sc.logic(IN,st,L);
@@ -362,12 +389,13 @@ function draw(){
 let last=performance.now(), hs=0;
 function frame(now){
  let fd=Math.min(.05,(now-last)/1000);last=now;
- if(!paused){
+ if(!paused&&(!learn||learn.run)){
   const T=fd*P.speed, n=Math.max(1,Math.ceil(T/5e-5)), dt=T/n;
-  for(let k=0;k<n;k++)step(dt);
+  for(let k=0;k<n;k++){step(dt);if(learn&&runDone(dt))break}
   hs+=T; if(hs>=.02){hs=0;st.hist.push({t:st.t,x:st.x/(P.stroke/1000),a:Math.max(0,st.pA-Patm),b:Math.max(0,st.pB-Patm)});while(st.hist.length&&st.hist[0].t<st.t-8.5)st.hist.shift();}
  }
  update();draw();
+ if(learn&&learn.done){learn.done=0;learn.run=null;learn.ph='why';drawLesson(1)}
  requestAnimationFrame(frame);
 }
 
@@ -376,7 +404,7 @@ const ptr=new Map();
 const ctrl=k=>SC[P.sc].c.find(c=>c.k==k);
 function press(k,down,pid){const c=ctrl(k);if(!c)return;
  if(c.m){IN[k]=down;if(down&&pid!=null)ptr.set(pid,k)}else if(down)IN[k]=!IN[k];}
-function onDown(e){const t=e.target.closest('[data-k],[data-act]');if(!t)return;const k=t.dataset.k||t.dataset.act;if(!k)return;e.preventDefault();press(k,true,e.pointerId);}
+function onDown(e){if(learn)return;const t=e.target.closest('[data-k],[data-act]');if(!t)return;const k=t.dataset.k||t.dataset.act;if(!k)return;e.preventDefault();press(k,true,e.pointerId);}
 $('#ctrls').addEventListener('pointerdown',onDown);svg.addEventListener('pointerdown',onDown);
 const up=e=>{const k=ptr.get(e.pointerId);if(k){IN[k]=false;ptr.delete(e.pointerId)}};
 addEventListener('pointerup',up);addEventListener('pointercancel',up);
@@ -387,26 +415,147 @@ const KEYMAP={a:'a','ש':'a',l:'l','ך':'l'};
 function keyCtl(e){const sc=SC[P.sc];
  if(e.key==' ')return sc.c[0];
  const k=KEYMAP[e.key.toLowerCase()];return k&&sc.c.find(c=>c.key==k);}
-addEventListener('keydown',e=>{if(e.target.matches('input,select')||e.ctrlKey||e.metaKey||e.altKey)return;const c=keyCtl(e);if(!c)return;e.preventDefault();if(e.repeat)return;if(c.m)IN[c.k]=true;else press(c.k,true)});
+addEventListener('keydown',e=>{if(e.target.matches('input,select')||learn||e.target.closest('button:not([data-k])')||e.ctrlKey||e.metaKey||e.altKey)return;const c=keyCtl(e);if(!c)return;e.preventDefault();if(e.repeat)return;if(c.m)IN[c.k]=true;else press(c.k,true)});
 addEventListener('keyup',e=>{const c=keyCtl(e);if(c&&c.m)IN[c.k]=false});
 addEventListener('blur',()=>{for(const c of SC[P.sc].c)if(c.m)IN[c.k]=false});
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)setTab(+b.dataset.i)});
 $('#pause').addEventListener('click',e=>{paused=!paused;e.target.textContent=paused?'המשך':'השהיה'});
-$('#reset').addEventListener('click',()=>{IN={};resetState();render()});
+$('#reset').addEventListener('click',()=>{paused=false;$('#pause').textContent='השהיה';IN={};resetState();render()});
 
 /* ---------- formulas ---------- */
 function calc(){
  const sc=SC[P.sc],D=P.bore/10,d=BORES[P.bore]/10,A=Math.PI*D*D/4,Ar=A-Math.PI*d*d/4,s=P.stroke/10,f=v=>(+v.toFixed(v<10?2:v<100?1:0)).toString();
  const Fe=P.ps*10*A,Fr=P.ps*10*Ar,Ve=A*s,Vr=Ar*s,Q=(sc.single?Ve:Ve+Vr)*(P.ps+1)/1000;
  $('#calc').innerHTML=`<p>שטח הבוכנה: <code>A = π·D²/4 = π·${f(D)}²/4 = ${f(A)} cm²</code></p>
- <p>כוח יציאה: <code>F = p·A = ${P.ps}·10·${f(A)} = ${f(Fe)} N</code><br><small>1 bar = 10 N/cm²</small></p>
+ <p>כוח יציאה: <code>F = p·A = ${P.ps}·10·${f(A)} = ${f(Fe)} N</code><br><small><bdi dir="ltr">1 bar = 10 N/cm²</bdi></small></p>
  ${sc.single?'<p>חזרה: הקפיץ מחזיר. בבוכנה חד־פעולתית חלק מהכוח הולך על לחיצת הקפיץ.</p>':`<p>שטח בצד המוט: <code>A' = π·(D²−d²)/4 = ${f(Ar)} cm²</code></p><p>כוח חזרה: <code>F = p·A' = ${f(Fr)} N</code><br><small>קטן מכוח היציאה, כי המוט תופס חלק מהשטח.</small></p>`}
  <p>צריכת אוויר למחזור: <code>V = ${sc.single?'A·s':"(A + A')·s"} · (p+1) = ${f(Q)} NL</code><br><small>s = ${f(s)} cm. מכפילים ב־(p+1) כדי לעבור ללחץ אטמוספרי.</small></p>
  <p><small>בפועל הכוח קטן ב־5 עד 15 אחוז בגלל חיכוך באטמים.</small></p>`;
 }
+/* ---------- lesson: predict, watch, explain ----------
+ q: question · o: options, the right one first · set: inputs · par: parameters · fresh: start from rest
+ until(st,L,s): when to stop, s = state before the run · tail: extra seconds · hl: readings to mark */
+const isOut=(s,L)=>s.x>=L-.001, isIn=s=>s.x<=.001;
+const LS=[
+[{q:'לוחצים על הלחצן 1S1 ומחזיקים. מה תעשה הבוכנה?',o:['תצא ותישאר בחוץ כל עוד מחזיקים','תצא ותחזור מיד לבד','לא תזוז'],set:{s1:1},sp:.1,until:isOut,hl:['rA'],
+  w:'האוויר עובר מפתח 1 לפתח 2 ונכנס לתא A. הלחץ בתא גובר על הקפיץ והבוכנה יוצאת. כל עוד מחזיקים, הלחץ נשאר.'},
+ {q:'משחררים את הלחצן. מה מחזיר את הבוכנה פנימה?',o:['הקפיץ שבתוך הבוכנה','לחץ אוויר בתא B','משקל העומס'],set:{s1:0},until:isIn,hl:['rA'],
+  w:'השסתום מחבר את תא A לפליטה (פתח 3). הלחץ יורד, והקפיץ דוחף את הבוכנה חזרה. בתא B יש רק פתח נשימה, בלי אוויר בלחץ.'},
+ {q:'מוסיפים כוח נגדי של 600 N. כוח היציאה התאורטי הוא 483 N. לוחצים שוב. מה יקרה?',o:['הלחץ בתא A יעלה, אבל הבוכנה לא תזוז','הבוכנה תצא, רק לאט יותר','הבוכנה תצא עד האמצע ותעצור'],par:{force:600},set:{s1:1},until:s=>s.pA>Patm+5.9,hl:['rA','rFe'],
+  w:'הלחץ הגיע ל־6 בר, אבל הכוח F = p·A קטן מהכוח הנגדי. לחץ מלא בתא עדיין לא מבטיח תנועה.'},
+ {q:'משחררים, מחליפים לבוכנה בקוטר 40 מ"מ ולוחצים שוב. הלחץ והכוח הנגדי לא השתנו. מה יקרה?',o:['הבוכנה תצא, כי השטח גדל ואיתו הכוח','לא תזוז, כי הלחץ לא השתנה','לא תזוז, כי בוכנה גדולה כבדה יותר'],par:{force:600,bore:40},fresh:1,set:{s1:1},until:isOut,hl:['rFe'],
+  w:'השטח תלוי בריבוע הקוטר. מעבר מ־32 ל־40 מ"מ מגדיל את הכוח מ־483 ל־754 N, וזה מספיק כדי לגבור גם על הכוח הנגדי וגם על הקפיץ.'}],
+[{q:'מעבירים את הידית 1V1. לאיזה תא ייכנס אוויר בלחץ?',o:['לתא A, והבוכנה תצא','לתא B, והבוכנה תצא','לשני התאים יחד'],set:{s1:1},sp:.1,until:isOut,hl:['rA','rB'],
+  w:'פתח 1 מתחבר לפתח 4, והאוויר ממלא את תא A. באותו זמן תא B מתרוקן מפתח 2 דרך פתח 3.'},
+ {q:'עוזבים את הידית. מה תעשה הבוכנה?',o:['תישאר בחוץ','תחזור פנימה','תרד לאט בגלל חוסר לחץ'],set:{},until:()=>1,tail:.4,hl:['rA'],
+  w:'הידית נועלת והשסתום נשאר במצבו. תא A עדיין מחובר לאספקה, ולכן הבוכנה מוחזקת בחוץ. ההבדל מלחצן עם קפיץ הוא שכאן אין מה שיחזיר את השסתום.'},
+ {q:'מחזירים את הידית. מה יקרה לאוויר שבתא A?',o:['ייפלט החוצה דרך פתח 5','יעבור לתא B','יחזור לאספקה דרך פתח 1'],set:{s1:0},until:isIn,hl:['rA','rB'],
+  w:'פתח 4 מתחבר לפתח 5, והאוויר נפלט לאטמוספרה. תא B מקבל אוויר חדש מהאספקה, ולכן כל מהלך צורך אוויר.'},
+ {q:'הלחץ זהה בשני הכיוונים. באיזה כיוון הבוכנה מפעילה כוח גדול יותר?',o:['ביציאה','בחזרה','הכוח שווה'],set:{s1:1},sp:.1,until:isOut,hl:['rFe','rFr'],
+  w:'בצד תא B המוט תופס חלק מהשטח. לכן באותו לחץ הכוח ביציאה הוא 483 N, ובחזרה רק 415 N.'}],
+[{q:'מעבירים את הידית והבוכנה יוצאת. איזו מצערת קובעת את המהירות?',o:['1V3, בקו B, כי דרכה האוויר יוצא','1V2, בקו A, כי דרכה האוויר נכנס','שתיהן באותה מידה'],set:{s1:1},until:isOut,hl:['rTe','rB'],
+  w:'האוויר נכנס לתא A בחופשיות דרך השסתום החד־כיווני. בקו B האוויר היוצא חייב לעבור דרך החנק, והלחץ שנשאר בתא B בולם את הבוכנה.'},
+ {q:'מחזירים את הידית. איזו מצערת קובעת עכשיו את המהירות?',o:['1V2, בקו A','1V3, בקו B','אף אחת, החזרה תמיד מהירה'],set:{s1:0},until:isIn,hl:['rTr','rA'],
+  w:'בחזרה האוויר יוצא מתא A, ולכן החנק ב־1V2 הוא שקובע. הכלל בחנק יציאה: מחפשים את הקו שממנו האוויר יוצא.'},
+ {q:'סוגרים את 1V3 מ־40% ל־22% ומעבירים את הידית. מה ישתנה?',o:['היציאה תהיה איטית יותר','החזרה תהיה איטית יותר','הבוכנה לא תגיע לקצה'],par:{thB:22},set:{s1:1},until:isOut,hl:['rTe'],
+  w:(s,b)=>`זמן היציאה עלה מ־${b.tE.toFixed(2)} ל־${s.tE.toFixed(2)} שניות. החזרה לא מושפעת, כי בכיוון ההוא האוויר עוקף את 1V3 דרך השסתום החד־כיווני.`},
+ {q:'הבוכנה הגיעה לקצה. מה יקרה עכשיו ללחץ בתא B?',o:['ימשיך לרדת עד לחץ אטמוספרי','יישאר כמו שהוא','יעלה עד לחץ האספקה'],par:{thB:22},set:{},until:s=>s.pB<Patm+.05,hl:['rB'],
+  w:'תא B עדיין פתוח לפליטה, והאוויר ממשיך לצאת לאט דרך החנק. בסוף הבוכנה מפעילה את מלוא הכוח: המצערת משנה את המהירות, לא את הכוח הסופי.'}],
+[{q:'הבוכנה בפנים, על a0. פותחים את מתג ההפעלה 1S1. מה יקרה?',o:['יגיע אות ל־14 והבוכנה תצא','יגיע אות ל־12 והבוכנה תצא','לא יקרה כלום עד שהבוכנה תגיע ל־a1'],set:{st:1},until:(s,L)=>s.x>=L-.0015,tail:0,hl:['rX'],
+  w:'1S1 ו־a0 מחוברים בטור, וזה תנאי AND: המתג פתוח וגם הבוכנה בפנים. האות ל־14 מעביר את השסתום, והבוכנה יוצאת.'},
+ {q:'הבוכנה הגיעה ל־a1. מה הצעד הבא?',o:['אות ל־12 מעביר את השסתום והבוכנה חוזרת','הבוכנה מחכה בחוץ עד שסוגרים את המתג','אות ל־14 מחזיר את הבוכנה'],set:{},until:s=>s.x<=.0015,tail:0,hl:['rX'],
+  w:'a1 שולח אות ל־12. האות ל־14 כבר נעלם כשהבוכנה עזבה את a0, ולכן אין שני אותות מנוגדים והשסתום עובר.'},
+ {q:'הבוכנה חזרה ל־a0 והמתג עדיין פתוח. מה יקרה?',o:['יתחיל מחזור חדש','הבוכנה תעצור','הבוכנה תישאר עד לחיצה נוספת'],set:{},until:(s,L)=>s.x>L*.5,tail:0,hl:['rN'],
+  w:'שני התנאים מתקיימים שוב, המתג ו־a0, ולכן האות ל־14 חוזר. כל עוד המתג פתוח, המחזור ממשיך.'},
+ {q:'הבוכנה באמצע היציאה. סוגרים עכשיו את המתג. מה יקרה?',o:['היא תסיים את המחזור ותעצור על a0','היא תעצור מיד באמצע','היא תחזור מיד פנימה'],set:{st:0},until:(s,L,b)=>s.n>b.n,hl:['rN'],
+  w:'שסתום הזיכרון זוכר את האות האחרון, ולכן היציאה נמשכת עד a1 והבוכנה חוזרת. על a0 המתג כבר סגור, ואין אות חדש. המתג הזה הוא עצירה בסוף מחזור, לא עצירת חירום.'}],
+[{q:'לוחצים רק על הלחצן השמאלי 1S1. מה יקרה?',o:['לא תהיה תנועה','הבוכנה תצא','הבוכנה תצא עד האמצע'],set:{s1:1},until:()=>1,tail:.4,hl:['rX'],
+  w:'שסתום AND מעביר אות רק כשיש לחץ בשתי הכניסות. כאן יש רק אחת, ולכן אין אות ל־14.'},
+ {q:'ממשיכים להחזיק ולוחצים גם על הימני. מה יקרה?',o:['הבוכנה תצא','לא תהיה תנועה','הבוכנה תחזור'],set:{s2:1},sp:.1,until:isOut,hl:['rX'],
+  w:'שתי הכניסות בלחץ, האות עובר ל־14 והשסתום 1V1 עובר מצב.'},
+ {q:'משחררים רק את השמאלי. מה יקרה?',o:['הבוכנה תחזור','הבוכנה תישאר בחוץ','הבוכנה תעצור במקום'],set:{s1:0},until:isIn,hl:['rX'],
+  w:'התנאי כבר לא מתקיים. האות ל־14 נעלם, והקפיץ של 1V1 מחזיר את השסתום. ל־1V1 אין כאן זיכרון.'},
+ {q:'עובד מדביק את הלחצן השמאלי במצב לחוץ, ואחר כך לוחץ רק על הימני. מה יקרה?',o:['הבוכנה תצא, אף שרק יד אחת עסוקה','לא תהיה תנועה, כי ההגנה פועלת','הבוכנה תצא ותחזור מיד'],pre:{s1:1,s2:0},set:{s2:1},sp:.1,until:isOut,hl:['rX'],
+  w:'שסתום AND בודק רק אם יש לחץ בשתי הכניסות, לא מתי לחצו. לכן במכונות אמיתיות משתמשים ביחידת הפעלה לשתי ידיים, שדורשת לחיצה כמעט באותו רגע ושחרור של שני הלחצנים בין פעולה לפעולה.'}],
+[{q:'לוחצים רק על 1S1. מדוע האוויר לא בורח דרך הפליטה של 1S2?',o:['הכדור ב־1V2 נדחף וחוסם את הקו של 1S2','האוויר חלש מדי כדי להגיע לשם','הקפיץ של 1S2 חוסם אותו'],set:{s1:1},sp:.1,until:isOut,hl:['rX'],
+  w:'הלחץ דוחף את הכדור לצד הנגדי. כך הכניסה של 1S2 נחסמת, והאות מגיע ל־14. חיבור T פשוט במקום השסתום היה נותן לאוויר לברוח.'},
+ {q:'הבוכנה בחוץ. לוחצים גם על 1S2. מה ישתנה?',o:['כלום, הבוכנה תישאר בחוץ','הבוכנה תחזור','הבוכנה תדחוף בכוח כפול'],set:{s2:1},until:()=>1,tail:.4,hl:['rFe'],
+  w:'האות ל־14 כבר קיים. אות שני לא מוסיף כוח, כי הכוח נקבע לפי לחץ האספקה ושטח הבוכנה.'},
+ {q:'משחררים את 1S1 וממשיכים להחזיק את 1S2. מה יקרה?',o:['הבוכנה תישאר בחוץ','הבוכנה תחזור','הבוכנה תחזור עד האמצע'],set:{s1:0},until:()=>1,tail:.4,hl:['rX'],
+  w:'ב־OR מספיק אות אחד. האות של 1S2 ממשיך להחזיק את השסתום 1V1.'},
+ {q:'משחררים גם את 1S2. מה יקרה?',o:['הבוכנה תחזור','הבוכנה תישאר בחוץ','הבוכנה תעצור באמצע'],set:{s2:0},until:isIn,hl:['rX'],
+  w:'אין יותר אות באף כניסה. קו הפיקוד מתרוקן, והקפיץ מחזיר את 1V1 למצב הבסיס.'}]
+];
+const BASE={ps:6,bore:32,stroke:200,mass:5,force:0,thA:40,thB:40,speed:.25};
+best=[];
+try{(JSON.parse(localStorage.getItem('pneu-learn')||'[]')||[]).forEach((v,i)=>{if(typeof v=='number'&&LS[i])best[i]=Math.min(v,LS[i].length)})}catch(e){}
+const copy=o=>JSON.parse(JSON.stringify(o));
+function setPar(o){for(const k in o){P[k]=o[k];const el=$('#'+k);if(el)el.value=o[k];if(fmt[k])$('#o_'+k).textContent=fmt[k](o[k])}calc();}
+function setMode(m){
+ if(m&&!learn){learn={keep:{...P},i:0,res:[]};paused=false;$('#pause').textContent='השהיה';startLesson(P.sc);}
+ else if(!m&&learn){const k={...learn.keep,sc:P.sc};learn=null;ptr.clear();mark();setPar(k);IN={};resetState();save();render();}
+ $('#learn').hidden=!m;$('#bar').hidden=!!m;$('#desc').hidden=!!m;$('#pars').disabled=!!m;
+ for(const b of document.querySelectorAll('#mode button'))b.setAttribute('aria-pressed',b.dataset.m==m);
+}
+/* i>0 fast-forwards the earlier steps, so a restored lesson stands where it stopped */
+function startLesson(sc,i=0,res=[]){
+ P.sc=sc;IN={};resetState();setPar(BASE);
+ /* let the resting pressures settle, so every stroke starts from a real rest position */
+ for(let k=0;k<12000;k++)step(5e-5);
+ Object.assign(st,{t:0,cons:0,n:0,tE:null,tR:null,l0:null,l1:null,hist:[]});
+ Object.assign(learn,{i:0,res:[...res],run:null,done:0});
+ for(;learn.i<i&&learn.i<LS[sc].length;learn.i++){prep();begin();while(!runDone(5e-5))step(5e-5);learn.run=null;learn.done=0;}
+ render();ask();
+}
+const cur=()=>LS[P.sc][learn.i];
+function prep(){const c=cur();if(c.pre)Object.assign(IN,c.pre);setPar({...BASE,speed:learn.sp??c.sp??.25,...(c.fresh?{}:c.par&&c.par.thB?c.par:{})});st.o=null;learn.snap={st:copy(st),IN:{...IN}};}
+function ask(){
+ mark();
+ if(learn.i>=LS[P.sc].length){learn.ph='end';learn.run=null;
+  const n=learn.res.filter(x=>x).length;best[P.sc]=Math.max(best[P.sc]||0,n);
+  try{localStorage.setItem('pneu-learn',JSON.stringify([...best]))}catch(e){}
+  render();drawLesson(1);return}
+ prep();learn.ph='q';learn.pick=null;
+ learn.ord=[0,1,2];for(let k=2;k>0;k--){const j=Math.floor(Math.random()*(k+1));[learn.ord[k],learn.ord[j]]=[learn.ord[j],learn.ord[k]]}
+ drawLesson();
+}
+function begin(){const c=cur();IN={...learn.snap.IN,...c.set};if(c.par)setPar(c.par);
+ if(c.fresh){resetState();}
+ learn.run={t:0,hit:0,b:learn.snap.st};learn.done=0;}
+function runDone(dt){const R=learn.run,c=cur();if(!R)return true;R.t+=dt;
+ if(!R.hit&&c.until(st,P.stroke/1000,R.b))R.hit=R.t;
+ if((R.hit&&R.t>=R.hit+(c.tail??.12))||R.t>8){learn.done=1;return true}return false;}
+function mark(ids=[]){for(const e of document.querySelectorAll('.ro .hl'))e.classList.remove('hl');for(const id of ids)$('#'+id).parentNode.classList.add('hl');}
+function drawLesson(focus){
+ const L=$('#learn'),S=LS[P.sc],c=S[learn.i],ph=learn.ph;
+ if(ph=='end'){const n=learn.res.filter(x=>x).length,last=P.sc==SC.length-1;
+  L.innerHTML=`<p class="n">${SC[P.sc].t}</p><h2 tabindex="-1">ניבאתם נכון ${n} מתוך ${S.length}</h2><ul class="res">${S.map((q,i)=>`<li>${learn.res[i]?'<b>נכון</b>':'<b class="x">לחזור על זה</b>'} · ${q.q}${learn.res[i]?'':`<br>${q.o[0]}.`}</li>`).join('')}</ul>
+  <div class="act">${last?'':'<button class="sm go" data-l="nextsc">למעגל הבא</button>'}<button class="sm" data-l="again">שוב את המעגל הזה</button><button class="sm" data-l="free">לניסוי חופשי</button></div>`;
+  if(focus)L.querySelector('h2').focus({preventScroll:true});return}
+ const ok=learn.pick===0,why=ph=='why';
+ L.innerHTML=`<p class="n">שאלה ${learn.i+1} מתוך ${S.length}${ph=='q'?' · נבאו לפני שהמעגל זז':''}</p><h2>${c.q}</h2>
+ <div class="opts">${learn.ord.map(k=>`<button data-o="${k}"${ph=='q'?'':' disabled'} class="${why&&k==0?'yes':''} ${k===learn.pick?'mine':''} ${why&&k===learn.pick&&!ok?'no':''}">${c.o[k]}${why&&k==0?'<small>'+(ok?'ניבאתם נכון':'זה מה שקרה')+'</small>':k===learn.pick&&k>0&&why?'<small>הניבוי שלכם</small>':''}</button>`).join('')}</div>
+ <div role="status">${ph=='run'?'<p>צפו בשרטוט: האם זה מה שציפיתם?</p>':why?`<p>${typeof c.w=='function'?c.w(st,learn.snap.st):c.w}</p>`:''}</div>
+ ${why?`<div class="act"><button class="sm go" data-l="next">${learn.i<S.length-1?'לשאלה הבאה':'לסיכום'}</button><button class="sm" data-l="replay">הראו שוב</button></div>`:''}`;
+ if(why){mark(c.hl);if(focus){L.querySelector('.go').focus({preventScroll:true});L.scrollIntoView({block:'nearest'})}}
+}
+function play(){mark();learn.ph='run';begin();drawLesson();
+ const r=svg.getBoundingClientRect();if(r.top<0||r.top>innerHeight*.5)svg.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}
+$('#learn').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!learn)return;
+ if(b.dataset.o!=null){if(learn.ph!='q')return;learn.pick=+b.dataset.o;learn.res[learn.i]=learn.pick===0;play();return}
+ const a=b.dataset.l;
+ if(a=='next'){learn.i++;ask()}
+ else if(a=='replay'){st=copy(learn.snap.st);IN={...learn.snap.IN};play()}
+ else if(a=='nextsc')startLesson(P.sc+1);
+ else if(a=='again')startLesson(P.sc);
+ else if(a=='free')setMode(0);
+});
+$('#mode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setMode(+b.dataset.m)});
+$('#speed').addEventListener('input',e=>{if(learn)learn.sp=+e.target.value});
+
 /* ---------- params ---------- */
 $('#bore').innerHTML=Object.keys(BORES).map(b=>`<option value="${b}">בוכנה ${b} מ"מ · מוט ${BORES[b]} מ"מ</option>`).join('');
-const fmt={ps:v=>v+' bar',stroke:v=>v+' mm',mass:v=>v+' kg',force:v=>v+' N',thA:v=>v+'%',thB:v=>v+'%'};
+var fmt={ps:v=>v+' bar',stroke:v=>v+' mm',mass:v=>v+' kg',force:v=>v+' N',thA:v=>v+'%',thB:v=>v+'%'};
 for(const k of ['ps','bore','stroke','mass','force','thA','thB','speed']){
  const el=$('#'+k);el.value=P[k];
  const set=()=>{P[k]=+el.value;if(fmt[k])$('#o_'+k).textContent=fmt[k](P[k]);if(k=='stroke'){st.x=Math.min(st.x,P[k]/1000)}save();calc()};
@@ -414,7 +563,7 @@ for(const k of ['ps','bore','stroke','mass','force','thA','thB','speed']){
 }
 {const q=new URLSearchParams(location.search);if(q.has('sc'))P.sc=+q.get('sc')||0;}
 if(!SC[P.sc])P.sc=0;
-render();requestAnimationFrame(frame);
+render();setMode(0);requestAnimationFrame(frame);
 }
 </script>
 </body>
