@@ -324,3 +324,10 @@ body.tch .band .btn.ghost{background:#ffffffe6;color:var(--ink);border-color:tra
 .star>span{font-size:30px}
 .star b{display:block}
 .star small{opacity:.9}
+/* סיכום שבועי */
+a.card.wkc{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;background:linear-gradient(135deg,#fff,#eef6ff);border:1px solid #cfe3f7}
+a.card.wkc h3{margin:0 0 4px}
+a.card.wkc .go{font-size:22px;font-weight:700;color:var(--ord)}
+b.up{color:var(--ok)}b.dn{color:var(--bad)}
+.wl{margin:6px 0;font-size:15px;line-height:1.5}
+.wl a{color:inherit;font-weight:600}
