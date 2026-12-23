@@ -759,6 +759,16 @@ Console.WriteLine(max);
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'electronics.py'), encoding='utf-8').read())
 
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'checks.py'), encoding='utf-8').read())
+import random
+rnd = random.Random(7)
+for c in C:
+    ck = CHECKS[c['id']]; assert len(ck) == len(c['pages']), (c['id'], len(ck), len(c['pages']))
+    c['checks'] = []
+    for q, opts, why in ck:
+        order = list(range(len(opts))); rnd.shuffle(order)
+        c['checks'].append({'q': q, 'opts': [opts[i] for i in order], 'a': order.index(0), 'why': why})
+
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'courses.js')
 with open(out, 'w', encoding='utf-8') as f:
     f.write('// נוצר אוטומטית מ-content/courses.py. לא לערוך ידנית.\nexport const COURSES = ' + json.dumps(C, ensure_ascii=False, indent=1) + ';\n')

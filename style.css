@@ -125,9 +125,36 @@ pre.code input.blank.wrong{border-bottom-color:var(--bad);background:#fde8e6}
 .check input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--ink)}
 .check:has(input:checked){border-color:var(--ink);background:var(--soft)}
 [data-qb] select{margin:6px 0}
-.lesson .fig{margin:12px 0}
-.lesson .fig svg{display:block;width:100%;max-width:440px;height:auto;margin:0 auto;background:#fff;border:1px solid #e3ebf3;border-radius:12px;padding:6px}
+.lesson .cfig{margin:12px 0}
+.lesson .cfig svg{display:block;width:100%;max-width:440px;height:auto;margin:0 auto;background:#fff;border:1px solid #e3ebf3;border-radius:12px;padding:6px}
 .subj{font-size:16px;margin:16px 0 6px;color:#12233a}
 .numrow{display:flex;align-items:center;gap:10px}
 .numrow input{flex:1;font-size:20px;text-align:left}
 .numrow b{font-size:18px;min-width:2ch}
+/* המשך מאיפה שעצרת */
+.cont{display:block;background:var(--ink);color:#fff;border-radius:20px;padding:16px 18px;margin-bottom:14px;text-decoration:none;box-shadow:0 8px 24px #10223a33}
+.cont small{display:block;color:#9fd6f5;font-size:14px}
+.cont b{display:block;font-size:22px;margin:4px 0 2px}
+.cont span{display:block;color:#d7e4ef;font-size:15px}
+.cont .meter{background:#ffffff26;margin:12px 0 10px}
+.cont .go{display:inline-block;background:var(--or);color:#fff;font-weight:700;border-radius:99px;padding:8px 18px;font-size:16px}
+/* בדוק את עצמך */
+.selfcheck{border:2px solid var(--sky);background:#f4fbff}
+.selfcheck h3{margin:0 0 6px;font-size:18px}
+.opt.good{border-color:var(--ok);background:#dff5ec;font-weight:700}
+.opt.wrong{border-color:var(--bad);background:#fde8e6}
+.opt:disabled{cursor:default;opacity:1;color:inherit}
+.opt code,.q code{direction:ltr;unicode-bidi:isolate;background:#e4eef6;border-radius:6px;padding:0 5px;font:14px ui-monospace,Consolas,monospace}
+/* חגיגת סיום */
+.celebrate{position:relative;overflow:hidden;text-align:center;padding:22px 16px;background:linear-gradient(160deg,#fff8ec,#eaf7ff);border:2px solid #ffd7b0}
+.celebrate h2{margin:4px 0;font-size:26px}
+.trophy{font-size:56px;line-height:1;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+.celstats{display:flex;justify-content:center;gap:10px;margin:14px 0;flex-wrap:wrap}
+.celstats div{background:#fff;border-radius:14px;padding:8px 12px;min-width:86px}
+.celstats b{display:block;font-size:24px;color:var(--ord)}
+.celstats small{font-size:12px;color:var(--mute)}
+.confetti{position:absolute;inset:0;pointer-events:none}
+.confetti i{position:absolute;top:-12px;width:8px;height:14px;border-radius:2px;opacity:0;animation:fall linear 1 forwards}
+@keyframes fall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(420px) rotate(540deg)}}
+@keyframes pop{0%{transform:scale(.2)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.confetti{display:none}.trophy{animation:none}}

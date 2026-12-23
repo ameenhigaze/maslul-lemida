@@ -47,15 +47,16 @@ const SEED = [
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // הסבר בעיצוב פשוט: ## כותרת, - רשימה, **הדגשה**, `קוד`, ובלוק קוד בין ```
+const mdi = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
 function md(t) {
-  const inline = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  const inline = mdi;
   return String(t || '').replace(/\r/g, '').split(/^```[a-zA-Z#]*\s*$/m).map((part, i) => {
     if (i % 2) return `<pre class="code">${esc(part.replace(/^\n|\n$/g, ''))}</pre>`;
     return part.split(/\n{2,}/).map(block => { const lines = block.split('\n').filter(l => l.trim()); if (!lines.length) return '';
       let out = '', list = [];
       const flush = () => { if (list.length) { out += `<ul>${list.map(x => `<li>${inline(x)}</li>`).join('')}</ul>`; list = []; } };
       for (const l of lines) { const m = l.match(/^\s*[-*•]\s+(.*)/), h = l.match(/^#{1,4}\s+(.*)/), fg = l.match(/^\[\[fig:(\w+)\]\]$/);
-        if (fg) { flush(); out += FIGS[fg[1]] ? `<div class="fig">${FIGS[fg[1]]}</div>` : ''; }
+        if (fg) { flush(); out += FIGS[fg[1]] ? `<div class="cfig">${FIGS[fg[1]]}</div>` : ''; }
         else if (m) list.push(m[1]); else { flush(); out += h ? `<h3>${inline(h[1])}</h3>` : `<p>${inline(l)}</p>`; } }
       flush(); return out; }).join('');
   }).join('');
@@ -155,9 +156,20 @@ function myStats() {
   const solved = S.exercises.filter(e => (bestScore(uid, e.id) ?? 0) >= 60).length;
   return { uid, mates, rank, solved };
 }
+function myPoints() { const p = S.profile; return S.got.runs && S.got.lessons ? (p.points || 0) - (p.cpts || 0) + lessonPtsOf(auth.currentUser.uid) : (p.points || 0); }
+function contCard(uid) {
+  const open = S.lessons.filter(l => !lessonStatus(l, uid).done); if (!open.length) return '';
+  const started = open.filter(l => runOf(l.id, uid)).sort((a, b) => (runOf(b.id, uid).at || 0) - (runOf(a.id, uid).at || 0));
+  const l = started[0] || open.sort((a, b) => (a.sentAt?.[uid] || a.at || 0) - (b.sentAt?.[uid] || b.at || 0))[0];
+  const r = runOf(l.id, uid), st = lessonStatus(l, uid), np = (l.pages || []).length, nq = (l.qs || []).length, pg = r ? Math.min(np, (r.res?.page ?? 0) + 1) : 0;
+  const inQs = np && r && pg >= np && Object.keys(r.res || {}).some(k => /^q\d/.test(k));
+  const where = !r ? (np ? `${np} עמודים ו-${nq} שאלות` : 'נושא חדש') : np ? (inQs ? `שאלות הסיום: ${st.ok}/${nq} נכונות` : `עמוד ${pg} מתוך ${np}`) : `${st.ok}/${nq} שאלות נכונות`;
+  const pct = Math.round(((np ? pg : r ? 1 : 0) + st.ok) / ((np || 1) + nq) * 100);
+  return `<a class="cont" href="#l-${esc(l.id)}"><small>${r ? 'המשך מאיפה שעצרת' : 'מחכה לך'}${open.length === 2 ? ' · עוד נושא אחד פתוח' : open.length > 2 ? ` · עוד ${open.length - 1} נושאים פתוחים` : ''}</small><b>${esc(l.title)}</b><span>${esc(where)}</span><div class="meter"><i style="width:${pct}%"></i></div><span class="go">${r ? 'המשך' : 'להתחיל'} ←</span></a>`;
+}
 function vStudentHome() {
   const p = S.profile, { uid, mates, rank, solved } = myStats();
-  band([], 'שלום ' + p.name.split(' ')[0], S.myClass?.name || '', [[p.points || 0, 'נקודות', 1], [(rank || '–') + '/' + mates.length, 'מקום בכיתה'], [solved, 'תרגולים נפתרו']], '<button class="btn ghost sm" data-act="logout">יציאה</button>', 1);
+  band([], 'שלום ' + p.name.split(' ')[0], S.myClass?.name || '', [[myPoints(), 'נקודות', 1], [(rank || '–') + '/' + mates.length, 'מקום בכיתה'], [solved, 'תרגולים נפתרו']], '<button class="btn ghost sm" data-act="logout">יציאה</button>', 1);
   const stages = S.stages.filter(s => s.classId === p.classId).sort(byOrder);
   const fresh = subsOf(u => u.status === 'reviewed' && Date.now() - (u.reviewedAt || 0) < 4 * 864e5).slice(0, 3);
   const pend = subsOf(u => u.status !== 'reviewed').length;
@@ -171,7 +183,7 @@ function vStudentHome() {
   }).join('');
   const max = Math.max(1, ...mates.map(x => x.points || 0));
   const myLs = [...S.lessons].sort((a, b) => (lessonStatus(a, uid).done - lessonStatus(b, uid).done) || (b.at ?? 0) - (a.at ?? 0));
-  return `${myLs.length ? `<section class="sec"><h2>נושאים שהמורה בחר בשבילך</h2><div class="card">${myLs.map(l => { const x = lessonStatus(l, uid); return `<a class="row" href="#l-${esc(l.id)}"><div class="grow"><b>${esc(l.title)}</b><br><small>${l.pages ? `קורס · ${l.pages.length} עמודים ו-${(l.qs || []).length} שאלות` : `הסבר${(l.qs || []).length ? ` ו-${l.qs.length} שאלות תרגול` : ''}`}</small></div><span class="pill ${x.cls}">${x.txt}</span></a>`; }).join('')}</div></section>` : ''}
+  return `${contCard(uid)}${myLs.length ? `<section class="sec"><h2>נושאים שהמורה בחר בשבילך</h2><div class="card">${myLs.map(l => { const x = lessonStatus(l, uid); return `<a class="row" href="#l-${esc(l.id)}"><div class="grow"><b>${esc(l.title)}</b><br><small>${l.pages ? `קורס · ${l.pages.length} עמודים ו-${(l.qs || []).length} שאלות` : `הסבר${(l.qs || []).length ? ` ו-${l.qs.length} שאלות תרגול` : ''}`}</small></div><span class="pill ${x.cls}">${x.txt}</span></a>`; }).join('')}</div></section>` : ''}
     ${fresh.length ? `<section class="sec"><h2>משוב חדש</h2><div class="card">${fresh.map(subRowStudent).join('')}</div></section>` : ''}
     ${pend ? `<p class="note">${pend} הגשות ממתינות לבדיקת המורה. הנקודות יתעדכנו אחרי הבדיקה.</p>` : ''}
     <section class="sec"><h2>המסלול שלי</h2>${st || '<div class="card empty">המורה עוד לא פתח שלבים. הם יופיעו כאן.</div>'}</section>
@@ -237,12 +249,33 @@ function vFeedback(u, forTeacher) {
 }
 
 /* ---------- teacher views ---------- */
+function helpList() {
+  if (!(S.got.runs && S.got.lessons && S.got.subs)) return null;
+  const out = [];
+  for (const s of S.users.filter(u => u.status === 'approved')) {
+    const rs = [], cls = find('classes', s.classId);
+    for (const l of S.lessons.filter(l => (l.assigned || []).includes(s.id))) {
+      const r = runOf(l.id, s.id); if (lessonStatus(l, s.id).done) continue;
+      if (!r) { const d = daysAgo(l.sentAt?.[s.id] || l.at); if (d >= 3) rs.push([d, `לא פתח את "${l.title}" (נשלח לפני ${d} ימים)`]); continue; }
+      (l.qs || []).forEach((q, i) => { const x = r.res?.['q' + i]; if (x && !x.ok && x.tries >= 3) rs.push([x.tries + 2, `ניסה ${x.tries} פעמים את שאלה ${i + 1} ב"${l.title}" ועוד לא הצליח`]); });
+      const d = daysAgo(r.at), np = (l.pages || []).length, pg = r.res?.page ?? 0;
+      if (d >= 2) rs.push([d, `תקוע ${np && pg < np - 1 ? `בעמוד ${pg + 1} מתוך ${np}` : 'בשאלות'} של "${l.title}" כבר ${d} ימים`]);
+    }
+    const acts = [...S.runs.filter(r => r.uid === s.id).map(r => r.at), ...S.subs.filter(u => u.uid === s.id).map(u => u.at)].filter(Boolean), last = acts.length ? Math.max(...acts) : 0;
+    const hasWork = S.exercises.some(e => e.classId === s.classId && e.open && (bestScore(s.id, e.id) ?? 0) < 60), dl = daysAgo(last || s.approvedAt || s.at);
+    if (hasWork && dl >= 7 && !rs.length) rs.push([dl, last ? `לא היה פעיל ${dl} ימים` : `עוד לא התחיל לעבוד (אושר לפני ${dl} ימים)`]);
+    if (rs.length) out.push({ s, cls, score: rs.reduce((a, x) => a + x[0], 0), rs: rs.sort((a, b) => b[0] - a[0]) });
+  }
+  return out.sort((a, b) => b.score - a.score);
+}
+const helpRow = h => `<a class="row" href="#s-${esc(h.s.id)}"><div class="grow"><b>${esc(h.s.name)}</b> <small class="mute">${esc(h.cls?.name || '')}</small>${h.rs.slice(0, 3).map(x => `<br><small>• ${esc(x[1])}</small>`).join('')}</div><span class="pill ${h.score >= 7 ? 'bad' : 'mid'}">${h.score >= 7 ? 'דחוף' : 'לבדוק'}</span></a>`;
 function vTeacherHome() {
   const pend = S.users.filter(u => u.status === 'pending'), toReview = subsOf(u => u.status !== 'reviewed');
   band([], 'שלום ' + (teacherInfo?.name || 'המורה'), 'הכיתות, הבקשות וההגשות שלך.', [[S.classes.length, 'כיתות'], [S.users.filter(u => u.status === 'approved').length, 'תלמידים'], [pend.length, 'ממתינים לאישור', pend.length > 0], [toReview.length, 'הגשות לבדיקה', toReview.length > 0]],
     '<button class="btn or" data-act="classForm">כיתה חדשה</button><button class="btn ghost" data-act="settings">AI והתראות</button><button class="btn ghost" data-act="logout">יציאה</button>');
   const alerts = [rulesOld ? '<b>צריך לעדכן את חוקי האבטחה ב-Firebase</b> כדי שהבדיקה האוטומטית, משוב ה-AI וההתראות יעבדו.' : '', aiState === 'off' ? '<b>משוב ה-AI עוד לא מופעל.</b> צריך להפעיל אותו פעם אחת ב-Firebase.' : '', !S.notify ? 'רוצה לקבל התראה בטלפון כשתלמיד מגיש?' : ''].filter(Boolean);
   return `${alerts.length ? `<div class="warn">${alerts.map(a => `<p style="margin:0 0 6px">${a}</p>`).join('')}<button class="btn sm" data-act="settings">להגדרה</button></div>` : ''}${pend.length ? `<section class="sec"><h2>בקשות הצטרפות</h2><div class="card">${pend.map(reqRow).join('')}</div></section>` : ''}
+    ${(h => h == null ? '' : `<section class="sec"><h2>מי צריך עזרה</h2>${h.length ? `<div class="card">${h.slice(0, 6).map(helpRow).join('')}${h.length > 6 ? `<details><summary><small>עוד ${h.length - 6} תלמידים</small></summary>${h.slice(6).map(helpRow).join('')}</details>` : ''}</div>` : '<div class="card empty">אין כרגע תלמיד תקוע. כולם מתקדמים 👍</div>'}</section>`)(helpList())}
     ${toReview.length ? `<section class="sec"><h2>הגשות שממתינות לך</h2><div class="card">${toReview.slice(0, 8).map(subRowTeacher).join('')}</div></section>` : ''}
     <section class="sec"><h2>הכיתות שלי</h2>${[...S.classes].sort(byOrder).map(c => `<a class="card row" href="#c-${esc(c.id)}"><div class="grow"><b style="font-size:19px">${esc(c.name)}</b><br><small>${esc(c.topic || '')} · ${classStudents(c.id).length} תלמידים · קוד <span dir="ltr">${esc(c.code)}</span></small></div>${S.users.some(u => u.classId === c.id && u.status === 'pending') ? '<span class="pill mid">בקשות חדשות</span>' : ''}</a>`).join('') || '<div class="card empty">אין עדיין כיתות. צור כיתה, ותקבל קוד שאותו שולחים לתלמידים.</div>'}</section>`;
 }
@@ -409,6 +442,7 @@ async function teacherWork() {
       try { await updateDoc(doc(db, 'subs', u.id), data); Object.assign(u, data); touched.add(u.uid); } catch (err) { console.warn('auto grade', err); }
     }
     for (const uid of touched) await recalcPoints(uid);
+    if (S.got.runs && S.got.lessons && S.got.users) for (const s of S.users.filter(u => u.status === 'approved' && (u.cpts || 0) !== lessonPtsOf(u.id))) { try { await recalcPoints(s.id); } catch (err) { console.warn('points', err); } }
     if (aiState !== 'off' && !rulesOld && S.got.notes) {
       for (const u of S.subs.filter(u => u.status !== 'reviewed' && !isAuto(u.type) && !S.notes[u.id] && !tried.has('a' + u.id))) {
         tried.add('a' + u.id); await aiReview(u); if (aiState === 'off' || rulesOld) break;
@@ -433,8 +467,8 @@ async function aiReview(u) {
 /* ---------- actions ---------- */
 async function recalcPoints(uid) {
   const best = {}; for (const u of S.subs) if (u.uid === uid && u.status === 'reviewed') best[u.exerciseId] = Math.max(best[u.exerciseId] ?? 0, u.earned ?? 0);
-  const total = Object.values(best).reduce((a, b) => a + b, 0);
-  await updateDoc(doc(db, 'users', uid), { points: total });
+  const total = Object.values(best).reduce((a, b) => a + b, 0), c = S.got.runs && S.got.lessons ? lessonPtsOf(uid) : (find('users', uid)?.cpts || 0);
+  await updateDoc(doc(db, 'users', uid), { points: total + c, cpts: c });
 }
 const A = {
   close: closeSheet,
@@ -620,6 +654,18 @@ function solveAuto(e, opt = {}) {
 const LQ = { choice: 'שאלה אמריקאית', output: 'מה יודפס?', blank: 'השלמת חסר', order: 'סידור שורות', bug: 'מצא את הבאג', code: 'כתיבת קוד (נבדק ב-AI)', num: 'חישוב: תשובה מספרית', text: 'הסבר במילים (נבדק ב-AI)' };
 const classLessons = cid => S.lessons.filter(l => l.classId === cid).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
 const runOf = (lid, uid) => S.runs.find(r => r.lessonId === lid && r.uid === uid);
+const DAY = 864e5, daysAgo = t => t ? Math.floor((Date.now() - t) / DAY) : 0;
+const courseOf = l => l?.course ? COURSES.find(c => c.id === l.course) : null;
+const firstTry = x => (x?.okTry || x?.tries || 1) === 1;
+// נקודות על נושאים וקורסים: עד 10 לכל שאלה (לפי מספר הניסיונות), 2 לכל "בדוק את עצמך" נכון בניסיון הראשון, ו-10 בונוס על סיום.
+function coursePts(l, r) {
+  if (!r) return 0; const qs = l.qs || []; let p = 0, all = qs.length > 0;
+  qs.forEach((_, i) => { const x = r.res?.['q' + i]; if (x?.ok) p += Math.round(10 * attemptFactor(x.okTry || x.tries || 1)); else all = false; });
+  for (const k in r.res || {}) if (/^c\d+$/.test(k) && r.res[k]?.first) p += 2;
+  return p + (all ? 10 : 0);
+}
+const lessonPtsOf = uid => S.lessons.filter(l => (l.assigned || []).includes(uid)).reduce((a, l) => a + coursePts(l, runOf(l.id, uid)), 0);
+const sentFor = (l, us) => { const old = l?.sentAt || {}, now = Date.now(); return Object.fromEntries(us.map(u => [u, old[u] || now])); };
 function lessonStatus(l, uid) {
   const r = runOf(l.id, uid), n = (l.qs || []).length, ok = n ? (l.qs || []).filter((_, i) => r?.res?.['q' + i]?.ok).length : 0;
   if (!r) return { done: false, txt: 'חדש', cls: 'mid', ok };
@@ -649,18 +695,46 @@ function vLessonT(l) {
   return `<section class="sec"><h2>התלמידים שקיבלו את הנושא</h2><div class="card">${mine.map(s => { const st = lessonStatus(l, s.id);
       const r = runOf(l.id, s.id), answers = (l.qs || []).map((q, i) => [q, i, r?.res?.['q' + i]]).filter(x => x[2]?.ans);
       return `<a class="row" href="#s-${esc(s.id)}"><div class="grow"><b>${esc(s.name)}</b><br><small>${esc(runDetail(l, s.id))}</small></div><span class="pill ${st.cls}">${st.txt}</span></a>${answers.length ? `<details style="margin:-4px 0 8px"><summary><small>התשובה שכתב ומשוב ה-AI</small></summary>${answers.map(([q, i, x]) => `<p style="margin:8px 0 2px"><b>שאלה ${i + 1}</b> ${x.ok ? '✓' : '✗'}</p><pre class="code">${esc(x.ans)}</pre>${x.fb ? `<p class="mute" style="margin:0">${esc(x.fb)}</p>` : ''}`).join('')}</details>` : ''}`; }).join('') || '<div class="empty">עוד לא בחרת תלמידים. לחץ "בחירת תלמידים".</div>'}</div></section>
+    ${courseStats(l, mine)}
     ${l.pages ? `<section class="sec"><h2>עמודי הקורס</h2>${l.pages.map((pg, i) => `<details class="card"><summary><b>עמוד ${i + 1}: ${esc((pg.match(/^##\s+(.*)/m) || [])[1] || '')}</b></summary><div class="lesson">${md(pg)}</div></details>`).join('')}</section>` : `<section class="sec"><h2>ההסבר</h2><div class="card lesson">${md(l.body)}</div></section>`}
     ${(l.qs || []).length ? `<section class="sec"><h2>שאלות התרגול</h2>${l.qs.map((q, i) => `<div class="card"><b>שאלה ${i + 1} · ${esc(LQ[q.type] || '')}</b><div class="q" style="margin:6px 0">${esc(q.prompt)}</div>${q.code ? `<pre class="code">${esc(q.code)}</pre>` : ''}${q.explain ? `<details><summary>דרך הפתרון (מוצג לתלמיד אחרי טעות)</summary><div class="lesson">${md(q.explain)}</div></details>` : ''}</div>`).join('')}</section>` : ''}`;
 }
-const cpage = {};
+function courseStats(l, mine) {
+  const runs = mine.map(s => runOf(l.id, s.id)).filter(Boolean); if (!runs.length) return '';
+  const np = (l.pages || []).length, pages = (l.pages || []).map((_, i) => { const ck = runs.map(r => r.res?.['c' + i]).filter(Boolean), fp = ck.length ? Math.round(ck.filter(x => x.first).length / ck.length * 100) : null;
+    return { i, reached: runs.filter(r => i === 0 || (r.res?.page ?? 0) >= i).length, fp, n: ck.length }; });
+  const hard = pages.filter(x => x.n >= 2 && x.fp < 60).sort((a, b) => a.fp - b.fp)[0];
+  const qrows = (l.qs || []).map((q, i) => { const xs = runs.map(r => r.res?.['q' + i]).filter(Boolean), f = xs.filter(x => x.ok && firstTry(x)).length;
+    return [`שאלה ${i + 1}`, xs.length ? f / xs.length * 100 : 0, xs.length ? Math.round(f / xs.length * 100) + '%' : '–']; });
+  return `<section class="sec"><h2>איפה תלמידים נעצרים</h2>${np ? `<div class="card"><p class="mute" style="margin:0 0 6px">כמה תלמידים הגיעו לכל עמוד, ובסוגריים: כמה צדקו ב"בדוק את עצמך" בניסיון הראשון.</p>
+    ${bars(pages.map(x => [`עמוד ${x.i + 1}${x.fp != null ? ` (${x.fp}%)` : ''}`, x.reached, `${x.reached}/${mine.length}`]), mine.length)}
+    ${hard ? `<p class="note" style="margin:8px 0 0">עמוד ${hard.i + 1} מבלבל: רק ${hard.fp}% צדקו בבדיקה בניסיון הראשון. כדאי לעבור עליו בכיתה.</p>` : ''}</div>` : ''}
+    ${qrows.length ? `<div class="card"><b>הצלחה בניסיון הראשון בשאלות הסיום</b>${bars(qrows, 100)}</div>` : ''}</section>`;
+}
+const cpage = {}, ckState = {};
+const confetti = () => `<div class="confetti" aria-hidden="true">${Array.from({ length: 36 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${['#ff7a1a', '#4fb3e8', '#16946a', '#f5c518', '#d9423a'][i % 5]};animation-delay:${(i % 9) * 0.12}s;animation-duration:${2.2 + (i % 5) * 0.35}s"></i>`).join('')}</div>`;
+function celebrate(l, r, uid) {
+  const key = 'cel_' + l.id + '_' + uid, qs = l.qs || [], np = (l.pages || []).length;
+  if (!localStorage.getItem(key) && sheet.hidden) { localStorage.setItem(key, Date.now()); navigator.vibrate?.([60, 40, 120]); }
+  const boom = sheet.hidden && Date.now() - Number(localStorage.getItem(key) || 0) < 6000;
+  const first = qs.filter((_, i) => firstTry(r?.res?.['q' + i])).length, cks = Object.keys(r?.res || {}).filter(k => /^c\d+$/.test(k) && r.res[k]?.first).length;
+  const next = S.lessons.filter(x => x.id !== l.id && !lessonStatus(x, uid).done).sort((a, b) => !!runOf(b.id, uid) - !!runOf(a.id, uid) || (a.sentAt?.[uid] || a.at || 0) - (b.sentAt?.[uid] || b.at || 0))[0];
+  return `<section class="card celebrate">${boom ? confetti() : ''}<div class="trophy">🏆</div><h2>סיימת את הקורס!</h2><p class="mute" style="margin:0">${esc(l.title)}</p>
+    <div class="celstats"><div><b>+${coursePts(l, r)}</b><small>נקודות</small></div><div><b>${first}/${qs.length}</b><small>נכון בניסיון ראשון</small></div>${np ? `<div><b>${cks}/${np}</b><small>בדוק את עצמך מהניסיון הראשון</small></div>` : ''}</div>
+    ${next ? `<a class="btn or" href="#l-${esc(next.id)}">הקורס הבא: ${esc(next.title)} ←</a>` : '<p style="margin:8px 0 0"><b>סיימת את כל מה שקיבלת. כל הכבוד!</b></p>'}</section>`;
+}
 function vCourse(l) {
   const uid = auth.currentUser.uid, r = runOf(l.id, uid), qs = l.qs || [], np = l.pages.length, st = lessonStatus(l, uid);
   let p = cpage[l.id]; if (p == null) p = cpage[l.id] = st.done || r?.res?.page >= np - 1 && r?.res?.q0 ? np : Math.min(r?.res?.page ?? 0, np - 1);
   band([['home', 'המסלול שלי']], l.title, 'קורס למידה עצמית', [[Math.min(p + 1, np) + '/' + np, 'עמודים'], [st.ok + '/' + qs.length, 'שאלות נכונות', 1]], '', 1);
   const steps = `<div class="steps" style="flex-wrap:wrap">${l.pages.map((_, i) => `<span class="${i < p ? 'done' : i === p ? 'on' : ''}">${i + 1}</span>`).join('')}<span class="${p === np ? 'on' : st.done ? 'done' : ''}">שאלות</span></div><div class="meter" style="margin:6px 0 14px"><i style="width:${Math.round(Math.min(p, np) / np * 100)}%"></i></div>`;
-  if (p < np) return `${steps}<section class="card lesson">${md(l.pages[p])}</section>
-    <div class="acts" style="justify-content:space-between">${p ? `<button class="btn ghost" data-act="coursePage" data-id="${esc(l.id)}" data-p="${p - 1}">הקודם</button>` : '<span></span>'}<button class="btn or" data-act="coursePage" data-id="${esc(l.id)}" data-p="${p + 1}">${p === np - 1 ? 'לשאלות הסיום' : 'הבא'}</button></div>`;
-  return `${steps}${st.done ? `<div class="res good"><b>🎉 סיימת את הקורס!</b> פתרת נכון את כל ${qs.length} השאלות.</div>` : `<p class="note" style="margin-top:0">שאלות הסיום. פתרו את כולן. אם תטעו, תקבלו הסבר ואפשר לנסות שוב.</p>`}
+  const co = courseOf(l);
+  if (p < np) { const ck = co?.checks?.[p], cs = ckState[l.id + ':' + p], passed = !ck || r?.res?.['c' + p]?.ok || cs?.ok;
+    const check = ck ? `<section class="card selfcheck"><h3>🧠 בדוק את עצמך</h3><div class="q">${mdi(ck.q)}</div><div class="opts">${ck.opts.map((o, i) => `<button class="opt${passed && i === ck.a ? ' good' : !passed && cs?.pick === i ? ' wrong' : ''}" data-act="selfCheck" data-id="${esc(l.id)}" data-p="${p}" data-o="${i}"${passed ? ' disabled' : ''}>${mdi(o)}</button>`).join('')}</div>
+      ${passed ? `<div class="res good"><b>✓ נכון!</b> ${mdi(ck.why)}</div>` : cs ? '<div class="res wrong"><b>✗ לא בדיוק.</b> קראו שוב את העמוד ונסו תשובה אחרת.</div>' : '<p class="mute" style="margin:0">ענו נכון כדי להמשיך לעמוד הבא.</p>'}</section>` : '';
+    return `${steps}<section class="card lesson">${md(l.pages[p])}</section>${check}
+    <div class="acts" style="justify-content:space-between">${p ? `<button class="btn ghost" data-act="coursePage" data-id="${esc(l.id)}" data-p="${p - 1}">הקודם</button>` : '<span></span>'}<button class="btn or" data-act="coursePage" data-id="${esc(l.id)}" data-p="${p + 1}"${passed ? '' : ' disabled'}>${p === np - 1 ? 'לשאלות הסיום' : 'הבא'}</button></div>`; }
+  return `${steps}${st.done ? celebrate(l, r, uid) : `<p class="note" style="margin-top:0">שאלות הסיום. פתרו את כולן. אם תטעו, תקבלו הסבר ואפשר לנסות שוב.</p>`}
     ${qs.map((q, i) => { const x = r?.res?.['q' + i];
       return `<div class="card"><div class="row" style="border:0;padding:0"><div class="grow"><b>שאלה ${i + 1}</b> <span class="kind">${esc(LQ[q.type] || '')}</span><br><small>${x ? (x.ok ? '✓ פתרת נכון' : `✗ עוד לא · ${x.tries} ניסיונות`) : 'עוד לא ניסית'}</small></div><button class="btn ${x?.ok ? 'ghost' : 'or'} sm" data-act="lessonQ" data-id="${esc(l.id)}" data-q="${i}">${x ? (x.ok ? 'שוב' : 'לנסות שוב') : 'לפתור'}</button></div>
         ${x && !x.ok && x.fb ? `<p class="mute" style="margin:8px 0 0">${esc(x.fb)}</p>` : ''}${x && !x.ok && q.explain ? `<details style="margin-top:8px"><summary><b>דרך הפתרון</b></summary><div class="lesson">${md(q.explain)}</div></details>` : ''}</div>`; }).join('')}
@@ -677,8 +751,9 @@ function vLessonS(l) {
 }
 async function saveRun(l, i, ok, extra = {}) {
   const uid = auth.currentUser.uid, id = l.id + '_' + uid, run = runOf(l.id, uid), res = { ...(run?.res || {}) };
-  if (i != null) { const cur = res['q' + i] || { tries: 0, ok: false }; res['q' + i] = { tries: cur.tries + 1, ok: cur.ok || !!ok, at: Date.now(), ...extra }; }
+  if (i != null) { const cur = res['q' + i] || { tries: 0, ok: false }; res['q' + i] = { tries: cur.tries + 1, ok: cur.ok || !!ok, at: Date.now(), ...extra }; if (!cur.ok && ok) res['q' + i].okTry = cur.tries + 1; else if (cur.okTry) res['q' + i].okTry = cur.okTry; }
   if (extra.page != null && i == null) res.page = Math.max(res.page ?? 0, extra.page);
+  if (extra.check) res['c' + extra.check[0]] = extra.check[1];
   const data = { uid, lessonId: l.id, classId: l.classId, read: true, res, at: Date.now() };
   if (run) Object.assign(run, data); else S.runs.push({ id, ...data });
   await setDoc(doc(db, 'lessonRuns', id), data);
@@ -764,7 +839,7 @@ Object.assign(A, {
     for (const i of [0, 1]) { const box = sbody.querySelector(`[data-qb="${i}"]`), g = c => box.querySelector(c).value;
       const src = { type: g('.q-type'), prompt: g('.q-prompt'), opts: g('.q-opts'), code: g('.q-code'), out: g('.q-out'), explain: g('.q-ex') };
       const r = await buildQ(src); if (!r) continue; if (r.error) return setStatus(`שאלה ${i + 1}: ${r.error}`); qs.push(r.q); srcs.push(src); }
-    const data = { title, body, qs, assigned: pickedStudents(), classId: cid };
+    const data = { title, body, qs, assigned: pickedStudents(), classId: cid }; data.sentAt = sentFor(lid && find('lessons', lid), data.assigned);
     b.disabled = true;
     try { let id = lid; if (lid) await updateDoc(doc(db, 'lessons', lid), data); else { const r = await addDoc(collection(db, 'lessons'), { ...data, at: Date.now() }); id = r.id; }
       await setDoc(doc(db, 'keys', 'ls_' + id), { qs: srcs }); closeSheet(); location.hash = 'n-' + id; toast(data.assigned.length ? `נשלח ל-${data.assigned.length} תלמידים` : 'נשמר. עוד לא בחרת תלמידים.'); }
@@ -775,14 +850,18 @@ Object.assign(A, {
     await batch.commit(); closeSheet(); location.hash = 'c-' + (l?.classId || ''); },
   assignLesson(id) { const l = find('lessons', id);
     openSheet('בחירת תלמידים', `<p class="mute" style="margin-top:0">מי ילמד את "${esc(l.title)}"?</p>${studentPicker(l.classId, new Set(l.assigned || []))}<div class="acts"><button class="btn or" data-act="saveAssign" data-id="${esc(id)}">שמירה</button></div><div class="status" role="alert"></div>`); },
-  async saveAssign(id) { const a = pickedStudents(); try { await updateDoc(doc(db, 'lessons', id), { assigned: a }); closeSheet(); toast(`הנושא אצל ${a.length} תלמידים`); } catch (err) { setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השמירה נכשלה.'); } },
+  async saveAssign(id) { const a = pickedStudents(); try { await updateDoc(doc(db, 'lessons', id), { assigned: a, sentAt: sentFor(find('lessons', id), a) }); closeSheet(); toast(`הנושא אצל ${a.length} תלמידים`); } catch (err) { setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השמירה נכשלה.'); } },
   assignFor(uid) { const s = find('users', uid), ls = classLessons(s.classId);
     openSheet('נושאים ל' + s.name.split(' ')[0], ls.length ? `<p class="mute" style="margin-top:0">סמן את הנושאים ש${esc(s.name)} צריך ללמוד.</p><div class="checks">${ls.map(l => `<label class="check"><input type="checkbox" name="ls" value="${esc(l.id)}"${(l.assigned || []).includes(uid) ? ' checked' : ''}><span>${esc(l.title)}</span></label>`).join('')}</div><div class="acts"><button class="btn or" data-act="saveAssignFor" data-id="${esc(uid)}">שמירה</button></div><div class="status" role="alert"></div>`
       : `<p>אין עדיין נושאים בכיתה הזו.</p><div class="acts"><button class="btn or" data-act="lessonForm" data-id="${esc(s.classId)}">נושא חדש</button></div>`); },
   async saveAssignFor(uid) { const s = find('users', uid), on = new Set([...sbody.querySelectorAll('input[name=ls]:checked')].map(i => i.value)), batch = writeBatch(db); let n = 0;
     for (const l of classLessons(s.classId)) { const has = (l.assigned || []).includes(uid); if (has === on.has(l.id)) continue; n++;
-      batch.update(doc(db, 'lessons', l.id), { assigned: on.has(l.id) ? [...(l.assigned || []), uid] : (l.assigned || []).filter(x => x !== uid) }); }
+      const as = on.has(l.id) ? [...(l.assigned || []), uid] : (l.assigned || []).filter(x => x !== uid); batch.update(doc(db, 'lessons', l.id), { assigned: as, sentAt: sentFor(l, as) }); }
     try { await batch.commit(); closeSheet(); toast(n ? 'עודכן' : 'לא היה שינוי'); } catch (err) { setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השמירה נכשלה.'); } },
+  selfCheck(lid, b) { const l = find('lessons', lid), p = +b.dataset.p, o = +b.dataset.o, ck = courseOf(l)?.checks?.[p]; if (!ck) return;
+    const ok = o === ck.a, run = runOf(lid, auth.currentUser.uid), cur = run?.res?.['c' + p] || { tries: 0 };
+    ckState[lid + ':' + p] = { pick: o, ok }; if (ok) navigator.vibrate?.(30); render();
+    saveRun(l, null, null, { check: [p, { tries: cur.tries + 1, ok: !!(cur.ok || ok), first: cur.tries ? !!cur.first : ok }] }).catch(err => console.warn(err)); },
   coursePage(lid, b) { const l = find('lessons', lid), p = +b.dataset.p; cpage[lid] = p; render(); scrollTo(0, 0);
     if (p > 0 && p <= l.pages.length) saveRun(l, null, null, { page: Math.min(p, l.pages.length - 1) }).catch(err => console.warn(err)); },
   sendCourse(cid, b) { const co = COURSES.find(x => x.id === b.dataset.co), l = classLessons(cid).find(x => x.course === co.id);
@@ -793,9 +872,9 @@ Object.assign(A, {
   async saveCourse(cid, b) { const co = COURSES.find(x => x.id === b.dataset.co), l = classLessons(cid).find(x => x.course === co.id), us = pickedStudents();
     b.disabled = true;
     try {
-      if (l) { await updateDoc(doc(db, 'lessons', l.id), { assigned: us }); }
+      if (l) { await updateDoc(doc(db, 'lessons', l.id), { assigned: us, sentAt: sentFor(l, us) }); }
       else { const qs = []; for (const src of co.qs) { const r = await buildQ({ opts: '', code: '', out: '', explain: '', ...src }); if (r?.error) throw new Error(r.error); qs.push(r.q); }
-        const r = await addDoc(collection(db, 'lessons'), { title: co.title, course: co.id, subject: co.subject || 'C#', pages: co.pages, body: '', qs, assigned: us, classId: cid, at: Date.now() });
+        const r = await addDoc(collection(db, 'lessons'), { title: co.title, course: co.id, subject: co.subject || 'C#', pages: co.pages, body: '', qs, assigned: us, sentAt: sentFor(null, us), classId: cid, at: Date.now() });
         await setDoc(doc(db, 'keys', 'ls_' + r.id), { qs: co.qs }); }
       closeSheet(); toast(us.length ? `הקורס "${co.title}" נשלח ל-${us.length} תלמידים` : 'נשמר. לא נבחרו תלמידים.');
     } catch (err) { b.disabled = false; setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השליחה נכשלה: ' + (err.code || err.message)); } },
@@ -806,7 +885,7 @@ Object.assign(A, {
       <div class="acts"><button class="btn or" data-act="saveBulk" data-id="${esc(cid)}">שליחה</button></div><div class="status" role="alert"></div>`); },
   async saveBulk(cid) { const lids = [...sbody.querySelectorAll('input[name=ls]:checked')].map(i => i.value), us = pickedStudents();
     if (!lids.length || !us.length) return setStatus('בחר לפחות נושא אחד ותלמיד אחד.');
-    const batch = writeBatch(db); for (const id of lids) { const l = find('lessons', id); batch.update(doc(db, 'lessons', id), { assigned: [...new Set([...(l.assigned || []), ...us])] }); }
+    const batch = writeBatch(db); for (const id of lids) { const l = find('lessons', id); const as = [...new Set([...(l.assigned || []), ...us])]; batch.update(doc(db, 'lessons', id), { assigned: as, sentAt: sentFor(l, as) }); }
     try { await batch.commit(); closeSheet(); toast(`${lids.length} נושאים נשלחו ל-${us.length} תלמידים`); } catch (err) { setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השליחה נכשלה.'); } },
   lessonQ(lid, b) { const l = find('lessons', lid), i = +b.dataset.q, q = l.qs[i];
     if (q.type === 'code' || q.type === 'text') return solveLessonCode(l, i);
@@ -849,7 +928,7 @@ else onAuthStateChanged(auth, async user => {
       if (S.got.subs) for (const r of rows) if (!S.subs.some(x => x.id === r.id) && !isAuto(r.type)) { toast(`הגשה חדשה: ${find('users', r.uid)?.name || 'תלמיד'} · ${find('exercises', r.exerciseId)?.title || ''}`); navigator.vibrate?.(150); }
       S.subs = rows; });
     listen(collection(db, 'keys'), 'keys', rows => { S.keys = Object.fromEntries(rows.map(r => [r.id, r])); });
-    for (const k of ['lessons', 'lessonRuns']) subsc.push(onSnapshot(collection(db, k), snap => { S[k === 'lessons' ? 'lessons' : 'runs'] = snap.docs.map(d => ({ ...d.data(), id: d.id })); render(); },
+    for (const k of ['lessons', 'lessonRuns']) subsc.push(onSnapshot(collection(db, k), snap => { const key = k === 'lessons' ? 'lessons' : 'runs'; S[key] = snap.docs.map(d => ({ ...d.data(), id: d.id })); S.got[key] = true; render(); setTimeout(teacherWork, 200); },
       err => { console.warn(k, err); if (isDenied(err)) { rulesOld = true; render(); } }));
     subsc.push(onSnapshot(collection(db, 'notes'), snap => { S.notes = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); S.got.notes = true; render(); setTimeout(teacherWork, 200); },
       err => { console.warn('notes', err); if (isDenied(err)) { rulesOld = true; render(); } }));
@@ -870,7 +949,7 @@ else onAuthStateChanged(auth, async user => {
         listen(query(collection(db, 'stages'), where('classId', '==', key), where('open', '==', true)), 'stages');
         listen(query(collection(db, 'exercises'), where('classId', '==', key), where('open', '==', true)), 'exercises');
         listen(query(collection(db, 'subs'), where('uid', '==', uid)), 'subs');
-        subsc.push(onSnapshot(query(collection(db, 'lessons'), where('assigned', 'array-contains', uid)), snap => { S.lessons = snap.docs.map(d => ({ ...d.data(), id: d.id })).filter(l => l.classId === key); render(); }, err => console.warn('lessons', err)));
+        subsc.push(onSnapshot(query(collection(db, 'lessons'), where('assigned', 'array-contains', uid)), snap => { S.lessons = snap.docs.map(d => ({ ...d.data(), id: d.id })).filter(l => l.classId === key); S.got.lessons = true; render(); }, err => console.warn('lessons', err)));
         subsc.push(onSnapshot(query(collection(db, 'lessonRuns'), where('uid', '==', uid)), snap => { S.runs = snap.docs.map(d => ({ ...d.data(), id: d.id })); S.got.runs = true; render(); }, err => console.warn('runs', err)));
       }
     }
