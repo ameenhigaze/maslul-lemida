@@ -308,3 +308,19 @@ body.tch .band .btn.ghost{background:#ffffffe6;color:var(--ink);border-color:tra
 .pnlink b{display:block;font-size:17px}
 .pnlink small{opacity:.9;font-size:13px}
 .pnlink .go{font-size:22px;font-weight:700}
+/* תגים */
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.bdg{position:relative;overflow:hidden;text-align:center;padding:12px 6px 14px;border-radius:16px;background:#f1f4f8;border:1px solid #e3e8ef;filter:grayscale(1);opacity:.75}
+.bdg.got{filter:none;opacity:1;background:linear-gradient(160deg,#fff7e0,#ffe7b8);border-color:#f3c96b;box-shadow:0 4px 12px #e5a40026}
+.bdg .be{display:block;font-size:32px;line-height:1.1;margin-bottom:4px}
+.bdg b{display:block;font-size:14px}
+.bdg small{display:block;font-size:11.5px;color:#5b6b7c;line-height:1.3;margin-top:2px}
+.bdg i{position:absolute;left:0;bottom:0;height:4px;background:#f08a24;border-radius:0 4px 0 0}
+.card.imp{display:flex;align-items:center;gap:14px}
+.impn{flex:none;width:84px;height:84px;border-radius:22px;background:linear-gradient(135deg,#16946a,#3cc48e);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.impn b{font-size:30px;line-height:1}
+.impn small{font-size:10.5px;line-height:1.2;opacity:.95;padding:0 4px}
+.star{display:flex;align-items:center;gap:12px;margin:12px 0;padding:12px 14px;border-radius:18px;background:linear-gradient(135deg,#7c4dff,#b26bff);color:#fff;box-shadow:0 6px 18px #7c4dff33}
+.star>span{font-size:30px}
+.star b{display:block}
+.star small{opacity:.9}
