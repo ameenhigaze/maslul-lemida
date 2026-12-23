@@ -1,14 +1,15 @@
 import { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator,
   getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, connectFirestoreEmulator, getDocs } from './vendor/firebase.js';
-import * as CFG from './firebase-config.js?v=202612232118';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612232118';
-import { COURSES } from './courses.js?v=202612232118';
-import { FIGS } from './figs.js?v=202612232118';
-import { mountSims } from './sims.js?v=202612232118';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202612232118';
-import { PRACTICE } from './practice.js?v=202612232118';
-import { pfig, pneuCard } from './pneu/symbols.js?v=202612232118';
-import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt } from './ai.js?v=202612232118';
+import * as CFG from './firebase-config.js?v=202612232124';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612232124';
+import { COURSES } from './courses.js?v=202612232124';
+import { FIGS } from './figs.js?v=202612232124';
+import { mountSims } from './sims.js?v=202612232124';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202612232124';
+import { PRACTICE } from './practice.js?v=202612232124';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612232124';
+import { PREDICT } from './pneu/predict.js?v=202612232124';
+import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt } from './ai.js?v=202612232124';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -342,8 +343,9 @@ function vTGrades() {
   heroBand('ציונים', 'מבחנים, תרגול וייצוא לאקסל', null, COURSES.find(x => x.id === 'arr'));
   return `<div class="tbody">${cls.map(c => { const studs = classStudents(c.id), xs = classExams(c.id), sc = xs.flatMap(x => examRows(x).filter(w => w.sub).map(w => w.sub.score));
     let pok = 0, pn = 0; for (const l of S.lessons.filter(l => l.classId === c.id && PRACTICE[l.course])) for (const s of studs) { const r = runOf(l.id, s.id); PRACTICE[l.course].forEach((_, i) => { const x = r?.res?.['x' + i]; if (x) { pn++; if (x.ok) pok++; } }); }
+    const sm = studs.map(s => simSum(simOf(s.id))).reduce((a, x) => ({ n: a.n + x.n, ok: a.ok + x.ok, all: a.all + x.all }), { n: 0, ok: 0, all: 0 });
     return `<div class="card"><h3>${esc(c.name)} <small class="mute">· ${studs.length} תלמידים</small></h3>
-      <div class="celstats" style="justify-content:flex-start;margin:4px 0 10px"><div><b>${avg(sc) ?? '–'}</b><small>ממוצע מבחנים</small></div><div><b>${pn ? Math.round(pok / pn * 100) + '%' : '–'}</b><small>הצלחה בתרגול</small></div><div><b>${xs.length}</b><small>מבחנים</small></div></div>
+      <div class="celstats" style="justify-content:flex-start;margin:4px 0 10px"><div><b>${avg(sc) ?? '–'}</b><small>ממוצע מבחנים</small></div><div><b>${pn ? Math.round(pok / pn * 100) + '%' : '–'}</b><small>הצלחה בתרגול</small></div>${sm.n ? `<div><b>${Math.round(sm.ok / sm.all * 100)}%</b><small>ניבוי בסימולטור</small></div>` : ''}<div><b>${xs.length}</b><small>מבחנים</small></div></div>
       ${xs.map(x => { const d = examRows(x).filter(w => w.sub), a = avg(d.map(w => w.sub.score)); return `<a class="row" href="#t-${esc(x.id)}"><div class="grow"><b>${esc(x.title)}</b><br><small>${date(x.at)} · הגישו ${d.length}/${(x.assigned || []).length}</small></div>${a != null ? `<span class="pill ${scoreCls(a)}">${a}</span>` : ''}</a>`; }).join('')}
       ${studs.length ? `<details class="more"><summary>הדירוג בכיתה</summary>${studs.slice(0, 40).map((s, i) => `<a class="row" href="#s-${esc(s.id)}"><span class="rank">${i + 1}</span><div class="grow"><b>${esc(s.name)}</b></div><span class="pill mid">${s.points || 0} נק'</span></a>`).join('')}</details>` : ''}
       <div class="acts"><button class="btn or sm" data-act="exportGrades" data-id="${esc(c.id)}">📥 ייצוא לאקסל</button><button class="btn ghost sm" data-act="examForm" data-id="${esc(c.id)}">מבחן חדש</button></div></div>`; }).join('') || '<div class="card empty">אין עדיין כיתות.</div>'}</div>`;
@@ -416,6 +418,7 @@ function vStudentCard(s) {
   const st = classStages(s.classId).map(g => { const ex = stageEx(g.id), d = ex.filter(e => (bestScore(s.id, e.id) ?? 0) >= 60).length; return [g.title, ex.length ? d / ex.length * 100 : 0, `${d}/${ex.length}`]; });
   return `<section class="sec"><h2>איפה ${esc(s.name.split(' ')[0])} מתקשה</h2><div class="card">${weak ? `<p style="margin:0 0 8px">החלק החלש ביותר: <b style="color:var(--ord)">${esc(weak[0])}</b></p>${bars(pa.map(([l, v]) => [l, v ?? 0, v ?? '–']), 100)}` : '<p class="mute" style="margin:0">יופיע אחרי הגשה שנבדקה.</p>'}</div>${tr.length ? `<div class="card"><b>טעויות חוזרות</b>${bars(tr)}</div>` : ''}</section>
     <section class="sec"><h2>נושאים אישיים</h2><div class="card">${S.lessons.filter(l => (l.assigned || []).includes(s.id)).map(l => { const x = lessonStatus(l, s.id); return `<a class="row" href="#n-${esc(l.id)}"><div class="grow"><b>${esc(l.title)}</b><br><small>${esc(runDetail(l, s.id))}</small></div><span class="pill ${x.cls}">${x.txt}</span></a>`; }).join('') || '<div class="empty">אין נושאים אישיים.</div>'}<div class="acts"><button class="btn sm" data-act="assignFor" data-id="${esc(s.id)}">שיוך נושאים</button></div></div></section>
+    ${simStudent(s.id)}
     ${st.length ? `<section class="sec"><h2>התקדמות בשלבים</h2><div class="card">${bars(st, 100)}</div></section>` : ''}
     <section class="sec"><h2>הגשות</h2><div class="card">${subs.map(subRowTeacher).join('') || '<div class="empty">אין הגשות.</div>'}</div></section>`;
 }
@@ -828,7 +831,7 @@ function vLessonT(l) {
   return `<section class="sec"><h2>התלמידים שקיבלו את הנושא</h2><div class="card">${mine.map(s => { const st = lessonStatus(l, s.id);
       const r = runOf(l.id, s.id), answers = (l.qs || []).map((q, i) => [q, i, r?.res?.['q' + i]]).filter(x => x[2]?.ans);
       return `<a class="row" href="#s-${esc(s.id)}"><div class="grow"><b>${esc(s.name)}</b><br><small>${esc(runDetail(l, s.id))}</small></div><span class="pill ${st.cls}">${st.txt}</span></a>${answers.length ? `<details style="margin:-4px 0 8px"><summary><small>התשובה שכתב ומשוב ה-AI</small></summary>${answers.map(([q, i, x]) => `<p style="margin:8px 0 2px"><b>שאלה ${i + 1}</b> ${x.ok ? '✓' : '✗'}</p><pre class="code">${esc(x.ans)}</pre>${x.fb ? `<p class="mute" style="margin:0">${esc(x.fb)}</p>` : ''}`).join('')}</details>` : ''}`; }).join('') || '<div class="empty">עוד לא בחרת תלמידים. לחץ "בחירת תלמידים".</div>'}</div></section>
-    ${courseStats(l, mine)}${practiceStats(l, mine)}
+    ${courseStats(l, mine)}${practiceStats(l, mine)}${simStats(l, mine)}
     ${l.pages ? `<section class="sec"><h2>עמודי הקורס</h2>${l.pages.map((pg, i) => `<details class="card"><summary><b>עמוד ${i + 1}: ${esc((pg.match(/^##\s+(.*)/m) || [])[1] || '')}</b></summary><div class="lesson">${md(pg)}</div></details>`).join('')}</section>` : `<section class="sec"><h2>ההסבר</h2><div class="card lesson">${md(l.body)}</div></section>`}
     ${(l.qs || []).length ? `<section class="sec"><h2>שאלות התרגול</h2>${l.qs.map((q, i) => `<div class="card"><b>שאלה ${i + 1} · ${esc(LQ[q.type] || '')}</b><div class="q" style="margin:6px 0">${esc(q.prompt)}</div>${q.code ? `<pre class="code">${esc(q.code)}</pre>` : ''}${q.explain ? `<details><summary>דרך הפתרון (מוצג לתלמיד אחרי טעות)</summary><div class="lesson">${md(q.explain)}</div></details>` : ''}</div>`).join('')}</section>` : ''}`;
 }
@@ -1004,6 +1007,57 @@ function practiceStats(l, mine) {
       ${x.top ? `<small>טעות נפוצה (${x.top[1]}), למשל <code dir="ltr">${esc(x.top[0].slice(0, 50))}</code>${x.topWhy ? ` · ${mdi(x.topWhy)}` : ''}</small>` : ''}</div>`).join('')}</div></section>`;
 }
 
+/* ---------- סימולטור הבוכנות: ציוני "למידה עם ניבוי" ---------- */
+// הסימולטור משאיר תוצאה ב-localStorage, והאפליקציה שומרת אותה ברשומת הקורס של התלמיד: res.m0 עד res.m5 (מספר המעגל).
+// f = מה ניבא בכל שאלה בפעם הראשונה (0 = נכון), b = הציון הטוב ביותר, n = כמה פעמים השלים, at0/at = פעם ראשונה/אחרונה.
+const simOk = f => (f || []).filter(x => x === 0).length;
+const simCircuits = l => [...new Set([...(l?.pages || []).join('\n').matchAll(/\[\[pneu:cyl:(\d)\]\]/g)].map(m => +m[1]))];
+let simBusy = false;
+async function drainSim() {
+  const uid = auth.currentUser?.uid; if (simBusy || teacher || !uid || !S.got.runs || !S.got.lessons) return;
+  const read = () => { try { const q = JSON.parse(localStorage.getItem('pneu-out') || '[]'); return Array.isArray(q) ? q : []; } catch { return []; } };
+  const mine = read().filter(x => x.uid === uid); if (!mine.length) return;
+  simBusy = true;
+  try {
+    for (const x of mine) {
+      const valid = PREDICT[x.sc] && Array.isArray(x.p) && x.p.length === PREDICT[x.sc].length && x.p.every(v => [0, 1, 2].includes(v));
+      if (valid) {
+        const l = S.lessons.find(l => simCircuits(l).includes(x.sc)) || S.lessons.find(l => simCircuits(l).length); if (!l) continue;
+        const k = 'm' + x.sc, cur = runOf(l.id, uid)?.res?.[k];
+        if (!cur || cur.at < x.at) await saveRun(l, null, null, { set: { [k]: { f: cur?.f || x.p, b: Math.max(cur?.b || 0, simOk(x.p)), n: (cur?.n || 0) + 1, at0: cur?.at0 || x.at, at: x.at } } });
+      }
+      localStorage.setItem('pneu-out', JSON.stringify(read().filter(y => !(y.uid === uid && y.at === x.at && y.sc === x.sc))));
+    }
+  } catch (err) { console.warn('sim result', err); } finally { simBusy = false; }
+}
+addEventListener('storage', e => { if (e.key === 'pneu-out') drainSim(); });
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+// כל המעגלים של תלמיד, מכל הקורסים שלו.
+function simOf(uid) {
+  const out = {};
+  for (const r of S.runs) if (r.uid === uid) for (const sc in PREDICT) { const m = r.res?.['m' + sc]; if (!m) continue; const o = out[sc];
+    out[sc] = !o ? { ...m } : { f: m.at0 < o.at0 ? m.f : o.f, b: Math.max(m.b, o.b), n: m.n + o.n, at0: Math.min(m.at0, o.at0), at: Math.max(m.at, o.at) }; }
+  return out;
+}
+const simSum = m => { const v = Object.values(m), all = Object.keys(m).reduce((a, sc) => a + PREDICT[sc].length, 0); return { n: v.length, ok: v.reduce((a, x) => a + simOk(x.f), 0), all }; };
+const simCls = (ok, all) => ok >= all * .75 ? 'ok' : ok >= all * .5 ? 'mid' : 'bad';
+function simStudent(uid) {
+  const m = simOf(uid), ks = Object.keys(m); if (!ks.length) return '';
+  return `<section class="sec"><h2>סימולטור הבוכנות: ניבויים</h2><div class="card">${ks.map(sc => { const x = m[sc], ok = simOk(x.f), all = PREDICT[sc].length, bad = PREDICT[sc].filter((_, i) => x.f[i] !== 0);
+    return `<div class="row" style="display:block"><div style="display:flex;gap:8px;align-items:center"><b class="grow">${esc(CYL[sc])}</b><span class="pill ${simCls(ok, all)}">${ok}/${all}</span></div><small class="mute">${date(x.at0)}${x.n > 1 ? ` · השלים ${x.n} פעמים · הציון הטוב ביותר ${x.b}/${all}` : ''}</small>${bad.length ? `<br><small>טעה בניבוי: ${bad.map(q => esc(q.q)).join(' · ')}</small>` : ''}</div>`; }).join('')}</div></section>`;
+}
+function simStats(l, mine) {
+  const cs = simCircuits(l); if (!cs.length || !mine.length) return '';
+  const rows = mine.map(s => ({ s, m: simOf(s.id) }));
+  return `<section class="sec"><h2>סימולטור הבוכנות: ניבויים <span class="pill">רק אתה רואה</span></h2>
+    <p class="mute" style="margin-top:0">הציון הוא מספר הניבויים הנכונים בפעם הראשונה שהתלמיד השלים את המעגל במצב "למידה עם ניבוי".</p>
+    ${cs.map(sc => { const Q = PREDICT[sc], done = rows.filter(w => w.m[sc]);
+      return `<div class="card"><b>${esc(CYL[sc])}</b> <small class="mute">· השלימו ${done.length}/${mine.length}</small>
+        ${rows.map(w => { const x = w.m[sc], ok = simOk(x?.f); return `<a class="row" href="#s-${esc(w.s.id)}"><div class="grow"><b>${esc(w.s.name)}</b>${x?.n > 1 ? `<br><small>השלים ${x.n} פעמים · הציון הטוב ביותר ${x.b}/${Q.length}</small>` : ''}</div><span class="pill ${x ? simCls(ok, Q.length) : ''}">${x ? `${ok}/${Q.length}` : 'עוד לא'}</span></a>`; }).join('')}
+        ${done.length ? `<details class="more"><summary>לפי שאלה</summary>${Q.map((q, i) => { const p = done.map(w => w.m[sc].f[i]), ok = p.filter(v => v === 0).length, w = [1, 2].map(v => [v, p.filter(y => y === v).length]).sort((a, b) => b[1] - a[1])[0];
+          return `<div class="row" style="display:block"><div style="display:flex;gap:8px"><span class="grow">${esc(q.q)}</span><small><b>${ok}/${done.length}</b> צדקו</small></div>${w[1] ? `<small class="mute">טעות נפוצה (${w[1]}): ${esc(q.o[w[0]])}</small>` : ''}</div>`; }).join('')}</details>` : ''}</div>`; }).join('')}</section>`;
+}
+
 // מספרים משתנים: לכל שאלת חישוב יש כמה גרסאות. כל תלמיד מקבל גרסה משלו, ובתרגול חוזר גרסה חדשה.
 const hsh = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
 const rngOf = seed => () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -1140,12 +1194,12 @@ function downloadCSV(name, rows) {
 }
 function gradeRows(cid) {
   const xs = classExams(cid).slice().reverse(), studs = classStudents(cid);
-  const head = ['שם', 'שם משתמש', 'סה"כ נקודות', 'נקודות מקורסים', 'קורסים שהסתיימו', 'קורסים שנשלחו', 'תרגול: תשובות נכונות', 'תרגול: נענו', 'תרגילים שנפתרו', 'ימים ברצף', ...xs.map(x => 'מבחן: ' + x.title), 'ממוצע מבחנים'];
+  const head = ['שם', 'שם משתמש', 'סה"כ נקודות', 'נקודות מקורסים', 'קורסים שהסתיימו', 'קורסים שנשלחו', 'תרגול: תשובות נכונות', 'תרגול: נענו', 'תרגילים שנפתרו', 'ימים ברצף', 'סימולטור: מעגלים שהושלמו', 'סימולטור: ניבויים נכונים (%)', ...xs.map(x => 'מבחן: ' + x.title), 'ממוצע מבחנים'];
   return [head, ...studs.map(s => { const ls = S.lessons.filter(l => (l.assigned || []).includes(s.id)); let pok = 0, pn = 0;
     for (const l of ls) { const r = runOf(l.id, s.id); (PRACTICE[l.course] || []).forEach((_, i) => { const x = r?.res?.['x' + i]; if (x) { pn++; if (x.ok) pok++; } }); }
-    const scores = xs.map(x => runOf(x.id, s.id)?.res?.sub?.score ?? null);
+    const scores = xs.map(x => runOf(x.id, s.id)?.res?.sub?.score ?? null), sm = simSum(simOf(s.id));
     return [s.name, s.username, s.points || 0, lessonPtsOf(s.id), ls.filter(l => lessonStatus(l, s.id).done).length, ls.length, pok, pn,
-      S.exercises.filter(e => e.classId === cid && (bestScore(s.id, e.id) ?? 0) >= 60).length, streakOf(s.id),
+      S.exercises.filter(e => e.classId === cid && (bestScore(s.id, e.id) ?? 0) >= 60).length, streakOf(s.id), sm.n, sm.n ? Math.round(sm.ok / sm.all * 100) : '',
       ...xs.map((x, j) => scores[j] ?? ((x.assigned || []).includes(s.id) ? 'לא הגיש' : '')), avg(scores.filter(v => v != null)) ?? ''];
   })];
 }
@@ -1383,8 +1437,9 @@ if (!configured && !EMU) render();
 else onAuthStateChanged(auth, async user => {
   stopAll(); ready = false; teacher = false;
   try { const t = await getDoc(doc(db, 'config', 'teacher')); teacherInfo = t.exists() ? t.data() : null; } catch { teacherInfo = undefined; }
-  if (!user) { ready = true; render(); return; }
+  if (!user) { try { localStorage.removeItem('maslul-uid'); } catch {} ready = true; render(); return; }
   teacher = teacherInfo?.uid === user.uid;
+  try { if (teacher) localStorage.removeItem('maslul-uid'); else localStorage.setItem('maslul-uid', user.uid); } catch {}
   ready = true;
   if (teacher) {
     for (const k of ['classes', 'users', 'stages', 'exercises']) listen(collection(db, k), k);
@@ -1413,8 +1468,8 @@ else onAuthStateChanged(auth, async user => {
         listen(query(collection(db, 'stages'), where('classId', '==', key), where('open', '==', true)), 'stages');
         listen(query(collection(db, 'exercises'), where('classId', '==', key), where('open', '==', true)), 'exercises');
         listen(query(collection(db, 'subs'), where('uid', '==', uid)), 'subs');
-        subsc.push(onSnapshot(query(collection(db, 'lessons'), where('assigned', 'array-contains', uid)), snap => { setLessons(snap.docs.map(d => ({ ...d.data(), id: d.id })).filter(l => l.classId === key)); S.got.lessons = true; render(); }, err => console.warn('lessons', err)));
-        subsc.push(onSnapshot(query(collection(db, 'lessonRuns'), where('uid', '==', uid)), snap => { S.runs = snap.docs.map(d => ({ ...d.data(), id: d.id })); S.got.runs = true; render(); }, err => console.warn('runs', err)));
+        subsc.push(onSnapshot(query(collection(db, 'lessons'), where('assigned', 'array-contains', uid)), snap => { setLessons(snap.docs.map(d => ({ ...d.data(), id: d.id })).filter(l => l.classId === key)); S.got.lessons = true; render(); drainSim(); }, err => console.warn('lessons', err)));
+        subsc.push(onSnapshot(query(collection(db, 'lessonRuns'), where('uid', '==', uid)), snap => { S.runs = snap.docs.map(d => ({ ...d.data(), id: d.id })); S.got.runs = true; render(); drainSim(); }, err => console.warn('runs', err)));
       }
     }
     render();

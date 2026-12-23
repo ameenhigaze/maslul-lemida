@@ -172,7 +172,8 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))!important}
 </div>
 </main>
 <footer>המודל מחשב זרימה דרך השסתומים (לפי ISO 6358), דחיסת אוויר בתאים, חיכוך ואינרציה. התוצאות מקורבות ומתאימות להמחשה ולימוד. <a href="control.html" style="color:var(--air)">למחולל פיקוד בשיטת הקסקדה (כמה בוכנות)</a></footer>
-<script>
+<script type="module">
+import { PREDICT } from './predict.js?v=202612232124';
 {
 let learn=null, best=[];
 const Patm=1.013, $=s=>document.querySelector(s);
@@ -433,62 +434,65 @@ function calc(){
  <p><small>בפועל הכוח קטן ב־5 עד 15 אחוז בגלל חיכוך באטמים.</small></p>`;
 }
 /* ---------- lesson: predict, watch, explain ----------
- q: question · o: options, the right one first · set: inputs · par: parameters · fresh: start from rest
+ question text and options come from predict.js · set: inputs · par: parameters · fresh: start from rest
  until(st,L,s): when to stop, s = state before the run · tail: extra seconds · hl: readings to mark */
 const isOut=(s,L)=>s.x>=L-.001, isIn=s=>s.x<=.001;
 const LS=[
-[{q:'לוחצים על הלחצן 1S1 ומחזיקים. מה תעשה הבוכנה?',o:['תצא ותישאר בחוץ כל עוד מחזיקים','תצא ותחזור מיד לבד','לא תזוז'],set:{s1:1},sp:.1,until:isOut,hl:['rA'],
+[{set:{s1:1},sp:.1,until:isOut,hl:['rA'],
   w:'האוויר עובר מפתח 1 לפתח 2 ונכנס לתא A. הלחץ בתא גובר על הקפיץ והבוכנה יוצאת. כל עוד מחזיקים, הלחץ נשאר.'},
- {q:'משחררים את הלחצן. מה מחזיר את הבוכנה פנימה?',o:['הקפיץ שבתוך הבוכנה','לחץ אוויר בתא B','משקל העומס'],set:{s1:0},until:isIn,hl:['rA'],
+ {set:{s1:0},until:isIn,hl:['rA'],
   w:'השסתום מחבר את תא A לפליטה (פתח 3). הלחץ יורד, והקפיץ דוחף את הבוכנה חזרה. בתא B יש רק פתח נשימה, בלי אוויר בלחץ.'},
- {q:'מוסיפים כוח נגדי של 600 N. כוח היציאה התאורטי הוא 483 N. לוחצים שוב. מה יקרה?',o:['הלחץ בתא A יעלה, אבל הבוכנה לא תזוז','הבוכנה תצא, רק לאט יותר','הבוכנה תצא עד האמצע ותעצור'],par:{force:600},set:{s1:1},until:s=>s.pA>Patm+5.9,hl:['rA','rFe'],
+ {par:{force:600},set:{s1:1},until:s=>s.pA>Patm+5.9,hl:['rA','rFe'],
   w:'הלחץ הגיע ל־6 בר, אבל הכוח F = p·A קטן מהכוח הנגדי. לחץ מלא בתא עדיין לא מבטיח תנועה.'},
- {q:'משחררים, מחליפים לבוכנה בקוטר 40 מ"מ ולוחצים שוב. הלחץ והכוח הנגדי לא השתנו. מה יקרה?',o:['הבוכנה תצא, כי השטח גדל ואיתו הכוח','לא תזוז, כי הלחץ לא השתנה','לא תזוז, כי בוכנה גדולה כבדה יותר'],par:{force:600,bore:40},fresh:1,set:{s1:1},until:isOut,hl:['rFe'],
+ {par:{force:600,bore:40},fresh:1,set:{s1:1},until:isOut,hl:['rFe'],
   w:'השטח תלוי בריבוע הקוטר. מעבר מ־32 ל־40 מ"מ מגדיל את הכוח מ־483 ל־754 N, וזה מספיק כדי לגבור גם על הכוח הנגדי וגם על הקפיץ.'}],
-[{q:'מעבירים את הידית 1V1. לאיזה תא ייכנס אוויר בלחץ?',o:['לתא A, והבוכנה תצא','לתא B, והבוכנה תצא','לשני התאים יחד'],set:{s1:1},sp:.1,until:isOut,hl:['rA','rB'],
+[{set:{s1:1},sp:.1,until:isOut,hl:['rA','rB'],
   w:'פתח 1 מתחבר לפתח 4, והאוויר ממלא את תא A. באותו זמן תא B מתרוקן מפתח 2 דרך פתח 3.'},
- {q:'עוזבים את הידית. מה תעשה הבוכנה?',o:['תישאר בחוץ','תחזור פנימה','תרד לאט בגלל חוסר לחץ'],set:{},until:()=>1,tail:.4,hl:['rA'],
+ {set:{},until:()=>1,tail:.4,hl:['rA'],
   w:'הידית נועלת והשסתום נשאר במצבו. תא A עדיין מחובר לאספקה, ולכן הבוכנה מוחזקת בחוץ. ההבדל מלחצן עם קפיץ הוא שכאן אין מה שיחזיר את השסתום.'},
- {q:'מחזירים את הידית. מה יקרה לאוויר שבתא A?',o:['ייפלט החוצה דרך פתח 5','יעבור לתא B','יחזור לאספקה דרך פתח 1'],set:{s1:0},until:isIn,hl:['rA','rB'],
+ {set:{s1:0},until:isIn,hl:['rA','rB'],
   w:'פתח 4 מתחבר לפתח 5, והאוויר נפלט לאטמוספרה. תא B מקבל אוויר חדש מהאספקה, ולכן כל מהלך צורך אוויר.'},
- {q:'הלחץ זהה בשני הכיוונים. באיזה כיוון הבוכנה מפעילה כוח גדול יותר?',o:['ביציאה','בחזרה','הכוח שווה'],set:{s1:1},sp:.1,until:isOut,hl:['rFe','rFr'],
+ {set:{s1:1},sp:.1,until:isOut,hl:['rFe','rFr'],
   w:'בצד תא B המוט תופס חלק מהשטח. לכן באותו לחץ הכוח ביציאה הוא 483 N, ובחזרה רק 415 N.'}],
-[{q:'מעבירים את הידית והבוכנה יוצאת. איזו מצערת קובעת את המהירות?',o:['1V3, בקו B, כי דרכה האוויר יוצא','1V2, בקו A, כי דרכה האוויר נכנס','שתיהן באותה מידה'],set:{s1:1},until:isOut,hl:['rTe','rB'],
+[{set:{s1:1},until:isOut,hl:['rTe','rB'],
   w:'האוויר נכנס לתא A בחופשיות דרך השסתום החד־כיווני. בקו B האוויר היוצא חייב לעבור דרך החנק, והלחץ שנשאר בתא B בולם את הבוכנה.'},
- {q:'מחזירים את הידית. איזו מצערת קובעת עכשיו את המהירות?',o:['1V2, בקו A','1V3, בקו B','אף אחת, החזרה תמיד מהירה'],set:{s1:0},until:isIn,hl:['rTr','rA'],
+ {set:{s1:0},until:isIn,hl:['rTr','rA'],
   w:'בחזרה האוויר יוצא מתא A, ולכן החנק ב־1V2 הוא שקובע. הכלל בחנק יציאה: מחפשים את הקו שממנו האוויר יוצא.'},
- {q:'סוגרים את 1V3 מ־40% ל־22% ומעבירים את הידית. מה ישתנה?',o:['היציאה תהיה איטית יותר','החזרה תהיה איטית יותר','הבוכנה לא תגיע לקצה'],par:{thB:22},set:{s1:1},until:isOut,hl:['rTe'],
+ {par:{thB:22},set:{s1:1},until:isOut,hl:['rTe'],
   w:(s,b)=>`זמן היציאה עלה מ־${b.tE.toFixed(2)} ל־${s.tE.toFixed(2)} שניות. החזרה לא מושפעת, כי בכיוון ההוא האוויר עוקף את 1V3 דרך השסתום החד־כיווני.`},
- {q:'הבוכנה הגיעה לקצה. מה יקרה עכשיו ללחץ בתא B?',o:['ימשיך לרדת עד לחץ אטמוספרי','יישאר כמו שהוא','יעלה עד לחץ האספקה'],par:{thB:22},set:{},until:s=>s.pB<Patm+.05,hl:['rB'],
+ {par:{thB:22},set:{},until:s=>s.pB<Patm+.05,hl:['rB'],
   w:'תא B עדיין פתוח לפליטה, והאוויר ממשיך לצאת לאט דרך החנק. בסוף הבוכנה מפעילה את מלוא הכוח: המצערת משנה את המהירות, לא את הכוח הסופי.'}],
-[{q:'הבוכנה בפנים, על a0. פותחים את מתג ההפעלה 1S1. מה יקרה?',o:['יגיע אות ל־14 והבוכנה תצא','יגיע אות ל־12 והבוכנה תצא','לא יקרה כלום עד שהבוכנה תגיע ל־a1'],set:{st:1},until:(s,L)=>s.x>=L-.0015,tail:0,hl:['rX'],
+[{set:{st:1},until:(s,L)=>s.x>=L-.0015,tail:0,hl:['rX'],
   w:'1S1 ו־a0 מחוברים בטור, וזה תנאי AND: המתג פתוח וגם הבוכנה בפנים. האות ל־14 מעביר את השסתום, והבוכנה יוצאת.'},
- {q:'הבוכנה הגיעה ל־a1. מה הצעד הבא?',o:['אות ל־12 מעביר את השסתום והבוכנה חוזרת','הבוכנה מחכה בחוץ עד שסוגרים את המתג','אות ל־14 מחזיר את הבוכנה'],set:{},until:s=>s.x<=.0015,tail:0,hl:['rX'],
+ {set:{},until:s=>s.x<=.0015,tail:0,hl:['rX'],
   w:'a1 שולח אות ל־12. האות ל־14 כבר נעלם כשהבוכנה עזבה את a0, ולכן אין שני אותות מנוגדים והשסתום עובר.'},
- {q:'הבוכנה חזרה ל־a0 והמתג עדיין פתוח. מה יקרה?',o:['יתחיל מחזור חדש','הבוכנה תעצור','הבוכנה תישאר עד לחיצה נוספת'],set:{},until:(s,L)=>s.x>L*.5,tail:0,hl:['rN'],
+ {set:{},until:(s,L)=>s.x>L*.5,tail:0,hl:['rN'],
   w:'שני התנאים מתקיימים שוב, המתג ו־a0, ולכן האות ל־14 חוזר. כל עוד המתג פתוח, המחזור ממשיך.'},
- {q:'הבוכנה באמצע היציאה. סוגרים עכשיו את המתג. מה יקרה?',o:['היא תסיים את המחזור ותעצור על a0','היא תעצור מיד באמצע','היא תחזור מיד פנימה'],set:{st:0},until:(s,L,b)=>s.n>b.n,hl:['rN'],
+ {set:{st:0},until:(s,L,b)=>s.n>b.n,hl:['rN'],
   w:'שסתום הזיכרון זוכר את האות האחרון, ולכן היציאה נמשכת עד a1 והבוכנה חוזרת. על a0 המתג כבר סגור, ואין אות חדש. המתג הזה הוא עצירה בסוף מחזור, לא עצירת חירום.'}],
-[{q:'לוחצים רק על הלחצן השמאלי 1S1. מה יקרה?',o:['לא תהיה תנועה','הבוכנה תצא','הבוכנה תצא עד האמצע'],set:{s1:1},until:()=>1,tail:.4,hl:['rX'],
+[{set:{s1:1},until:()=>1,tail:.4,hl:['rX'],
   w:'שסתום AND מעביר אות רק כשיש לחץ בשתי הכניסות. כאן יש רק אחת, ולכן אין אות ל־14.'},
- {q:'ממשיכים להחזיק ולוחצים גם על הימני. מה יקרה?',o:['הבוכנה תצא','לא תהיה תנועה','הבוכנה תחזור'],set:{s2:1},sp:.1,until:isOut,hl:['rX'],
+ {set:{s2:1},sp:.1,until:isOut,hl:['rX'],
   w:'שתי הכניסות בלחץ, האות עובר ל־14 והשסתום 1V1 עובר מצב.'},
- {q:'משחררים רק את השמאלי. מה יקרה?',o:['הבוכנה תחזור','הבוכנה תישאר בחוץ','הבוכנה תעצור במקום'],set:{s1:0},until:isIn,hl:['rX'],
+ {set:{s1:0},until:isIn,hl:['rX'],
   w:'התנאי כבר לא מתקיים. האות ל־14 נעלם, והקפיץ של 1V1 מחזיר את השסתום. ל־1V1 אין כאן זיכרון.'},
- {q:'עובד מדביק את הלחצן השמאלי במצב לחוץ, ואחר כך לוחץ רק על הימני. מה יקרה?',o:['הבוכנה תצא, אף שרק יד אחת עסוקה','לא תהיה תנועה, כי ההגנה פועלת','הבוכנה תצא ותחזור מיד'],pre:{s1:1,s2:0},set:{s2:1},sp:.1,until:isOut,hl:['rX'],
+ {pre:{s1:1,s2:0},set:{s2:1},sp:.1,until:isOut,hl:['rX'],
   w:'שסתום AND בודק רק אם יש לחץ בשתי הכניסות, לא מתי לחצו. לכן במכונות אמיתיות משתמשים ביחידת הפעלה לשתי ידיים, שדורשת לחיצה כמעט באותו רגע ושחרור של שני הלחצנים בין פעולה לפעולה.'}],
-[{q:'לוחצים רק על 1S1. מדוע האוויר לא בורח דרך הפליטה של 1S2?',o:['הכדור ב־1V2 נדחף וחוסם את הקו של 1S2','האוויר חלש מדי כדי להגיע לשם','הקפיץ של 1S2 חוסם אותו'],set:{s1:1},sp:.1,until:isOut,hl:['rX'],
+[{set:{s1:1},sp:.1,until:isOut,hl:['rX'],
   w:'הלחץ דוחף את הכדור לצד הנגדי. כך הכניסה של 1S2 נחסמת, והאות מגיע ל־14. חיבור T פשוט במקום השסתום היה נותן לאוויר לברוח.'},
- {q:'הבוכנה בחוץ. לוחצים גם על 1S2. מה ישתנה?',o:['כלום, הבוכנה תישאר בחוץ','הבוכנה תחזור','הבוכנה תדחוף בכוח כפול'],set:{s2:1},until:()=>1,tail:.4,hl:['rFe'],
+ {set:{s2:1},until:()=>1,tail:.4,hl:['rFe'],
   w:'האות ל־14 כבר קיים. אות שני לא מוסיף כוח, כי הכוח נקבע לפי לחץ האספקה ושטח הבוכנה.'},
- {q:'משחררים את 1S1 וממשיכים להחזיק את 1S2. מה יקרה?',o:['הבוכנה תישאר בחוץ','הבוכנה תחזור','הבוכנה תחזור עד האמצע'],set:{s1:0},until:()=>1,tail:.4,hl:['rX'],
+ {set:{s1:0},until:()=>1,tail:.4,hl:['rX'],
   w:'ב־OR מספיק אות אחד. האות של 1S2 ממשיך להחזיק את השסתום 1V1.'},
- {q:'משחררים גם את 1S2. מה יקרה?',o:['הבוכנה תחזור','הבוכנה תישאר בחוץ','הבוכנה תעצור באמצע'],set:{s2:0},until:isIn,hl:['rX'],
+ {set:{s2:0},until:isIn,hl:['rX'],
   w:'אין יותר אות באף כניסה. קו הפיקוד מתרוקן, והקפיץ מחזיר את 1V1 למצב הבסיס.'}]
 ];
+LS.forEach((a,i)=>a.forEach((c,j)=>Object.assign(c,PREDICT[i][j])));
 const BASE={ps:6,bore:32,stroke:200,mass:5,force:0,thA:40,thB:40,speed:.25};
 best=[];
-try{(JSON.parse(localStorage.getItem('pneu-learn')||'[]')||[]).forEach((v,i)=>{if(typeof v=='number'&&LS[i])best[i]=Math.min(v,LS[i].length)})}catch(e){}
+let who=null;try{who=localStorage.getItem('maslul-uid')}catch(e){}
+const LK='pneu-learn'+(who?'-'+who:'');
+try{(JSON.parse(localStorage.getItem(LK)||'[]')||[]).forEach((v,i)=>{if(typeof v=='number'&&LS[i])best[i]=Math.min(v,LS[i].length)})}catch(e){}
 const copy=o=>JSON.parse(JSON.stringify(o));
 function setPar(o){for(const k in o){P[k]=o[k];const el=$('#'+k);if(el)el.value=o[k];if(fmt[k])$('#o_'+k).textContent=fmt[k](o[k])}calc();}
 function setMode(m){
@@ -503,18 +507,30 @@ function startLesson(sc,i=0,res=[]){
  /* let the resting pressures settle, so every stroke starts from a real rest position */
  for(let k=0;k<12000;k++)step(5e-5);
  Object.assign(st,{t:0,cons:0,n:0,tE:null,tR:null,l0:null,l1:null,hist:[]});
- Object.assign(learn,{i:0,res:[...res],run:null,done:0});
+ Object.assign(learn,{i:0,res:[...res],picks:[],run:null,done:0});
  for(;learn.i<i&&learn.i<LS[sc].length;learn.i++){prep();begin();while(!runDone(5e-5))step(5e-5);learn.run=null;learn.done=0;}
  render();ask();
 }
+/* The result waits in localStorage; the app (opened in a hidden frame, or on the next visit) saves it for the teacher. */
+const OUT='pneu-out',queue=()=>{try{return JSON.parse(localStorage.getItem(OUT)||'[]')||[]}catch(e){return []}};
+const waiting=()=>queue().some(x=>x.uid==who);
+let sync=null;
+function sendResult(sc,p){
+ if(!who)return;
+ try{localStorage.setItem(OUT,JSON.stringify([...queue(),{uid:who,sc,p,at:Date.now()}].slice(-60)))}catch(e){return}
+ if(sync)sync.remove();
+ sync=document.createElement('iframe');sync.hidden=true;sync.title='שמירת הציון';sync.src='../index.html'+(new URLSearchParams(location.search).has('emu')?'?emu':'')+'#home';document.body.append(sync);
+}
+function sentNote(){const e=$('#sent');if(!e)return;e.textContent=waiting()?'הציון נשמר במכשיר, ויישלח למורה כשיהיה חיבור.':'הציון נשלח למורה ✓';}
+addEventListener('storage',e=>{if(e.key==OUT){sentNote();if(sync&&!waiting()){sync.remove();sync=null}}});
 const cur=()=>LS[P.sc][learn.i];
 function prep(){const c=cur();if(c.pre)Object.assign(IN,c.pre);setPar({...BASE,speed:learn.sp??c.sp??.25,...(c.fresh?{}:c.par&&c.par.thB?c.par:{})});st.o=null;learn.snap={st:copy(st),IN:{...IN}};}
 function ask(){
  mark();
  if(learn.i>=LS[P.sc].length){learn.ph='end';learn.run=null;
   const n=learn.res.filter(x=>x).length;best[P.sc]=Math.max(best[P.sc]||0,n);
-  try{localStorage.setItem('pneu-learn',JSON.stringify([...best]))}catch(e){}
-  render();drawLesson(1);return}
+  try{localStorage.setItem(LK,JSON.stringify([...best]))}catch(e){}
+  sendResult(P.sc,learn.picks.slice(0,LS[P.sc].length));render();drawLesson(1);return}
  prep();learn.ph='q';learn.pick=null;
  learn.ord=[0,1,2];for(let k=2;k>0;k--){const j=Math.floor(Math.random()*(k+1));[learn.ord[k],learn.ord[j]]=[learn.ord[j],learn.ord[k]]}
  drawLesson();
@@ -529,8 +545,9 @@ function mark(ids=[]){for(const e of document.querySelectorAll('.ro .hl'))e.clas
 function drawLesson(focus){
  const L=$('#learn'),S=LS[P.sc],c=S[learn.i],ph=learn.ph;
  if(ph=='end'){const n=learn.res.filter(x=>x).length,last=P.sc==SC.length-1;
-  L.innerHTML=`<p class="n">${SC[P.sc].t}</p><h2 tabindex="-1">ניבאתם נכון ${n} מתוך ${S.length}</h2><ul class="res">${S.map((q,i)=>`<li>${learn.res[i]?'<b>נכון</b>':'<b class="x">לחזור על זה</b>'} · ${q.q}${learn.res[i]?'':`<br>${q.o[0]}.`}</li>`).join('')}</ul>
+  L.innerHTML=`<p class="n">${SC[P.sc].t}</p><h2 tabindex="-1">ניבאתם נכון ${n} מתוך ${S.length}</h2><ul class="res">${S.map((q,i)=>`<li>${learn.res[i]?'<b>נכון</b>':'<b class="x">לחזור על זה</b>'} · ${q.q}${learn.res[i]?'':`<br>${q.o[0]}.`}</li>`).join('')}</ul>${who?'<p class="n" id="sent" role="status" style="margin-bottom:12px"></p>':''}
   <div class="act">${last?'':'<button class="sm go" data-l="nextsc">למעגל הבא</button>'}<button class="sm" data-l="again">שוב את המעגל הזה</button><button class="sm" data-l="free">לניסוי חופשי</button></div>`;
+  sentNote();
   if(focus)L.querySelector('h2').focus({preventScroll:true});return}
  const ok=learn.pick===0,why=ph=='why';
  L.innerHTML=`<p class="n">שאלה ${learn.i+1} מתוך ${S.length}${ph=='q'?' · נבאו לפני שהמעגל זז':''}</p><h2>${c.q}</h2>
@@ -542,7 +559,7 @@ function drawLesson(focus){
 function play(){mark();learn.ph='run';begin();drawLesson();
  const r=svg.getBoundingClientRect();if(r.top<0||r.top>innerHeight*.5)svg.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}
 $('#learn').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!learn)return;
- if(b.dataset.o!=null){if(learn.ph!='q')return;learn.pick=+b.dataset.o;learn.res[learn.i]=learn.pick===0;play();return}
+ if(b.dataset.o!=null){if(learn.ph!='q')return;learn.pick=+b.dataset.o;learn.res[learn.i]=learn.pick===0;learn.picks[learn.i]=learn.pick;play();return}
  const a=b.dataset.l;
  if(a=='next'){learn.i++;ask()}
  else if(a=='replay'){st=copy(learn.snap.st);IN={...learn.snap.IN};play()}

@@ -9,6 +9,7 @@ def edit(name, f):
 # ייבוא מקומי: './x.js' או './x.js?v=...'
 imp = lambda s: re.sub(r"""(from '\./(?!vendor/)[\w/.-]+?\.js)(\?v=\w+)?'""", lambda m: f"{m.group(1)}?v={v}'", s)
 edit('app.js', imp)
+edit('pneu/cylinder.html', imp)
 edit('index.html', lambda s: re.sub(r'(src="app\.js|href="style\.css)(\?v=\w+)?"', lambda m: f'{m.group(1)}?v={v}"', re.sub(r"const V = '\w*'", f"const V = '{v}'", s)))
 open(os.path.join(root, 'version.txt'), 'w').write(v)
 print('version', v)

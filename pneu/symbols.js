@@ -96,7 +96,7 @@ export function pfig(name) {
 export const PFIG_NAMES = Object.keys(F);
 
 // כרטיס פתיחה לסימולטור (בתוך עמוד קורס)
-const CYL = ['חד-פעולתית עם שסתום 3/2', 'דו-פעולתית עם שסתום 5/2', 'בקרת מהירות במצערות', 'מחזור אוטומטי עם מפסקי גבול', 'הפעלה בשתי ידיים (AND)', 'הפעלה משני מקומות (OR)'];
+export const CYL = ['חד-פעולתית עם שסתום 3/2', 'דו-פעולתית עם שסתום 5/2', 'בקרת מהירות במצערות', 'מחזור אוטומטי עם מפסקי גבול', 'הפעלה בשתי ידיים (AND)', 'הפעלה משני מקומות (OR)'];
 export function pneuCard(spec) {
   const [k, a, b] = spec.split(':');
   if (k === 'cyl') return `<a class="pnlink" href="pneu/cylinder.html?sc=${+a || 0}"><span class="pnico">🧪</span><span class="grow"><b>פתחו את סימולטור הבוכנות</b><small>${CYL[+a || 0] || ''} · לוחצים על השסתום ורואים את האוויר זורם</small></span><span class="go">←</span></a>`;
