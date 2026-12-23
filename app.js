@@ -7,6 +7,7 @@ import { FIGS } from './figs.js';
 import { mountSims } from './sims.js';
 import { courseArt, subjectBanner, artBg } from './art.js';
 import { PRACTICE } from './practice.js';
+import { pfig, pneuCard } from './pneu/symbols.js';
 import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt } from './ai.js';
 const { firebaseConfig } = CFG;
 
@@ -58,8 +59,10 @@ function md(t) {
     return part.split(/\n{2,}/).map(block => { const lines = block.split('\n').filter(l => l.trim()); if (!lines.length) return '';
       let out = '', list = [];
       const flush = () => { if (list.length) { out += `<ul>${list.map(x => `<li>${inline(x)}</li>`).join('')}</ul>`; list = []; } };
-      for (const l of lines) { const m = l.match(/^\s*[-*•]\s+(.*)/), h = l.match(/^#{1,4}\s+(.*)/), fg = l.match(/^\[\[fig:(\w+)\]\]$/), sm = l.match(/^\[\[(sim|trace):(\w+)\]\]$/);
+      for (const l of lines) { const m = l.match(/^\s*[-*•]\s+(.*)/), h = l.match(/^#{1,4}\s+(.*)/), fg = l.match(/^\[\[fig:(\w+)\]\]$/), sm = l.match(/^\[\[(sim|trace):(\w+)\]\]$/), pf = l.match(/^\[\[pfig:([^\]]+)\]\]$/), pn = l.match(/^\[\[pneu:([^\]]+)\]\]$/);
         if (fg) { flush(); out += FIGS[fg[1]] ? `<div class="cfig">${FIGS[fg[1]]}</div>` : ''; }
+        else if (pf) { flush(); out += `<div class="cfig pfig">${pfig(pf[1])}</div>`; }
+        else if (pn) { flush(); out += pneuCard(pn[1]); }
         else if (sm) { flush(); out += `<div class="sim" data-${sm[1]}="${sm[2]}"></div>`; }
         else if (m) list.push(m[1]); else { flush(); out += h ? `<h3>${inline(h[1])}</h3>` : `<p>${inline(l)}</p>`; } }
       flush(); return out; }).join('');
@@ -1161,7 +1164,7 @@ function celebrate(l, r, uid) {
 }
 function vCourse(l) {
   const uid = auth.currentUser.uid, r = runOf(l.id, uid), qs = l.qs || [], np = l.pages.length, st = lessonStatus(l, uid);
-  let p = cpage[l.id]; if (p == null) p = cpage[l.id] = st.done || r?.res?.page >= np - 1 && r?.res?.q0 ? np : Math.min(r?.res?.page ?? 0, np - 1);
+  let p = cpage[l.id]; if (p == null && sessionStorage.getItem('cp:' + l.id) != null) p = cpage[l.id] = Math.min(+sessionStorage.getItem('cp:' + l.id), np); if (p == null) p = cpage[l.id] = st.done || r?.res?.page >= np - 1 && r?.res?.q0 ? np : Math.min(r?.res?.page ?? 0, np - 1);
   band([['home', 'המסלול שלי']], l.title, 'קורס למידה עצמית', [[Math.min(p + 1, np) + '/' + np, 'עמודים'], [st.ok + '/' + qs.length, 'שאלות נכונות', 1]], '', 1, courseOf(l));
   const steps = `<div class="steps" style="flex-wrap:wrap">${l.pages.map((_, i) => `<span class="${i < p ? 'done' : i === p ? 'on' : ''}">${i + 1}</span>`).join('')}<span class="${p === np ? 'on' : st.done ? 'done' : ''}">שאלות</span>${PRACTICE[l.course] ? `<span class="${p === np + 1 ? 'on' : PRACTICE[l.course].every((_, i) => r?.res?.['x' + i]) ? 'done' : ''}">תרגול</span>` : ''}</div><div class="meter" style="margin:6px 0 14px"><i style="width:${Math.round(Math.min(p, np) / np * 100)}%"></i></div>`;
   const co = courseOf(l);
@@ -1323,7 +1326,7 @@ Object.assign(A, {
     render(); scrollTo(0, 0); },
   prRetry(lid) { const l = find('lessons', lid), pr = PRACTICE[l.course], r = runOf(lid, auth.currentUser.uid), st = prState[lid] || (prState[lid] = {});
     const list = pr.map((_, j) => j).filter(j => !r?.res?.['x' + j]?.ok); if (list.length) { st.retry = { list, k: 0, fb: null }; st.rn = (st.rn || 0) + 1; } render(); scrollTo(0, 0); },
-  coursePage(lid, b) { const l = find('lessons', lid), p = +b.dataset.p; cpage[lid] = p; if (prState[lid]) { delete prState[lid].show; prState[lid].fb = null; delete prState[lid].retry; } render(); scrollTo(0, 0);
+  coursePage(lid, b) { const l = find('lessons', lid), p = +b.dataset.p; cpage[lid] = p; try { sessionStorage.setItem('cp:' + lid, p); } catch {} if (prState[lid]) { delete prState[lid].show; prState[lid].fb = null; delete prState[lid].retry; } render(); scrollTo(0, 0);
     if (p > 0 && p <= l.pages.length) saveRun(l, null, null, { page: Math.min(p, l.pages.length - 1) }).catch(err => console.warn(err)); },
   sendCourse(cid, b) { const co = COURSES.find(x => x.id === b.dataset.co), l = classLessons(cid).find(x => x.course === co.id);
     openSheet('שליחת קורס: ' + co.title, `<p class="mute" style="margin-top:0">${esc(co.desc)}. ${co.pages.length} עמודי הסבר ו-${co.qs.length} שאלות סיום.</p>

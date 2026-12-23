@@ -758,6 +758,7 @@ Console.WriteLine(max);
 ])
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'electronics.py'), encoding='utf-8').read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pneumatics.py'), encoding='utf-8').read())
 
 # סימולציות ומעקב קוד: נוספים בסוף העמוד, לפני "בדוק את עצמך".
 LIVE = {('inc', 2): 'trace:inc', ('if', 3): 'trace:if', ('for', 3): 'trace:for', ('while', 3): 'trace:while', ('arr', 3): 'trace:arr',
@@ -767,6 +768,7 @@ for c in C:
         m = LIVE.get((c['id'], i))
         if m: c['pages'][i] += '\n\n## ' + ('נסו בעצמכם: הריצו שורה אחרי שורה' if m.startswith('trace') else 'נסו בעצמכם') + '\n[[' + m + ']]'
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'checks.py'), encoding='utf-8').read())
+CHECKS.update(PCHECKS)
 import random
 rnd = random.Random(7)
 for c in C:

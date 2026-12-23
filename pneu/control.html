@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a4596">
+<link rel="icon" href="../icons/icon-192.png">
+<title>מחולל פיקוד פנאומטי — ישיר, קסקדה או חותך אות</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1620);--ink:light-dark(#13202c,#e4ebf2);--mut:light-dark(#5a6775,#9aa8b6);--line:light-dark(#d6dde5,#2a3746);--panel:light-dark(#f1f5f9,#15212e);--air:light-dark(#0a63d8,#4c9dff);--dead:light-dark(#a1abb6,#566370);--acc:light-dark(#e2560b,#ff7a2e);--rod:light-dark(#c9d0d8,#6b7886);--hdr:light-dark(#0a4596,#0b2c5a);--band:light-dark(#eaf2fd,#14263b);--ok:light-dark(#127a3e,#4cc782);--cut:light-dark(#8a2be2,#b98cff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,Arial,sans-serif;overflow-x:clip}
+header{background:var(--hdr);color:#fff;padding:22px 16px 20px}
+header>div,main{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800}
+header p{margin:0 0 14px;opacity:.92;max-width:72ch}
+form{display:flex;gap:10px;flex-wrap:wrap}
+#seq{flex:1 1 260px;font:700 22px Rubik,sans-serif;direction:ltr;text-align:left;min-height:52px;padding:8px 14px;border-radius:12px;border:0;color:#13202c;background:#fff;letter-spacing:.04em}
+#mode{font:600 16px Rubik,sans-serif;min-height:52px;padding:8px 12px;border-radius:12px;border:0;color:#13202c;background:#fff}
+#pre{display:flex;gap:8px;margin-top:12px;padding-bottom:4px}
+#pre button{flex:none;font:500 14px Rubik,sans-serif;min-height:40px;padding:6px 12px;border-radius:999px;border:1.5px solid rgba(255,255,255,.5);background:transparent;color:#fff;cursor:pointer;direction:ltr}
+#pre button span{direction:rtl;unicode-bidi:isolate;opacity:.8}
+#err{color:#fff;background:#b3261e;border-radius:10px;padding:8px 12px;margin:12px 0 0;font-weight:700}
+#err:empty{display:none}
+main{padding:16px}
+.scroll{overflow-x:auto}
+h2{font-size:22px;line-height:1.2;margin:0 0 10px}
+.verdict{border-radius:14px;padding:14px 16px;margin:0 0 18px;border:2px solid var(--ok)}
+.verdict.bad{border-color:var(--acc)}
+.verdict strong{display:block;font-size:22px;line-height:1.2;color:var(--ok)}
+.verdict.bad strong{color:var(--acc)}
+.verdict ul{margin:8px 0 0;padding-inline-start:20px}
+.verdict p{margin:6px 0 0}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px;direction:ltr;margin:0 0 14px}
+.flow .arr{display:inline-flex;flex-direction:column;align-items:center;font:800 18px Rubik,sans-serif;color:var(--mut);padding:0 4px;line-height:1}
+.flow .arr small{font:700 13px Rubik,sans-serif;color:var(--ink);margin-bottom:2px;white-space:nowrap}
+.flow .arr.cut small{color:var(--cut)}
+.flow .arr.grp small{color:var(--acc)}
+.flow .pbx{font:800 15px Rubik,sans-serif;padding:6px 10px;border-radius:8px;background:var(--ok);color:#fff}
+.sum{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;margin:4px 0 14px}
+.grp{border:2px solid var(--line);border-radius:12px;padding:6px 10px 8px;background:var(--panel)}
+.grp b{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+.grp div{display:flex;gap:6px;direction:ltr;flex-wrap:wrap}
+.chip{font:800 18px Rubik,sans-serif;padding:4px 10px;border-radius:8px;background:var(--bg);border:2px solid var(--line);font-variant-numeric:tabular-nums}
+.chip.cf{border-color:var(--acc)}
+.chip.done{background:var(--air);border-color:var(--air);color:#fff}
+.chip.run{background:var(--acc);border-color:var(--acc);color:#fff}
+.facts{display:flex;gap:22px;flex-wrap:wrap;align-items:center;font-size:15px;color:var(--mut)}
+.facts strong{font-size:26px;color:var(--ink);font-weight:800;display:block;line-height:1.1}
+.stage{border:2px solid var(--line);border-radius:14px;overflow:hidden}
+.wrap{overflow-x:auto;background:var(--bg)}
+#cir{display:block;width:100%;height:auto;direction:ltr;user-select:none;-webkit-user-select:none}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;border-top:2px solid var(--line);background:var(--panel)}
+.btn{font:700 16px Rubik,sans-serif;min-height:52px;padding:8px 18px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;user-select:none;-webkit-user-select:none;line-height:1.2}
+.btn small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
+.btn.on{background:var(--acc);border-color:var(--acc);color:#fff}.btn.on small{color:#fff}
+#pb{background:var(--ok);border-color:var(--ok);color:#fff}#pb small{color:#fff;opacity:.9}#pb.on{background:var(--acc);border-color:var(--acc)}
+.sm{font:500 15px Rubik,sans-serif;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+#tauL{display:flex;align-items:center;gap:8px}
+#tauL input{width:130px;accent-color:var(--cut)}
+#tauV{font-weight:700;direction:ltr;min-width:4ch}
+.sp{flex:1}
+#status{font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--air);outline-offset:2px}
+.key{margin:10px 2px 0;font-size:14px;color:var(--mut)}
+.key b{color:var(--air)}
+.two{display:grid;gap:18px;margin-top:22px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.card{background:var(--panel);border-radius:14px;padding:16px}
+.wide{margin-top:18px}
+.card p{margin:0 0 10px;max-width:80ch}
+.eq{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.eq li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.eq code{font:800 19px Rubik,sans-serif;direction:ltr;unicode-bidi:isolate;background:var(--bg);border-radius:8px;padding:2px 10px}
+.eq span{color:var(--mut);font-size:14px}
+.eq .gs code{color:var(--acc)}.eq .ct code{color:var(--cut)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:14px}
+th,td{text-align:start;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:700}
+td.l{direction:ltr;unicode-bidi:isolate;font-weight:700;text-align:right}
+#sd,#td,#cutsvg{display:block;width:100%;height:auto;direction:ltr}
+#cutsvg{max-width:560px}
+.tinfo{font-weight:700;margin:0 0 8px}
+.rules{margin:0;padding-inline-start:20px}
+.rules li{margin-bottom:6px}
+footer{max-width:1240px;margin:0 auto;padding:10px 16px 30px;font-size:14px;color:var(--mut)}
+footer a{color:var(--air)}
+/* circuit */
+.ln{fill:none;stroke:var(--dead);stroke-width:2.6;stroke-linejoin:round}
+.sg{fill:none;stroke:var(--dead);stroke-width:1.8;stroke-dasharray:6 4;stroke-linejoin:round}
+.on{stroke:var(--air)}
+.dot{fill:var(--dead)}.dot.on{fill:var(--air);stroke:none}
+.sym{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+.knob{fill:var(--bg)}
+.roll.pr{fill:var(--acc);stroke:var(--acc)}
+.fill{fill:var(--ink);stroke:none}
+.box{fill:var(--bg);stroke:var(--ink);stroke-width:1.6}
+.ar{fill:none;stroke:var(--ink);stroke-width:1.4}
+.valve{transition:transform .1s ease-out}
+.hit{cursor:pointer}.hit:hover .box{stroke:var(--acc)}
+.body{fill:none;stroke:var(--ink);stroke-width:2.2}
+.ch{fill:var(--air);opacity:0}
+.rod{fill:var(--rod);stroke:var(--ink);stroke-width:1}
+.cam{fill:var(--ink)}
+.pis{fill:var(--ink)}
+.lab{fill:var(--mut);font:700 12px Rubik,sans-serif}
+.slab{fill:var(--ink);font:800 14px Rubik,sans-serif}
+.cl{fill:var(--ink);font:800 22px Rubik,sans-serif}
+.gl{fill:var(--ink);font:800 15px Rubik,sans-serif}
+.cutb{fill:var(--bg);stroke:var(--cut);stroke-width:2}
+.cutb.act{fill:var(--cut)}
+.cutt{fill:var(--cut);font:800 15px Rubik,sans-serif;text-anchor:middle}
+/* diagrams */
+.sdl{fill:none;stroke:var(--air);stroke-width:3;stroke-linejoin:round}
+.sdg{stroke:var(--line);stroke-width:1}
+.sdt{fill:var(--mut);font:600 12px Rubik,sans-serif;text-anchor:middle}
+.sdt.cf{fill:var(--acc);font-weight:800}
+.sdc{fill:var(--ink);font:800 16px Rubik,sans-serif;text-anchor:middle}
+.sds{fill:var(--ink);font:700 12px Rubik,sans-serif;text-anchor:middle}
+.band{fill:var(--band)}
+.cur{fill:var(--acc);opacity:.18}
+.pul{fill:var(--cut);opacity:.85}.pulpb{fill:var(--ok)}
+.tcur{stroke:var(--acc);stroke-width:2}
+@media(prefers-reduced-motion:reduce){.valve{transition:none}}
+.back{display:inline-block;color:#fff;text-decoration:none;font-weight:700;font-size:15px;margin-bottom:10px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.16)}
+header{padding-top:calc(14px + env(safe-area-inset-top,0px))!important}
+</style>
+</head>
+<body>
+<header><div>
+<a class="back" href="../" onclick="if(history.length>1&&document.referrer.startsWith(location.origin)){history.back();return false}">→ חזרה לקורס</a>
+<h1>מחולל פיקוד פנאומטי</h1>
+<p>כתבו את סדר הפעולות של הבוכנות. המחולל בודק אם יש אותות כפולים ובונה מיד פיקוד ישיר, קסקדה או פיקוד עם חותך אות. לחיצה אחת על PB מריצה מחזור שלם.</p>
+<form id="f"><input id="seq" autocomplete="off" spellcheck="false" aria-label="סדר פעולות" value="A+B+C+B-A-C-">
+<select id="mode" aria-label="שיטת פיקוד"><option value="auto">שיטה: בחירה אוטומטית</option><option value="direct">פיקוד ישיר</option><option value="cascade">קסקדה</option><option value="cutter">חותך אות</option></select></form>
+<div class="scroll" id="pre"></div>
+<p id="err" role="alert"></p>
+</div></header>
+<main>
+<div class="verdict" id="verdict"></div>
+<h2>דיאגרמת חיצים</h2>
+<div class="flow" id="flow"></div>
+<div class="sum" id="sum"></div>
+<div class="facts" id="facts"></div>
+<h2 style="margin-top:22px" id="cirh">מערך הפיקוד</h2>
+<div class="stage">
+<div class="wrap"><svg id="cir" role="img" aria-label="שרטוט מעגל הפיקוד"></svg></div>
+<div class="bar">
+<button class="btn" id="pb">PB — התחלת מחזור<small>לחיצה אחת · מקש רווח</small></button>
+<button class="btn" id="auto">מחזור רציף<small>לחיצה מחליפה מצב</small></button>
+<span id="status"></span>
+<span class="sp"></span>
+<label id="tauL">זמן חיתוך τ <input type="range" id="tau" min="0.1" max="1.5" step="0.05" value="0.3"><span id="tauV">0.30 s</span></label>
+<label>מהירות <select class="sm" id="spd"><option value="1.4">מהירה</option><option value="0.7" selected>רגילה</option><option value="0.3">איטית</option></select></label>
+<button class="sm" id="rst">איפוס</button>
+</div>
+</div>
+<p class="key"><b>כחול</b> — קו בלחץ · אפור — ללא לחץ · קו רציף — קווי עבודה, אספקה וקבוצה · מקווקו — אותות פיקוד · ✂ — חותך אות · נקודה — חיבור (הצטלבות בלי נקודה אינה חיבור). מפסקי הגבול עומדים מול מוט הבוכנה: בפנים הזיז לוחץ על x0, ובחוץ על x1.</p>
+
+<section class="card wide">
+<h2>דיאגרמת זמן־תנועה</h2>
+<p class="tinfo" id="tinfo"></p>
+<div class="scroll"><svg id="td" role="img" aria-label="דיאגרמת זמן תנועה"></svg></div>
+</section>
+
+<section class="card wide" id="cutcard">
+<h2>איך עובד חותך אות</h2>
+<p>האות מהמפסק נכנס לשסתום 3/2 פתוח במנוחה (NO) ויוצא ממנו מיד. במקביל הוא ממלא מכל קטן דרך מצערת. אחרי זמן τ הלחץ במכל מספיק כדי להעביר את השסתום, והאות ביציאה נחתך — גם אם המפסק עדיין לחוץ. כך האות שהיה חוסם את השסתום הראשי הופך לפולס קצר, והפיקוד ההפוך יכול לעבור. קובעים את τ במצערת; הוא צריך להיות קצר מהזמן עד הצעד שבו האות היה חוסם.</p>
+<svg id="cutsvg" viewBox="0 0 380 150" role="img" aria-label="מבנה חותך אות"></svg>
+</section>
+
+<div class="two">
+<section class="card">
+<h2>משוואות פיקוד</h2>
+<ul class="eq" id="eq"></ul>
+<div class="scroll"><table id="tb"></table></div>
+</section>
+<section class="card">
+<h2>דיאגרמת מהלך־צעד</h2>
+<svg id="sd" role="img" aria-label="דיאגרמת מהלך צעד"></svg>
+<h2 style="margin-top:18px">איך נבחרת השיטה</h2>
+<ol class="rules">
+<li><b>פיקוד ישיר:</b> כל תנועה מופעלת ממפסק הגבול של התנועה שלפניה. כל מפסק מקבל אוויר ישירות ממקור לחץ משלו, כמו שסתומי 5/2. התנועה הראשונה מופעלת דרך PB.</li>
+<li><b>אות כפול:</b> שסתום 5/2 לא יכול להחליף מצב כשמגיע אליו אות גם מהצד השני. אם מפסק שמחזיק את הפיקוד ההפוך עדיין לחוץ ברגע שצריך לזוז — המעגל נתקע.</li>
+<li><b>חותך אות:</b> משאירים פיקוד ישיר, ורק על האות החוסם מוסיפים חותך שהופך אותו לפולס קצר.</li>
+<li><b>קסקדה:</b> מחלקים את הרצף לקבוצות שבהן אף בוכנה לא מופיעה פעמיים. לכל קבוצה קו משלו, ורק קו אחד בלחץ בכל רגע. מספר שסתומי הזיכרון הוא מספר הקבוצות פחות אחד.</li>
+</ol>
+</section>
+</div>
+</main>
+<footer>המחולל מניח שכל בוכנה יוצאת וחוזרת פעם אחת בכל מחזור, עם שני מפסקי גבול לכל בוכנה (x0 בפנים, x1 בחוץ). <a href="cylinder.html">לסימולטור בוכנה בודדת</a></footer>
+<script>
+{
+const $=s=>document.querySelector(s);
+const R=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+const W5=50,H5=36,WL=26,HL=26;
+const PRE=[['A+B+C+B-A-C-','שאלה 4, קיץ תשע"ה'],['A+B+C+A-B-C-','ישיר'],['A+B+A-B-','ישיר'],['A+B+B-A-','אות כפול'],['A+B+C+C-B-A-','אות כפול'],['A+A-B+B-','אות כפול'],['A+B-A-B+','B מתחילה בחוץ']];
+$('#pre').innerHTML=PRE.map(p=>`<button type="button" data-s="${p[0]}">${p[0]}${p[1]?` <span>· ${p[1]}</span>`:''}</button>`).join('');
+
+/* ---------- model ---------- */
+function model(str,sel){
+ const s=str.toUpperCase().replace(/[−–—]/g,'-');
+ const rest=s.replace(/([A-Z])\s*([+\-])/g,'').replace(/[\s,;\/|→>]/g,'');
+ if(rest)throw `לא הצלחתי לקרוא את "${rest}". כתבו אות ואחריה + או −, למשל A+B+A-B-`;
+ const toks=[...s.matchAll(/([A-Z])\s*([+\-])/g)];
+ if(toks.length<2)throw 'צריך לפחות שתי תנועות';
+ const letters=[];
+ const steps=toks.map(t=>{let c=letters.indexOf(t[1]);if(c<0){c=letters.length;letters.push(t[1])}return{c,d:t[2]=='+'?1:-1}});
+ if(letters.length>6)throw 'אפשר עד 6 בוכנות';
+ const ext0=letters.map((L,c)=>{const mv=steps.filter(x=>x.c==c);
+  if(mv.length!=2||mv[0].d==mv[1].d)throw `בוכנה ${L} צריכה לצאת ולחזור בדיוק פעם אחת במחזור (פעם + ופעם −)`;
+  return mv[0].d<0});
+ let g=0,used=new Set();
+ for(const st of steps){if(used.has(st.c)){g++;used=new Set()}used.add(st.c);st.g=g;st.sw={c:st.c,e:st.d>0?1:0}}
+ const m=steps.length,pos=ext0.map(e=>e?1:0),before=[];
+ for(const st of steps){before.push([...pos]);pos[st.c]=st.d>0?1:0}
+ const conf=[];
+ steps.forEach((st,k)=>{const o=steps.findIndex((x,i)=>x.c==st.c&&i!=k),t=steps[(o-1+m)%m].sw;
+  if(before[k][t.c]==t.e)conf.push({k,o,t})});
+ const mode=sel=='auto'?(conf.length?'cascade':'direct'):sel;
+ const cutSet=new Set(mode=='cutter'?conf.map(x=>x.o):[]);
+ const swName=w=>letters[w.c].toLowerCase()+w.e;
+ return{letters,steps,ext0,n:g+1,conf,mode,sel,cutSet,swName};
+}
+
+/* ---------- symbols ---------- */
+const P=(d,cls,n)=>`<path class="${cls}"${n?` data-n="${n}"`:''} d="${d}"/>`;
+const dot=(x,y,n)=>`<circle class="dot" data-n="${n}" cx="${x}" cy="${y}" r="3.5"/>`;
+const txt=(x,y,t,c='lab',a='start')=>`<text class="${c}" x="${x}" y="${y}" text-anchor="${a}">${t}</text>`;
+const src=(x,y)=>P(`M${x} ${y}V${y+8}`,'ln on')+`<circle class="sym knob" cx="${x}" cy="${y+20}" r="11"/><path class="fill" d="M${x} ${y+11}L${x-6} ${y+22}H${x+6}Z"/>`;
+const exh=(x,y)=>`<path class="sym" d="M${x} ${y}V${y+5}M${x-5} ${y+5}H${x+5}L${x} ${y+14}Z"/>`;
+const arw=(x1,y1,x2,y2)=>`<path class="ar" d="M${x1} ${y1}L${x2} ${y2}" marker-end="url(#ah)"/>`;
+const DEFS=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="fill" d="M0 1L10 5L0 9z"/></marker></defs>`;
+function inner(t,bx,y,w,h,a){
+ const X=f=>bx+f*w,top=y+4,bot=y+h-4;
+ const ar=(f1,y1,f2,y2)=>arw(X(f1),y1,X(f2),y2);
+ const T=f=>`<path class="sym" d="M${X(f)} ${y+h}V${y+h-10}M${X(f)-5} ${y+h-10}H${X(f)+5}"/>`;
+ if(t==5)return a?ar(.5,bot,.3,top)+ar(.7,top,.8,bot)+T(.2):ar(.5,bot,.7,top)+ar(.3,top,.2,bot)+T(.8);
+ return a?ar(.3,bot,.5,top)+T(.7):ar(.5,top,.7,bot)+T(.3);
+}
+function actu(k,ex,m,s){
+ const q=s>0?1:0;
+ if(k=='push')return `<path class="sym knob" d="M${ex} ${m}h${s*9}M${ex+s*9} ${m-8}A8 8 0 0 ${q} ${ex+s*9} ${m+8}Z"/>`;
+ if(k=='spring')return `<path class="sym" d="M${ex} ${m}l${s*3} -6l${s*3} 12l${s*3} -12l${s*3} 12l${s*2} -6"/>`;
+ if(k=='pilot')return `<path class="fill" d="M${ex} ${m}L${ex+s*9} ${m-5}V${m+5}Z"/>`;
+ return '';
+}
+function valve(id,t,x0,y,w,h,L,R,extra=''){
+ const bL=x0-w;
+ return `<g class="valve${extra}" data-v="${id}" data-w="${w}">`+
+ `<rect class="box" x="${bL}" y="${y}" width="${w}" height="${h}"/><rect class="box" x="${x0}" y="${y}" width="${w}" height="${h}"/>`+
+ inner(t,bL,y,w,h,1)+inner(t,x0,y,w,h,0)+actu(L,bL,y+h/2,-1)+actu(R,x0+w,y+h/2,1)+
+ (extra?`<rect x="${bL-22}" y="${y-8}" width="${2*w+40}" height="${h+16}" fill="transparent"/>`:'')+`</g>`;
+}
+function vvalve(id,cx){
+ const xl=cx-13,w=26,y1=112,y2=138;
+ const T=y=>`<path class="sym" d="M${xl} ${y}H${xl+9}M${xl+9} ${y-5}V${y+5}"/>`;
+ const act=y=>arw(xl+4,y+7.8,xl+w-4,y+13)+T(y+18.2), rest=y=>arw(xl+w-4,y+13,xl+4,y+18.2)+T(y+7.8);
+ return `<path class="sym" d="M${cx} 107V${y2}"/><circle class="sym knob roll" data-r="${id}" cx="${cx}" cy="102" r="5"/>`+
+ `<g class="valve" data-v="${id}" data-w="26" data-y="1"><rect class="box" x="${xl}" y="${y1}" width="${w}" height="26"/><rect class="box" x="${xl}" y="${y2}" width="${w}" height="26"/>`+
+ act(y1)+rest(y2)+`<path class="sym" d="M${cx} 164l-6 2.5l12 3l-12 3l12 3l-6 2.5"/></g>`+
+ `<path class="sym" d="M${xl} 156.2H${cx-19}M${cx-19} 151.2V161.2L${cx-28} 156.2Z"/>`;
+}
+const cutBlock=(x,y,id)=>`<rect class="cutb" data-cb="${id}" x="${x-13}" y="${y}" width="26" height="40" rx="5"/><text class="cutt" x="${x}" y="${y+18}">✂</text><text class="cutt" x="${x}" y="${y+34}" style="font-size:12px">τ</text>`;
+
+/* ---------- circuit layout ---------- */
+function layout(M){
+ const casc=M.mode=='cascade',n=casc?M.n:1,nK=casc?n-1:0,nc=M.letters.length,m=M.steps.length;
+ const colK=j=>20+j*270,leftW=casc?20+nK*270:210,colC=c=>leftW+c*360,W=leftW+nc*360+40;
+ const nets=[];
+ if(casc){
+  M.steps.forEach((st,k)=>{const first=k==0||M.steps[k-1].g!=st.g;
+   nets.push({id:'m'+k,src:first?{t:'line',g:st.g}:{t:'sw',sw:M.steps[k-1].sw},tg:[{t:'pw',c:st.c,side:st.d>0?'L':'R'}]})});
+  for(let g=0;g<n;g++){const last=M.steps.filter(s=>s.g==g).pop(),h=(g+1)%n;
+   const tg=h==0?[...Array(nK)].map((_,j)=>({t:'k',j,side:'L'})):[{t:'k',j:h-1,side:'R'}];
+   if(h==0){nets.push({id:'pbin',src:{t:'sw',sw:last.sw},tg:[]});nets.push({id:'s0',src:{t:'pb'},tg})}
+   else nets.push({id:'s'+h,src:{t:'sw',sw:last.sw},tg});}
+ }else{
+  M.steps.forEach((st,k)=>nets.push({id:'m'+k,cut:M.cutSet.has(k),src:k==0?{t:'pb'}:{t:'sw',sw:M.steps[k-1].sw},tg:[{t:'pw',c:st.c,side:st.d>0?'L':'R'}]}));
+  nets.push({id:'pbin',src:{t:'sw',sw:M.steps[m-1].sw},tg:[]});
+ }
+ const swLine=w=>casc?M.steps.find(st=>st.sw.c==w.c&&st.sw.e==w.e).g:0;
+ const T=nets.filter(x=>x.src.t!='line').length;
+ const yV=200,myV=yV+H5/2,ty0=292,ty=t=>ty0+t*12;
+ const yG=g=>ty0+T*12+18+g*18,yK=yG(n-1)+46,myK=yK+H5/2,H=casc?yK+H5+54:ty0+T*12+24;
+ const pv=c=>({x0:colC(c)+80,rL:colC(c)+12,rR:colC(c)+196});
+ const kv=j=>({x0:colK(j)+98,rL:colK(j)+8,rR:colK(j)+238});
+ const swp=w=>{const cx=colC(w.c)+(w.e?320:240);return{cx,in:cx-34,out:cx+20}};
+ const pbp=(()=>{const bL=(casc?colK(0):0)+66,x0=bL+WL;return{bL,x0,y:yV+4,out:x0+13,in:x0+7.8,ex:x0+18.2,side:bL-30}})();
+ const pil=tg=>{const p=tg.t=='pw'?pv(tg.c):kv(tg.j),my=tg.t=='pw'?myV:myK;return tg.side=='L'?{rx:p.rL,my,edge:p.x0}:{rx:p.rR,my,edge:p.x0+W5}};
+ let s=DEFS,top='';
+ if(casc){
+  const lineX=g=>g==0?kv(0).x0+15:g==1?kv(0).x0+35:kv(g-1).x0+35;
+  for(let g=0;g<n;g++){s+=P(`M${lineX(g)} ${yK}V${yG(g)}H${W-34}`,'ln','L'+g);s+=txt(W-28,yG(g)+5,R[g],'gl')}
+ }
+ let t=0;
+ for(const nt of nets){
+  if(nt.src.t=='line'){const p=pil(nt.tg[0]);s+=P(`M${p.edge} ${p.my}H${p.rx}V${yG(nt.src.g)}`,'sg',nt.id)+dot(p.rx,yG(nt.src.g),nt.id);continue}
+  const y=ty(t++);let sx,d;
+  if(nt.src.t=='pb'){sx=pbp.side;
+   if(nt.cut){s+=P(`M${pbp.out} ${pbp.y}V${pbp.y-12}H${sx}V236`,'sg',nt.id+'r');top+=cutBlock(sx,236,nt.id);d=`M${sx} 276V${y}`}
+   else d=`M${pbp.out} ${pbp.y}V${pbp.y-12}H${sx}V${y}`}
+  else{const w=swp(nt.src.sw);sx=w.out;
+   if(nt.cut){s+=P(`M${w.cx+13} 151H${sx}V205`,'sg',nt.id+'r');top+=cutBlock(sx,205,nt.id);d=`M${sx} 245V${y}`}
+   else d=`M${w.cx+13} 151H${sx}V${y}`}
+  if(nt.id=='pbin'){s+=P(d+`H${pbp.in}V${pbp.y+HL}`,'sg',nt.id);continue}
+  const ps=nt.tg.map(pil),xs=[sx,...ps.map(p=>p.rx)],mn=Math.min(...xs),mx=Math.max(...xs);
+  d+=`M${mn} ${y}H${mx}`;
+  for(const p of ps){d+=`M${p.rx} ${y}V${p.my}H${p.edge}`;if(p.rx>mn&&p.rx<mx)s+=dot(p.rx,y,nt.id)}
+  if(sx>mn&&sx<mx)s+=dot(sx,y,nt.id);
+  s+=P(d,'sg',nt.id);
+ }
+ for(let j=0;j<nK;j++){const x=kv(j).x0;
+  if(j>0){const pr=kv(j-1),gap=colK(j-1)+258;s+=P(`M${x+15} ${yK}V${yK-12}H${gap}V${yK+H5+30}H${pr.x0+25}V${yK+H5}`,'ln','F'+j)}
+  top+=valve('k'+j,5,x,yK,W5,H5,'pilot','pilot')+txt(x-W5,yK+H5+16,'K'+(j+1))+exh(x+10,yK+H5)+exh(x+40,yK+H5);
+  if(j==nK-1)top+=src(x+25,yK+H5);
+ }
+ top+=valve('pb',3,pbp.x0,pbp.y,WL,HL,'push','spring',' hit')+txt(pbp.bL-6,pbp.y-8,'PB','slab')+exh(pbp.ex,pbp.y+HL);
+ M.letters.forEach((L,c)=>{const col=colC(c),x=pv(c).x0;
+  s+=P(`M${col+32} 80V185H${x+15}V${yV}`,'ln','ca'+c)+P(`M${col+118} 80V175H${x+35}V${yV}`,'ln','cb'+c);
+  top+=`<rect class="ch" id="chA${c}" x="${col+20}" y="40" width="10" height="40"/><rect class="body" x="${col+20}" y="40" width="110" height="40"/>`+
+   `<rect class="rod" id="rod${c}" x="${col+30}" y="56" width="210" height="8"/><rect class="cam" id="cam${c}" x="${col+237}" y="52" width="6" height="44" rx="2"/><rect class="pis" id="pis${c}" x="${col+22}" y="42" width="8" height="36"/>`+
+   txt(col+20,30,L,'cl');
+  top+=valve('v'+c,5,x,yV,W5,H5,'pilot','pilot')+txt(x-W5,yV+H5+16,'V'+L)+exh(x+10,yV+H5)+exh(x+40,yV+H5)+src(x+25,yV+H5);
+  for(const e of [0,1]){const w=swp({c,e});
+   if(casc){const g=swLine({c,e});s+=P(`M${w.cx-13} 145.8H${w.in}V${yG(g)}`,'ln','L'+g)+dot(w.in,yG(g),'L'+g)}
+   else top+=P(`M${w.cx-13} 145.8H${w.in}V172`,'ln on')+src(w.in,172).replace(`M${w.in} 172V180`,`M${w.in} 172V180`);
+   top+=vvalve('w'+c+'_'+e,w.cx)+txt(w.cx+17,124,L.toLowerCase()+e,'slab');}
+ });
+ return{svg:s+top,W,H,nets,swLine};
+}
+
+/* ---------- simulation core ---------- */
+const casc=()=>M.mode=='cascade';
+function newState(){const S={pos:M.ext0.map(e=>e?1:0),v:M.ext0.map(e=>e?1:0),K:[...Array(Math.max(0,M.n-1))].map((_,j)=>j<M.n-2),last:-1,run:-1,cut:{},stuck:0};
+ const {raw}=evalSig(S,false,0);for(const nt of G.nets)if(nt.cut&&raw[nt.id])S.cut[nt.id]=99;return S}
+function evalSig(S,pb,tau){
+ const n=casc()?M.n:1,nK=casc()?n-1:0,line=Array(n).fill(false),fed=Array(nK).fill(false);
+ if(casc()){for(let j=nK-1;j>=0;j--){fed[j]=true;if(j==0){line[S.K[0]?0:1]=true;break}if(!S.K[j]){line[j+1]=true;break}}}else line[0]=true;
+ const act=w=>w.e?S.pos[w.c]>=.995:S.pos[w.c]<=.005;
+ const lit={},raw={};
+ for(let g=0;g<n;g++)lit['L'+g]=line[g];
+ for(let j=1;j<nK;j++)lit['F'+j]=fed[j]&&S.K[j];
+ for(const nt of G.nets){if(nt.src.t=='line')raw[nt.id]=line[nt.src.g];else if(nt.src.t=='sw')raw[nt.id]=line[G.swLine(nt.src.sw)]&&act(nt.src.sw)}
+ for(const nt of G.nets)if(nt.src.t=='pb')raw[nt.id]=raw.pbin&&pb;
+ for(const nt of G.nets){lit[nt.id]=nt.cut?raw[nt.id]&&(S.cut[nt.id]||0)<tau:raw[nt.id];if(nt.cut)lit[nt.id+'r']=raw[nt.id]}
+ M.letters.forEach((_,c)=>{lit['ca'+c]=!!S.v[c];lit['cb'+c]=!S.v[c]});
+ return{lit,raw,act};
+}
+function tick(S,dt,pb,sp,tau){
+ const {lit,raw}=evalSig(S,pb,tau),pw={},kp={};
+ for(const nt of G.nets){if(nt.cut)S.cut[nt.id]=raw[nt.id]?(S.cut[nt.id]||0)+dt:0;
+  if(lit[nt.id])for(const tg of nt.tg){if(tg.t=='pw')pw[tg.c+tg.side]=1;else kp[tg.j+tg.side]=1}}
+ let blocked=false;
+ M.letters.forEach((_,c)=>{if(pw[c+'L']&&!pw[c+'R'])S.v[c]=1;else if(pw[c+'R']&&!pw[c+'L'])S.v[c]=0;else if(pw[c+'L']&&pw[c+'R'])blocked=true});
+ S.K.forEach((_,j)=>{if(kp[j+'L']&&!kp[j+'R'])S.K[j]=true;else if(kp[j+'R']&&!kp[j+'L'])S.K[j]=false});
+ S.run=-1;
+ M.letters.forEach((_,c)=>{const tgt=S.v[c];if(S.pos[c]!=tgt){
+  S.pos[c]=tgt?Math.min(1,S.pos[c]+sp*dt):Math.max(0,S.pos[c]-sp*dt);
+  const k=M.steps.findIndex(st=>st.c==c&&(st.d>0)==!!tgt);S.run=k;if(S.pos[c]==tgt)S.last=k;}});
+ if(S.run>=0&&S.run<S.last)S.last=S.run-1;
+ if(S.run>=0)S.stuck=0;else if(blocked)S.stuck+=dt;
+}
+
+/* ---------- motion-time diagram (offline run of one cycle) ---------- */
+function timeDiagram(){
+ const sp=+$('#spd').value,tau=+$('#tau').value,T=newState(),dt=.004,m=M.steps.length;
+ const cuts=G.nets.filter(x=>x.cut),rec=[],starts=[];
+ let t=0,started=false,idle=0,done=false,prevRun=-1;
+ while(t<80){
+  const pb=t<.4;tick(T,dt,pb,sp,tau);t+=dt;
+  if(T.run>=0){started=true;idle=0;if(T.run!=prevRun)starts.push({k:T.run,t:t-dt})}else idle+=dt;
+  prevRun=T.run;
+  if(!rec.length||t-rec[rec.length-1].t>=.02){const {lit}=evalSig(T,pb,tau);rec.push({t,p:[...T.pos],c:cuts.map(x=>!!lit[x.id]),pb})}
+  if(started&&T.last==m-1&&T.run<0){done=true;break}
+  if(idle>1.5)break;
+ }
+ const tend=done?t:t-idle,L=M.letters,rows=L.length,ch=cuts.length;
+ const lx=40,W=Math.max(560,Math.min(1180,tend*150+80)),rh=50,prh=26,Ht=26+rows*rh+(ch+1)*prh+24;
+ const X=tt=>lx+tt/Math.max(tend,.5)*(W-lx-16);
+ let s='';
+ const step=tend>12?2:tend>5?1:.5;
+ for(let g=0;g<=tend+1e-6;g+=step)s+=`<line class="sdg" x1="${X(g)}" x2="${X(g)}" y1="20" y2="${Ht-20}"/><text class="sdt" x="${X(g)}" y="${Ht-6}">${+g.toFixed(1)}s</text>`;
+ L.forEach((Lt,c)=>{const y1=30+c*rh,y0=y1+28;
+  s+=`<line class="sdg" x1="${lx}" x2="${W-16}" y1="${y0}" y2="${y0}"/><text class="sdc" x="18" y="${y1+20}">${Lt}</text>`;
+  s+=`<path class="sdl" d="${rec.map((r,i)=>(i?'L':'M')+X(r.t).toFixed(1)+' '+(y0-r.p[c]*28).toFixed(1)).join('')}"/>`;});
+ for(const st of starts){const c=M.steps[st.k].c,y1=30+c*rh;s+=`<text class="sds" x="${X(st.t)+14}" y="${y1-4}">${L[c]}${M.steps[st.k].d>0?'+':'−'}</text>`}
+ const yb=26+rows*rh;
+ const pulses=(fn,cls,y,lab)=>{let d='',on=null;rec.forEach((r,i)=>{const v=fn(r);if(v&&on==null)on=r.t;if((!v||i==rec.length-1)&&on!=null){d+=`<rect class="${cls}" x="${X(on)}" y="${y}" width="${Math.max(2,X(r.t)-X(on))}" height="${prh-10}" rx="2"/>`;on=null}});
+  return `<text class="sdt" x="${lx-4}" y="${y+12}" text-anchor="end" style="text-anchor:end">${lab}</text><line class="sdg" x1="${lx}" x2="${W-16}" y1="${y+prh-10}" y2="${y+prh-10}"/>`+d};
+ s+=pulses(r=>r.pb,'pulpb',yb,'PB');
+ cuts.forEach((x,i)=>{const src=x.src.t=='pb'?'PB':M.swName(x.src.sw);s+=pulses(r=>r.c[i],'pul',yb+(i+1)*prh,'✂'+src)});
+ s+=`<line class="tcur" id="tcur" x1="0" x2="0" y1="20" y2="${Ht-20}" style="display:none"/>`;
+ $('#td').setAttribute('viewBox',`0 0 ${W} ${Ht}`);$('#td').innerHTML=s;$('#td').style.minWidth=Math.min(W,700)+'px';
+ $('#tinfo').textContent=done?`זמן מחזור: ${tend.toFixed(2)} שניות (${m} תנועות, ${(1/sp).toFixed(2)} שניות למהלך)`:`המעגל נתקע אחרי ${tend.toFixed(2)} שניות — ${M.conf.length&&M.mode=='direct'?'אות כפול חוסם':'בדקו את זמן החיתוך τ'}`;
+ $('#tinfo').style.color=done?'':'var(--acc)';
+ TD={X,tend};
+}
+
+/* ---------- text outputs ---------- */
+function texts(M){
+ const L=M.letters,casc=M.mode=='cascade',cut=M.mode=='cutter',m=M.steps.length,nm=k=>L[M.steps[k].c]+(M.steps[k].d>0?'+':'−');
+ const cfK=new Set(M.conf.map(x=>x.k));
+ const cl=M.conf.map(x=>`<li>צעד ${x.k+1} (<b dir="ltr">${nm(x.k)}</b>): המפסק <b>${M.swName(x.t)}</b> עדיין לחוץ ומחזיק את הפיקוד ההפוך <b dir="ltr">${nm(x.o)}</b>${x.o==0?' (דרך PB — כשהלחצן לחוץ או במחזור רציף)':''}.</li>`).join('');
+ const cutNames=[...M.cutSet].map(o=>o==0?'PB · '+M.swName(M.steps[m-1].sw):M.swName(M.steps[o-1].sw));
+ let v;
+ if(!M.conf.length)v=`<strong>אין אותות כפולים — מספיק פיקוד ישיר</strong><p>כל תנועה מופעלת ישירות ממפסק הגבול של התנועה שלפניה, וכל מפסק מקבל אוויר ממקור משלו.${casc?' בחרת קסקדה — גם היא תעבוד, אבל עם יותר רכיבים.':cut?' אין צורך בחותך אות.':''}</p>`;
+ else v=`<strong>${M.conf.length==1?'נמצא אות כפול':'נמצאו '+M.conf.length+' אותות כפולים'} — ${casc?'הפתרון: קסקדה':cut?'הפתרון: חותך אות':'פיקוד ישיר ייתקע'}</strong><ul>${cl}</ul>`+
+  (casc?`<p>הרצף מחולק ל־${M.n} קבוצות, ובכל רגע רק קו קבוצה אחד בלחץ.</p>`:cut?`<p>מוסיפים חותך אות על: <b dir="ltr">${cutNames.join(', ')}</b>. האות הופך לפולס באורך τ ולא חוסם יותר. אפשר לבחור גם קסקדה.</p>`:'<p>בחרת פיקוד ישיר: בסימולציה תראו את השסתום נתקע. בחרו קסקדה או חותך אות כדי לפתור.</p>');
+ $('#verdict').className='verdict'+(M.conf.length?' bad':'');$('#verdict').innerHTML=v;
+ const chip=k=>`<span class="chip${cfK.has(k)?' cf':''}" data-k="${k}">${nm(k)}</span>`;
+ // arrow diagram
+ const trig=k=>{const p=(k-1+m)%m,sw=M.swName(M.steps[p].sw);
+  if(casc){const ng=M.steps[k].g!=M.steps[p].g;return{lab:ng?`${sw} → ${R[M.steps[k].g]}${k==0?' · PB':''}`:sw,cls:ng?'grp':''}}
+  return{lab:(k==0?'PB · ':'')+sw+(M.cutSet.has(k)?' ✂':''),cls:M.cutSet.has(k)?'cut':''}};
+ const arr=k=>{const t=trig(k);return `<span class="arr ${t.cls}"><small>${t.lab}</small>→</span>`};
+ $('#flow').innerHTML=`<span class="pbx">PB</span>`+M.steps.map((_,k)=>(k==0?arr(0):arr(k))+chip(k)).join('')+`<span class="arr"><small>↺ ${M.swName(M.steps[m-1].sw)}</small>→</span><span class="pbx">PB</span>`;
+ $('#sum').innerHTML=casc?[...Array(M.n)].map((_,g)=>`<div class="grp"><b>קבוצה ${R[g]}</b><div>${M.steps.map((st,k)=>st.g==g?chip(k):'').join('')}</div></div>`).join(''):'';
+ $('#facts').innerHTML=(casc?`<div><strong>${M.n}</strong>קבוצות / קווים</div><div><strong>${M.n-1}</strong>${M.n-1==1?'שסתום זיכרון':'שסתומי זיכרון'}</div>`:cut?`<div><strong>${M.cutSet.size}</strong>${M.cutSet.size==1?'חותך אות':'חותכי אות'}</div>`:`<div><strong>ישיר</strong>בלי קווי קבוצה</div>`)+
+  `<div><strong>${L.length}</strong>בוכנות, ${L.length} שסתומי 5/2</div><div><strong>${L.length*2}</strong>מפסקי גבול 3/2</div>`;
+ $('#cirh').textContent='מערך הפיקוד — '+(casc?'שיטת הקסקדה':cut?'פיקוד ישיר עם חותך אות':'פיקוד ישיר');
+ $('#cutcard').style.display=cut?'':'none';$('#tauL').style.display=cut?'':'none';
+ const eq=[],rows=[];
+ M.steps.forEach((st,k)=>{const prevSw=M.swName(M.steps[(k-1+m)%m].sw),valve=`פיקוד ${st.d>0?'14':'12'} של V${L[st.c]}`;
+  if(!casc){const c=M.cutSet.has(k);
+   eq.push(`<li${c?' class="ct"':''}><code>${nm(k)} = ${k==0?'PB · ':''}${prevSw}${c?' ✂':''}</code><span>${k==0?'התחלה: PB בטור עם '+prevSw:'מפסק '+prevSw}${c?' דרך חותך אות':''} → ${valve}</span></li>`);
+   rows.push(`<tr><td>${k+1}</td><td class="l">${nm(k)}</td><td>${k==0?prevSw+' ← PB':prevSw}${c?' ✂ (פולס)':''}</td><td>${M.swName(st.sw)}</td></tr>`);return}
+  const first=k==0||M.steps[k-1].g!=st.g;
+  eq.push(`<li><code>${nm(k)} = ${R[st.g]}${first?'':' · '+prevSw}</code><span>${first?`ישירות מקו ${R[st.g]}`:`מפסק ${prevSw}, מוזן מקו ${R[st.g]}`} → ${valve}</span></li>`);
+  rows.push(`<tr><td>${k+1}</td><td class="l">${nm(k)}</td><td>${R[st.g]}</td><td>${first?`קו ${R[st.g]}`:`${prevSw} (מוזן מקו ${R[st.g]})`}</td><td>${M.swName(st.sw)}</td></tr>`);
+  if(k==m-1||M.steps[k+1].g!=st.g){const h=(st.g+1)%M.n,sw=M.swName(st.sw);
+   eq.push(`<li class="gs"><code>${R[h]} = ${R[st.g]} · ${sw}${h==0?' · PB':''}</code><span>מעבר לקבוצה ${R[h]}${h==0?' — אחרי לחיצה על PB':''}</span></li>`);
+   rows.push(`<tr><td></td><td class="l">→ ${R[h]}</td><td>${R[st.g]}</td><td>${sw}${h==0?' ואז PB':''} (מוזן מקו ${R[st.g]})</td><td>—</td></tr>`);}
+ });
+ $('#eq').innerHTML=eq.join('');
+ $('#tb').innerHTML=`<thead><tr><th>צעד</th><th>תנועה</th>${casc?'<th>קבוצה</th>':''}<th>אות מפעיל</th><th>מפסק שמאשר</th></tr></thead><tbody>${rows.join('')}</tbody>`;
+ const cw=Math.max(46,Math.min(70,520/m)),rh=48,lx=40,W=lx+m*cw+20,Ht=34+L.length*rh+(casc?30:8),X=i=>lx+i*cw;
+ let s='';
+ if(casc)for(let g=0;g<M.n;g++){const ks=M.steps.map((st,k)=>st.g==g?k:-1).filter(k=>k>=0),a=X(ks[0]),b=X(ks[ks.length-1]+1);
+  if(g%2==0)s+=`<rect class="band" x="${a}" y="22" width="${b-a}" height="${L.length*rh+4}"/>`;
+  s+=`<text class="sdc" x="${(a+b)/2}" y="${Ht-8}">${R[g]}</text>`;}
+ s+=`<rect class="cur" id="sdcur" x="0" y="22" width="${cw}" height="${L.length*rh+4}" style="display:none"/>`;
+ for(let i=0;i<=m;i++)s+=`<line class="sdg" x1="${X(i)}" x2="${X(i)}" y1="22" y2="${26+L.length*rh}"/><text class="sdt${cfK.has(i)?' cf':''}" x="${X(i)}" y="15">${i==m?(m+1)+'=1':(i+1)+(cfK.has(i)?'!':'')}</text>`;
+ L.forEach((Lt,c)=>{const y1=30+c*rh,y0=y1+28;let lev=M.ext0[c]?1:0,d=`M${X(0)} ${lev?y1:y0}`;
+  M.steps.forEach((st,k)=>{if(st.c==c)lev=st.d>0?1:0;d+=`L${X(k+1)} ${lev?y1:y0}`});
+  s+=`<line class="sdg" x1="${X(0)}" x2="${X(m)}" y1="${y0}" y2="${y0}"/><text class="sdc" x="18" y="${y1+20}">${Lt}</text><path class="sdl" d="${d}"/>`;});
+ $('#sd').setAttribute('viewBox',`0 0 ${W} ${Ht}`);$('#sd').innerHTML=s;
+ return cw;
+}
+
+/* static drawing: inside a signal cutter */
+$('#cutsvg').innerHTML=DEFS+(()=>{let s='';
+ s+=P('M20 118H212V82','ln on')+txt(14,112,'X','slab','start');
+ s+=P('M70 118V52H151','sg on')+'<circle class="dot on" cx="70" cy="118" r="3.5"/>';
+ s+=`<path class="sym" d="M64 92Q70 85 64 78M76 92Q70 85 76 78"/>`+arw(60,96,81,74)+txt(54,90,'מצערת','lab','end');
+ s+=P('M112 52V66','ln on')+`<rect class="sym knob" x="98" y="66" width="28" height="18" rx="6"/>`+txt(132,80,'מכל','lab');
+ s+=`<rect class="box" x="160" y="46" width="40" height="36"/><rect class="box" x="200" y="46" width="40" height="36"/>`;
+ s+=inner(3,200,46,40,36,1)+inner(3,160,46,40,36,0)+actu('pilot',160,64,-1)+actu('spring',240,64,1)+exh(228,82);
+ s+=P('M220 46V24H360','sg on')+txt(300,16,'Y — אות קצר','slab','middle')+txt(252,104,'3/2 פתוח במנוחה (NO)','lab');
+ return s;})();
+
+/* ---------- live loop ---------- */
+let M,G,S,E,cw,TD,pbUntil=0,auto=false,simT=0;
+function init(){S=newState();simT=0}
+function build(){
+ const str=$('#seq').value;let m;
+ try{m=model(str,$('#mode').value)}catch(e){$('#err').textContent=e;return}
+ $('#err').textContent='';M=m;
+ G=layout(M);cw=texts(M);
+ const c=$('#cir');c.setAttribute('viewBox',`0 0 ${G.W} ${G.H}`);c.innerHTML=G.svg;c.style.minWidth=Math.round(G.W*.72)+'px';
+ E={n:{},v:[...c.querySelectorAll('[data-v]')],r:[...c.querySelectorAll('[data-r]')],cb:[...c.querySelectorAll('[data-cb]')],chips:[...document.querySelectorAll('.chip')]};
+ for(const el of c.querySelectorAll('[data-n]'))(E.n[el.dataset.n]??=[]).push(el);
+ init();timeDiagram();
+ try{localStorage.setItem('cascade-seq',JSON.stringify([str,$('#mode').value,$('#tau').value]))}catch(e){}
+}
+function draw(){
+ const pb=auto||performance.now()<pbUntil,tau=+$('#tau').value,{lit,raw,act}=evalSig(S,pb,tau),cir=$('#cir');
+ for(const id in E.n)for(const el of E.n[id])el.classList.toggle('on',!!lit[id]);
+ for(const el of E.cb)el.classList.toggle('act',!!lit[el.dataset.cb]);
+ const vs={pb:pb?1:0};
+ M.letters.forEach((_,c)=>{vs['v'+c]=S.v[c];for(const e of [0,1])vs['w'+c+'_'+e]=act({c,e})?1:0});
+ S.K.forEach((k,j)=>vs['k'+j]=k?1:0);
+ for(const el of E.v)el.style.transform=vs[el.dataset.v]?(el.dataset.y?`translateY(${el.dataset.w}px)`:`translateX(${el.dataset.w}px)`):'';
+ for(const el of E.r)el.classList.toggle('pr',!!vs[el.dataset.r]);
+ M.letters.forEach((_,c)=>{const ch=cir.querySelector('#chA'+c),base=+ch.getAttribute('x'),xp=base+2+S.pos[c]*80;
+  cir.querySelector('#pis'+c).setAttribute('x',xp);cir.querySelector('#rod'+c).setAttribute('x',xp+8);cir.querySelector('#cam'+c).setAttribute('x',xp+215);
+  ch.setAttribute('width',xp-base);ch.style.opacity=S.v[c]?.3:0;});
+ E.chips.forEach(ch=>{const k=+ch.dataset.k;ch.classList.toggle('run',k==S.run);ch.classList.toggle('done',S.run!=k&&k<=S.last)});
+ const cur=$('#sdcur');if(cur){cur.style.display=S.run<0?'none':'';if(S.run>=0)cur.setAttribute('x',40+S.run*cw)}
+ const tc=$('#tcur');if(tc&&TD){const show=simT>0&&simT<=TD.tend&&(S.run>=0||S.last<M.steps.length-1);tc.style.display=show?'':'none';if(show){const x=TD.X(simT);tc.setAttribute('x1',x);tc.setAttribute('x2',x)}}
+ $('#pb').classList.toggle('on',pb);$('#auto').classList.toggle('on',auto);
+ const st=$('#status');
+ if(S.stuck>.15){const k=(S.last+1)%M.steps.length;st.textContent=`המעגל נתקע בצעד ${k+1}: אות כפול חוסם את השסתום`;st.style.color='var(--acc)'}
+ else{st.textContent=S.run>=0?`צעד ${S.run+1} מתוך ${M.steps.length}`:(S.last==M.steps.length-1?'המחזור הסתיים':'מוכן — לחצו PB');st.style.color=''}
+}
+let lastT=performance.now();
+function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+ if(M){const pb=auto||now<pbUntil,sp=+$('#spd').value,tau=+$('#tau').value,n=Math.ceil(dt/.004);
+  for(let i=0;i<n;i++)tick(S,dt/n,pb,sp,tau);
+  if(S.run>=0||pb)simT+=dt;
+  draw();}
+ requestAnimationFrame(frame);}
+
+/* ---------- input ---------- */
+let tm;
+$('#seq').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(build,250)});
+$('#mode').addEventListener('change',build);
+$('#spd').addEventListener('change',()=>{init();timeDiagram()});
+$('#tau').addEventListener('input',()=>{$('#tauV').textContent=(+$('#tau').value).toFixed(2)+' s';clearTimeout(tm);tm=setTimeout(build,150)});
+$('#f').addEventListener('submit',e=>{e.preventDefault();build()});
+$('#pre').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){$('#seq').value=b.dataset.s;build()}});
+const pulse=()=>{if(S.last==M.steps.length-1||S.last<0)simT=0;pbUntil=performance.now()+400};
+$('#pb').addEventListener('click',pulse);
+$('#cir').addEventListener('pointerdown',e=>{if(e.target.closest('[data-v="pb"]')){e.preventDefault();pulse()}});
+addEventListener('keydown',e=>{if(e.key==' '&&!e.target.matches('input,select,button')){e.preventDefault();pulse()}});
+$('#auto').addEventListener('click',()=>{auto=!auto;if(auto)simT=0});
+$('#rst').addEventListener('click',()=>{auto=false;pbUntil=0;init()});
+try{const sv=JSON.parse(localStorage.getItem('cascade-seq'));if(Array.isArray(sv)){$('#seq').value=sv[0];$('#mode').value=sv[1]||'auto';if(sv[2])$('#tau').value=sv[2]}}catch(e){}
+{const q=new URLSearchParams(location.search);if(q.get('seq'))$('#seq').value=q.get('seq');if(q.get('mode'))$('#mode').value=q.get('mode');}
+$('#tauV').textContent=(+$('#tau').value).toFixed(2)+' s';
+build();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

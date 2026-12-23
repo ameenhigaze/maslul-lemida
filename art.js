@@ -18,6 +18,8 @@ export const THEMES = {
   'אלקטרוניקה תקבילית': { a: '#0a4a3f', b: '#14a085', acc: '#ffd166', name: 'אלקטרוניקה תקבילית',
     deco: () => `<g stroke="#ffffff26" stroke-width="2.5" fill="none">${['M0,20 H40 L55,35 H110', 'M320,40 H270 L255,25 H215', 'M0,125 H60 L75,140 H130', 'M320,118 H285 L270,133 H230', 'M150,0 V12 L162,24']
       .map(d => `<path d="${d}"/>`).join('')}</g><g fill="#ffffff2e" stroke="none">${[[110, 35], [215, 25], [130, 140], [230, 133], [162, 24]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.5"/>`).join('')}</g>` },
+  'פנאומטיקה': { a: '#0b3d5c', b: '#1597bb', acc: '#ffd166', name: 'פנאומטיקה',
+    deco: () => `<g fill="none" stroke="#ffffff26" stroke-width="2">${[[24, 22, 9], [292, 120, 12], [70, 128, 6], [258, 20, 7], [150, 140, 5], [300, 60, 5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g><g stroke="#ffffff1f" stroke-width="3" fill="none"><path d="M0,74 H34 M286,96 H320"/></g>` },
 };
 const themeOf = s => THEMES[s] || THEMES['C#'];
 
@@ -67,6 +69,14 @@ const SCENES = {
     <path d="M192,108 H302" stroke="#ffffff70" stroke-width="1.5"/><path d="${wave(192, 302, 108, 58, 1.5, t => Math.abs(Math.sin(t)))}" stroke="${a}" stroke-width="3.5"/>${T(74, 134, 'AC', 14, '#ffffffc0')}${T(247, 134, 'DC', 14, a)}`,
   'a-bjt': (f, a) => `<circle cx="160" cy="75" r="50" fill="#ffffff14"/><path d="M70,75 H140 M140,46 V104" stroke-width="5"/><path d="M140,62 L180,38 V8 M140,88 L180,112 V142" stroke-width="4"/>${arrowHead(176, 110, 32, a, 12)}
     ${T(84, 64, 'B', 18, a)}${T(204, 30, 'C', 18, a)}${T(204, 132, 'E', 18, a)}`,
+  'p-air': (f, a) => `<rect x="40" y="46" width="170" height="58" fill="#ffffff1c" stroke-width="3.5"/><rect x="118" y="50" width="14" height="50" fill="${f}" stroke="none"/><rect x="132" y="69" width="150" height="12" fill="${a}" stroke="none"/>
+    <path d="M60,104 V132" stroke="${a}" stroke-width="4"/>${[0, 1, 2].map(i => `<circle cx="${70 + i * 16}" cy="${66 + (i % 2) * 18}" r="5" fill="#ffffff55" stroke="none"/>`).join('')}${T(170, 32, 'F = p · A', 20, a)}${arrowHead(296, 75, 0, a, 12)}`,
+  'p-valves': (f, a) => `<rect x="70" y="44" width="90" height="62" fill="#ffffff1c" stroke-width="3.5"/><rect x="160" y="44" width="90" height="62" fill="#ffffff10" stroke-width="3.5"/>
+    <path d="M100,100 L130,52 M180,52 L215,100"/>${arrowHead(130, 52, -58, a, 10)}${arrowHead(215, 100, 54, a, 10)}<path d="M250,75 l8,-10 l8,20 l8,-20 l8,20 l8,-10" stroke-width="3"/><path d="M70,75 H52 M42,62 A13,13 0 0 0 42,88 Z" stroke-width="3"/>${T(160, 132, '5/2', 18, a)}`,
+  'p-direct': (f, a) => `${['A', 'B'].map((L, i) => { const y = 34 + i * 54; return `${T(28, y + 22, L, 20, f)}<path d="M50,${y + 30} ${i ? 'H110 L150,' + y + ' H230 L270,' + (y + 30) + ' H300' : 'L90,' + y + ' H190 L230,' + (y + 30) + ' H300'}" stroke="${a}" stroke-width="4"/>`; }).join('')}
+    ${[50, 90, 150, 230, 270].map(x => `<path d="M${x},22 V142" stroke="#ffffff33" stroke-width="1.5"/>`).join('')}`,
+  'p-cascade': (f, a) => `${['I', 'II', 'III'].map((n, i) => `<path d="M50,${40 + i * 34} H290" stroke="${i === 1 ? a : '#ffffff55'}" stroke-width="${i === 1 ? 6 : 4}"/>${T(30, 46 + i * 34, n, 17, i === 1 ? a : f)}`).join('')}
+    <rect x="130" y="16" width="70" height="38" rx="4" fill="#ffffff1c" stroke-width="3"/>${T(165, 41, '5/2', 15, f)}<path d="M165,54 V74" stroke="${a}" stroke-width="3"/>`,
   'a-opamp': (f, a) => `<path d="M118,22 L118,128 L216,75 Z" fill="#ffffff1c" stroke-width="3.5"/><path d="M50,48 H118 M50,102 H118 M216,75 H300" stroke-width="3.5"/>${T(130, 54, '−', 20, f)}${T(130, 108, '+', 20, f)}
     <path d="${wave(30, 96, 124, 7, 1.5)}" stroke="${a}" stroke-width="2.5"/><path d="${wave(228, 304, 42, 26, 1.5)}" stroke="${a}" stroke-width="3"/>`,
 };

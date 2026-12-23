@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a4596">
+<link rel="icon" href="../icons/icon-192.png">
+<title>סימולטור בוכנות אוויר</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1620);--ink:light-dark(#13202c,#e4ebf2);--mut:light-dark(#5a6775,#9aa8b6);--line:light-dark(#d6dde5,#2a3746);--panel:light-dark(#f1f5f9,#15212e);--air:light-dark(#0a63d8,#4c9dff);--dead:light-dark(#a1abb6,#566370);--acc:light-dark(#e2560b,#ff7a2e);--rod:light-dark(#c9d0d8,#6b7886);--hdr:light-dark(#0a4596,#0b2c5a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,Arial,sans-serif;overflow-x:clip}
+header{background:var(--hdr);color:#fff;padding:22px 16px 18px}
+header div,main{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800}
+header p{margin:0;opacity:.9;max-width:70ch}
+main{padding:16px}
+.scroll{overflow-x:auto}
+#tabs{display:flex;gap:8px;padding-bottom:6px;margin-bottom:14px}
+#tabs button{flex:none;font:500 15px Rubik,sans-serif;min-height:44px;padding:8px 14px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+#tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.grid{grid-template-columns:minmax(0,1fr) 330px}}
+.stage{border:2px solid var(--line);border-radius:14px;overflow:hidden}
+#svg{display:block;width:100%;height:auto;direction:ltr;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;border-top:2px solid var(--line);background:var(--panel)}
+.btn{font:700 16px Rubik,sans-serif;min-height:52px;padding:8px 18px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.btn small{font-weight:400;font-size:13px;color:var(--mut)}
+.btn.on{background:var(--acc);border-color:var(--acc);color:#fff}.btn.on small{color:#fff}
+.btn:focus-visible,#tabs button:focus-visible,input:focus-visible,select:focus-visible,.sm:focus-visible{outline:3px solid var(--air);outline-offset:2px}
+.sm{font:500 15px Rubik,sans-serif;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.sp{flex:1}
+#desc{padding:14px 16px 4px;margin:0;max-width:75ch}
+.key{padding:0 16px 14px;margin:0;font-size:14px;color:var(--mut)}
+.key b{font-weight:700}.ka{color:var(--air)}.kd{color:var(--dead)}
+aside{display:grid;gap:18px;align-content:start}
+.card{background:var(--panel);border-radius:14px;padding:14px 16px}
+.card h2{font-size:18px;margin:0 0 10px}
+label{display:block;margin:0 0 12px;font-size:15px}
+label span{float:left;font-weight:700;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+input[type=range]{width:100%;height:32px;accent-color:var(--air)}
+select{width:100%;font:16px Rubik,sans-serif;min-height:44px;margin-top:4px;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.ro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:0}
+.ro div{border-top:1px solid var(--line);padding-top:6px}
+.ro dt{font-size:13px;color:var(--mut)}
+.ro dd{margin:0;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
+.calc p{margin:0 0 8px;font-size:15px}.calc code{direction:ltr;unicode-bidi:isolate;display:inline-block;font:700 15px ui-monospace,Consolas,monospace;background:var(--bg);border-radius:6px;padding:1px 6px}.calc small{color:var(--mut)}
+#warn{margin:10px 0 0;color:var(--acc);font-weight:700;font-size:14px}
+.plot{margin-top:18px;border:2px solid var(--line);border-radius:14px;padding:12px 14px}
+.plot h2{font-size:18px;margin:0 0 4px}
+.plot p{margin:0 0 8px;font-size:14px;display:flex;gap:14px;flex-wrap:wrap}
+.plot p i{font-style:normal;font-weight:700}
+#cv{width:100%;height:190px;display:block}
+.kx{color:var(--acc)}.kb{color:var(--mut)}
+footer{max-width:1240px;margin:0 auto;padding:6px 16px 30px;font-size:13px;color:var(--mut)}
+/* svg */
+.ln{fill:none;stroke:var(--dead);stroke-width:3;stroke-linejoin:round}
+.ln.dash{stroke-dasharray:7 4;stroke-width:2.2}
+.ln[data-s].on{stroke:var(--air)}
+.sym{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
+.knob{fill:var(--bg)}
+.fill{fill:var(--ink);stroke:none}
+.box{fill:var(--bg);stroke:var(--ink);stroke-width:1.8}
+.ar{fill:none;stroke:var(--ink);stroke-width:1.6}
+.valve{transition:transform .12s ease-out}
+.hit{cursor:pointer}.hit:hover .box{stroke:var(--acc)}
+.body{fill:none;stroke:var(--ink);stroke-width:2.4}
+.ch{fill:var(--air)}
+.rod{fill:var(--rod);stroke:var(--ink);stroke-width:1.2}
+.pis{fill:var(--ink)}
+.load{fill:var(--acc)}
+.lt{fill:#fff;font:700 13px Rubik,sans-serif;text-anchor:middle}
+.lab{fill:var(--mut);font:700 12px Rubik,sans-serif}
+.val{fill:var(--ink);font:700 12px Rubik,sans-serif;text-anchor:middle}
+.ndl{stroke:var(--acc);stroke-width:2.2;stroke-linecap:round}
+.frame{fill:none;stroke:var(--mut);stroke-width:1;stroke-dasharray:4 3}
+.gate .box{transition:stroke .1s}.gate.on .box{stroke:var(--air);stroke-width:2.6}
+.gt{fill:var(--ink);font:800 13px Rubik,sans-serif;text-anchor:middle}
+.lim{stroke:var(--dead);stroke-width:3}.lim+text{fill:var(--mut);font:700 13px Rubik,sans-serif;text-anchor:middle}
+g.on .lim{stroke:var(--air)}g.on .lim+text{fill:var(--air)}
+@media(prefers-reduced-motion:reduce){.valve{transition:none}}
+.back{display:inline-block;color:#fff;text-decoration:none;font-weight:700;font-size:15px;margin-bottom:10px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.16)}
+header{padding-top:calc(14px + env(safe-area-inset-top,0px))!important}
+</style>
+</head>
+<body>
+<header><div>
+<a class="back" href="../" onclick="if(history.length>1&&document.referrer.startsWith(location.origin)){history.back();return false}">→ חזרה לקורס</a>
+<h1>סימולטור בוכנות אוויר</h1>
+<p>בחרו מעגל פנאומטי, הפעילו את הלחצנים — על המסך או ישירות על השסתום בשרטוט — וצפו בבוכנה, בלחצים בתאים ובזמני המהלך בזמן אמת.</p>
+</div></header>
+<main>
+<nav class="scroll" id="tabs" aria-label="מעגלים"></nav>
+<div class="grid">
+<section>
+<div class="stage">
+<svg id="svg" viewBox="0 0 720 380" role="img" aria-label="שרטוט המעגל הפנאומטי"></svg>
+<div class="bar"><div id="ctrls" style="display:flex;gap:10px;flex-wrap:wrap"></div><span class="sp"></span>
+<button class="sm" id="pause">השהיה</button><button class="sm" id="reset">איפוס</button></div>
+</div>
+<p id="desc"></p>
+<p class="key"><b class="ka">כחול</b> — אוויר בלחץ · <b class="kd">אפור</b> — פתוח לאטמוספרה · קו מקווקו — קו פיקוד · מחוגים — לחץ בבר</p>
+<div class="plot">
+<h2>גרף מהלך ולחצים — 8 השניות האחרונות</h2>
+<p><i class="kx" id="c1">━ מהלך הבוכנה (0–100%)</i><i class="ka" id="c2">━ לחץ תא A (bar)</i><i class="kb" id="c3">┅ לחץ תא B (bar)</i></p>
+<canvas id="cv"></canvas>
+</div>
+</section>
+<aside>
+<div class="card">
+<h2>מדידות</h2>
+<dl class="ro">
+<div><dt>מיקום</dt><dd id="rX">0 mm</dd></div>
+<div><dt>מהירות</dt><dd id="rV">0.00 m/s</dd></div>
+<div><dt>לחץ תא A</dt><dd id="rA">0.0 bar</dd></div>
+<div><dt>לחץ תא B</dt><dd id="rB">0.0 bar</dd></div>
+<div><dt>כוח יציאה תאורטי</dt><dd id="rFe">0 N</dd></div>
+<div><dt>כוח חזרה תאורטי</dt><dd id="rFr">0 N</dd></div>
+<div><dt>זמן יציאה</dt><dd id="rTe">—</dd></div>
+<div><dt>זמן חזרה</dt><dd id="rTr">—</dd></div>
+<div><dt>צריכת אוויר</dt><dd id="rQ">0.0 NL</dd></div>
+<div><dt>מחזורים</dt><dd id="rN">0</dd></div>
+</dl>
+<p id="warn"></p>
+</div>
+<div class="card">
+<h2>החישוב לפי הנוסחאות</h2>
+<div id="calc" class="calc"></div>
+</div>
+<div class="card">
+<h2>פרמטרים</h2>
+<label>לחץ אספקה <span id="o_ps"></span><input type="range" id="ps" min="1" max="10" step="0.5"></label>
+<label>קוטר בוכנה / מוט<select id="bore"></select></label>
+<label>אורך מהלך <span id="o_stroke"></span><input type="range" id="stroke" min="25" max="500" step="25"></label>
+<label>מסת עומס <span id="o_mass"></span><input type="range" id="mass" min="0" max="100" step="1"></label>
+<label>כוח נגדי ליציאה <span id="o_force"></span><input type="range" id="force" min="0" max="2000" step="10"></label>
+<div id="thr">
+<label>מצערת 1V2 (קו A) — מהירות חזרה <span id="o_thA"></span><input type="range" id="thA" min="3" max="100" step="1"></label>
+<label>מצערת 1V3 (קו B) — מהירות יציאה <span id="o_thB"></span><input type="range" id="thB" min="3" max="100" step="1"></label>
+</div>
+<label>מהירות הדמיה<select id="speed"><option value="1">זמן אמת ×1</option><option value="0.5">האטה ×0.5</option><option value="0.25">האטה ×0.25</option><option value="0.1">הילוך איטי ×0.1</option></select></label>
+</div>
+</aside>
+</div>
+</main>
+<footer>המודל מחשב זרימה דרך השסתומים (לפי ISO 6358), דחיסת אוויר בתאים, חיכוך ואינרציה. התוצאות מקורבות ומתאימות להמחשה ולימוד. <a href="control.html" style="color:var(--air)">למחולל פיקוד בשיטת הקסקדה (כמה בוכנות)</a></footer>
+<script>
+{
+const Patm=1.013, $=s=>document.querySelector(s);
+const svg=$('#svg'), cv=$('#cv');
+const BORES={16:6,20:8,25:10,32:12,40:16,50:20,63:20,80:25,100:25};
+const P={ps:6,bore:32,stroke:200,mass:5,force:0,thA:40,thB:40,speed:1,sc:0};
+try{Object.assign(P,JSON.parse(localStorage.getItem('pneu-sim')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('pneu-sim',JSON.stringify(P))}catch(e){}};
+
+/* ---------- symbols ---------- */
+const ln=(d,a='')=>`<path class="ln" d="${d}" ${a}/>`;
+const txt=(x,y,t,a='start')=>`<text class="lab" x="${x}" y="${y}" text-anchor="${a}">${t}</text>`;
+const src=(x,y)=>ln(`M${x} ${y}V${y+8}`,'data-p="S"')+`<circle class="sym knob" cx="${x}" cy="${y+20}" r="12"/><path class="fill" d="M${x} ${y+11}L${x-6} ${y+23}H${x+6}Z"/>`;
+const exh=(x,y)=>`<path class="sym" d="M${x} ${y}V${y+6}M${x-6} ${y+6}H${x+6}L${x} ${y+16}Z"/>`;
+function inner(t,bx,y,w,h,a){
+ const X=f=>bx+f*w, top=y+4, bot=y+h-4;
+ const ar=(f1,y1,f2,y2)=>`<path class="ar" d="M${X(f1)} ${y1}L${X(f2)} ${y2}" marker-end="url(#ah)"/>`;
+ const T=f=>`<path class="sym" d="M${X(f)} ${y+h}V${y+h-12}M${X(f)-6} ${y+h-12}H${X(f)+6}"/>`;
+ if(t=='52')return a?ar(.5,bot,.3,top)+ar(.7,top,.8,bot)+T(.2):ar(.5,bot,.7,top)+ar(.3,top,.2,bot)+T(.8);
+ return a?ar(.3,bot,.5,top)+T(.7):ar(.5,top,.7,bot)+T(.3);
+}
+function actu(k,ex,m,s,w,sig){
+ const q=s>0?1:0;
+ if(k=='push')return `<path class="sym knob" d="M${ex} ${m}h${s*10}M${ex+s*10} ${m-9}A9 9 0 0 ${q} ${ex+s*10} ${m+9}Z"/>`;
+ if(k=='spring')return `<path class="sym" d="M${ex} ${m}l${s*4} -7l${s*4} 14l${s*4} -14l${s*4} 14l${s*4} -7"/>`;
+ if(k=='lever')return `<path class="sym" d="M${ex} ${m}h${s*8}l${s*10} -15"/><circle class="sym knob" cx="${ex+s*18}" cy="${m-15}" r="3.5"/><path class="sym" d="M${ex+s*3} ${m+3}v7M${ex+s*7} ${m+3}v7"/>`;
+ if(k=='roller')return `<path class="sym" d="M${ex} ${m}h${s*6}"/><circle class="sym knob" cx="${ex+s*12}" cy="${m}" r="6"/>`;
+ if(k=='pilot')return `<path class="ln dash" data-s="${sig}" d="M${ex+s*10} ${m}h${s*w}"/><path class="fill" d="M${ex} ${m}L${ex+s*10} ${m-6}V${m+6}Z"/>`;
+ return '';
+}
+function valve(o){
+ const {id,x0,y,w,h,t,L,R}=o, bL=x0-w;
+ return `<g class="valve${o.act?' hit':''}" data-v="${id}" data-w="${w}"${o.act?` data-act="${o.act}"`:''}>`+
+ `<rect class="box" x="${bL}" y="${y}" width="${w}" height="${h}"/><rect class="box" x="${x0}" y="${y}" width="${w}" height="${h}"/>`+
+ inner(t,bL,y,w,h,1)+inner(t,x0,y,w,h,0)+(L?actu(L,bL,y+h/2,-1,w,o.sL):'')+(R?actu(R,x0+w,y+h/2,1,w,o.sR):'')+
+ (o.act?`<rect x="${bL-22}" y="${y-6}" width="${2*w+44}" height="${h+12}" fill="transparent"/>`:'')+`</g>`+
+ (o.lab?txt(o.lx??bL,o.ly??y-8,o.lab):'');
+}
+const gauge=(x,yl,k)=>ln(`M${x} ${yl}V${yl-20}`,`data-p="${k}"`)+`<circle class="sym knob" cx="${x}" cy="${yl-32}" r="12"/><path class="ndl" data-g="${k}" d="M${x} ${yl-32}v-9" style="transform-origin:${x}px ${yl-32}px"/><text class="val" data-t="${k}" x="${x}" y="${yl-50}">0.0</text>`;
+function thr(cx,cy,k){
+ return ln(`M${cx} ${cy-20}h18v40h-18`,`data-p="${k}"`)+
+ `<path class="sym" d="M${cx-7} ${cy-10}Q${cx} ${cy} ${cx-7} ${cy+10}M${cx+7} ${cy-10}Q${cx} ${cy} ${cx+7} ${cy+10}"/>`+
+ `<path class="ar" d="M${cx-12} ${cy+12}L${cx+11} ${cy-11}" marker-end="url(#ah)"/>`+
+ `<path class="sym" d="M${cx+11} ${cy-3}L${cx+18} ${cy+7}L${cx+25} ${cy-3}"/><circle class="sym knob" cx="${cx+18}" cy="${cy-1}" r="4.5"/>`+
+ `<rect class="frame" x="${cx-16}" y="${cy-27}" width="48" height="54"/>`;
+}
+function cylSvg(single){
+ return `<rect class="ch" id="chA" x="150" y="60" width="10" height="60"/><rect class="ch" id="chB" x="160" y="60" width="10" height="60"/>`+
+ `<rect class="body" x="150" y="60" width="260" height="60"/>`+
+ `<rect class="rod" id="rod" x="166" y="84" width="264" height="12"/><rect class="pis" id="pis" x="152" y="62" width="14" height="56"/>`+
+ (single?`<path class="sym" id="spr"/>`:'')+
+ `<g id="load"><rect class="load" x="0" y="64" width="54" height="52" rx="4"/><text class="lt" id="lt" x="27" y="95"></text></g>`+
+ txt(150,50,'1A1');
+}
+const DEFS=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="fill" d="M0 1L10 5L0 9z"/></marker></defs>`;
+const lines2=t=>cylSvg(0)+ln('M170 120V215H281V250','data-p="A"')+ln('M390 120V230H309V250','data-p="B"')+
+ (t?thr(170,170,'A')+thr(390,170,'B')+txt(150,174,'1V2','end')+txt(426,174,'1V3'):'')+
+ gauge(225,215,'A')+gauge(350,230,'B')+src(295,300)+exh(274,300)+exh(316,300);
+const MV=o=>valve(Object.assign({id:'m',x0:260,y:250,w:70,h:50,t:'52',lab:'1V1'},o));
+const SV=(id,x0,y,L,R,act,lab)=>valve({id,x0,y,w:50,h:40,t:'32',L,R,act,lab,lx:x0-50,ly:y+54});
+const gateSc=k=>lines2(0)+MV({L:'pilot',R:'spring',sL:'p14'})+
+ ln('M200 358V330H90V275H180','data-s="p14"')+`<g class="gate" data-s="p14"><rect class="box" x="180" y="358" width="40" height="24"/><text class="gt" x="200" y="375">${k}</text></g>`+txt(226,375,'1V2')+
+ ln('M95 420V370H180','data-s="o1"')+ln('M305 420V370H220','data-s="o2"')+
+ SV('v1',70,420,'push','spring','s1','1S1')+SV('v2',280,420,'push','spring','s2','1S2')+
+ src(85,460)+exh(105,460)+src(295,460)+exh(315,460);
+
+/* ---------- scenarios ---------- */
+const SC=[
+{t:'חד־פעולתית · 3/2',h:372,single:1,
+ d:'בוכנה חד־פעולתית עם קפיץ חזרה. כל עוד לוחצים על הלחצן, שסתום 3/2 (רגיל סגור) מחבר את האספקה (1) לתא A והבוכנה יוצאת. בשחרור, התא מתרוקן דרך פתח הפליטה (3) והקפיץ מחזיר את הבוכנה. נסו להגדיל את הכוח הנגדי ולראות מתי הבוכנה נעצרת.',
+ c:[{k:'s1',l:'לחצן 1S1',m:1}],
+ svg:()=>cylSvg(1)+exh(390,120)+txt(400,140,'נשימה')+ln('M170 120V215H295V250','data-p="A"')+gauge(225,215,'A')+
+  valve({id:'m',x0:265,y:250,w:60,h:50,t:'32',L:'push',R:'spring',act:'s1',lab:'1S1'})+src(283,300)+exh(307,300),
+ logic:i=>({v:{m:i.s1},A:i.s1?'P':'E',s:{}})},
+{t:'דו־פעולתית · 5/2',h:372,
+ d:'שסתום 5/2 עם ידית נועלת שולט בבוכנה דו־פעולתית. במצב אחד האספקה (1) מוזנת לתא A דרך פתח 4 ותא B מתרוקן דרך 3 — הבוכנה יוצאת. במצב השני ההפך, דרך פתחים 2 ו־5. השסתום נשאר במצבו גם אחרי שעוזבים את הידית.',
+ c:[{k:'s1',l:'ידית 1V1'}],
+ svg:()=>lines2(0)+MV({L:'lever',act:'s1'}),
+ logic:i=>({v:{m:i.s1},A:i.s1?'P':'E',B:i.s1?'E':'P',s:{}})},
+{t:'בקרת מהירות',h:372,thr:1,
+ d:'שתי מצערות חד־כיווניות בחנק יציאה (meter‑out): האוויר נכנס לבוכנה בחופשיות דרך השסתום החד־כיווני, ויוצא ממנה רק דרך החנק. לכן המצערת בקו B קובעת את מהירות היציאה, והמצערת בקו A את מהירות החזרה. כוונו אותן בפאנל הפרמטרים.',
+ c:[{k:'s1',l:'ידית 1V1'}],
+ svg:()=>lines2(1)+MV({L:'lever',act:'s1'}),
+ logic:i=>({v:{m:i.s1},A:i.s1?'P':'E',B:i.s1?'E':'P',s:{}})},
+{t:'מחזור אוטומטי',h:510,thr:1,
+ d:'שסתום 5/2 עם פיקוד אוויר משני הצדדים — שסתום זיכרון. מתג ההפעלה 1S1 בטור עם מפסק הגבול a0 (בוכנה בפנים) שולח אות ל־14 והבוכנה יוצאת; בהגעה ל־a1 נשלח אות ל־12 והיא חוזרת. כל עוד המתג פתוח — הבוכנה נעה הלוך ושוב.',
+ c:[{k:'st',l:'מתג הפעלה 1S1'}],
+ svg:()=>lines2(1)+MV({L:'pilot',R:'pilot',sL:'p14',sR:'p12'})+
+  ln('M135 340V330H90V275H180','data-s="p14"')+ln('M505 340V275H410','data-s="p12"')+ln('M135 430V405H125V380','data-s="st"')+
+  SV('a0',110,340,'roller','spring','','1S2 (a0)')+SV('a1',480,340,'roller','spring','','1S3 (a1)')+SV('st',110,430,'lever','','st','1S1')+
+  exh(145,380)+src(495,380)+exh(515,380)+src(125,470)+exh(145,470)+
+  `<g data-s="a0"><path class="lim" d="M457 30V58"/><text x="457" y="22">a0</text></g><g data-s="a1"><path class="lim" d="M657 30V58"/><text x="657" y="22">a1</text></g>`,
+ logic:(i,st,L)=>{const a0=st.x<=.0015,a1=st.x>=L-.0015,p14=i.st&&a0,p12=a1;
+  if(p14&&!p12)st.mem=1;else if(p12&&!p14)st.mem=0;
+  return{v:{m:st.mem,st:i.st,a0,a1},A:st.mem?'P':'E',B:st.mem?'E':'P',s:{st:i.st,p14,p12,a0,a1}}}},
+{t:'שתי ידיים · AND',h:500,
+ d:'הפעלה בטיחותית בשתי ידיים: שסתום לחץ כפול (AND) מעביר אות לשסתום 5/2 רק כששני הלחצנים לחוצים יחד. שחרור של אחד מהם מחזיר את הבוכנה. במחשב החזיקו את המקשים A ו־L יחד; בטלפון — בשתי אצבעות.',
+ c:[{k:'s1',l:'לחצן שמאל 1S1',m:1,key:'a'},{k:'s2',l:'לחצן ימין 1S2',m:1,key:'l'}],
+ svg:()=>gateSc('&'),
+ logic:i=>{const p=i.s1&&i.s2;return{v:{m:p,v1:i.s1,v2:i.s2},A:p?'P':'E',B:p?'E':'P',s:{o1:i.s1,o2:i.s2,p14:p}}}},
+{t:'שני מקומות · OR',h:500,
+ d:'שסתום חילופין (OR, “מעביר”) מאפשר להפעיל את אותה בוכנה משני מקומות: כל אחד מהלחצנים שולח אות פיקוד לשסתום 5/2, והכדור בשסתום חוסם את הקו של הלחצן השני כדי שהאוויר לא יברח דרכו.',
+ c:[{k:'s1',l:'לחצן 1S1',m:1,key:'a'},{k:'s2',l:'לחצן 1S2',m:1,key:'l'}],
+ svg:()=>gateSc('≥1'),
+ logic:i=>{const p=i.s1||i.s2;return{v:{m:p,v1:i.s1,v2:i.s2},A:p?'P':'E',B:p?'E':'P',s:{o1:i.s1,o2:i.s2,p14:p}}}}
+];
+
+/* ---------- state ---------- */
+let st, IN={}, paused=false, E={};
+function resetState(){st={x:0,v:0,pA:Patm,pB:Patm,mem:0,t:0,cons:0,n:0,tE:null,tR:null,l0:null,l1:null,at0:true,at1:false,hist:[],o:null};}
+resetState();
+
+/* ---------- rendering ---------- */
+function render(){
+ const sc=SC[P.sc];
+ svg.setAttribute('viewBox',`0 0 720 ${sc.h}`);
+ svg.innerHTML=DEFS+sc.svg();
+ E={p:[...svg.querySelectorAll('[data-p]')],s:[...svg.querySelectorAll('[data-s]')],v:[...svg.querySelectorAll('[data-v]')],
+  g:[...svg.querySelectorAll('[data-g]')],t:[...svg.querySelectorAll('[data-t]')],pis:$('#pis'),rod:$('#rod'),load:$('#load'),chA:$('#chA'),chB:$('#chB'),spr:$('#spr'),lt:$('#lt')};
+ $('#tabs').innerHTML=SC.map((s,i)=>`<button role="tab" data-i="${i}" aria-selected="${i==P.sc}">${s.t}</button>`).join('');
+ $('#ctrls').innerHTML=sc.c.map(c=>`<button class="btn${IN[c.k]?' on':''}" data-k="${c.k}">${c.l}<small>${c.m?'החזיקו ללחיצה':'לחיצה מחליפה מצב'}${c.key?` · מקש ${c.key.toUpperCase()}`:''}</small></button>`).join('');
+ $('#desc').textContent=sc.d;
+ $('#thr').style.display=sc.thr?'':'none';
+ $('#rB').parentNode.style.opacity=sc.single?.4:1;
+ if($('#calc'))calc();
+}
+function setTab(i){P.sc=i;save();IN={};resetState();render();}
+const mix=r=>`color-mix(in srgb, var(--air) ${Math.round(r*100)}%, var(--dead))`;
+function update(){
+ const sc=SC[P.sc], L=P.stroke/1000, f=st.x/L, xp=152+f*200, o=st.o||sc.logic(IN,st,L);
+ const span=Math.max(.5,P.ps), g={A:st.pA-Patm,B:st.pB-Patm,S:P.ps};
+ E.pis.setAttribute('x',xp);E.rod.setAttribute('x',xp+14);E.load.setAttribute('transform',`translate(${xp+278} 0)`);
+ E.chA.setAttribute('width',xp-150);E.chA.style.opacity=Math.max(0,Math.min(1,g.A/span))*.55;
+ E.chB.setAttribute('x',xp+14);E.chB.setAttribute('width',Math.max(0,396-xp));E.chB.style.opacity=sc.single?0:Math.max(0,Math.min(1,g.B/span))*.55;
+ E.lt.textContent=P.mass+' kg';
+ if(E.spr){const a=xp+14,b=408,n=10,dx=(b-a)/n;let d=`M${a} 90`;for(let k=0;k<n;k++)d+=`L${a+dx*(k+.5)} ${k%2?102:78}`;E.spr.setAttribute('d',d+`L${b} 90`);}
+ for(const e of E.p){const k=e.dataset.p;e.style.stroke=mix(Math.max(0,Math.min(1,g[k]/span)));}
+ for(const e of E.s)e.classList.toggle('on',!!o.s[e.dataset.s]);
+ for(const e of E.v)e.style.transform=o.v[e.dataset.v]?`translateX(${e.dataset.w}px)`:'';
+ for(const e of E.g)e.style.transform=`rotate(${-135+Math.max(0,Math.min(10,g[e.dataset.g]))*27}deg)`;
+ for(const e of E.t)e.textContent=Math.max(0,g[e.dataset.t]).toFixed(1);
+ const D=P.bore/1000,d=BORES[P.bore]/1000,Ac=Math.PI*D*D/4,Ar=Ac-Math.PI*d*d/4;
+ $('#rX').textContent=(st.x*1000).toFixed(0)+' mm';
+ $('#rV').textContent=Math.abs(st.v).toFixed(2)+' m/s';
+ $('#rA').textContent=Math.max(0,g.A).toFixed(2)+' bar';
+ $('#rB').textContent=sc.single?'—':Math.max(0,g.B).toFixed(2)+' bar';
+ const Fe=P.ps*1e5*Ac,Fr=P.ps*1e5*Ar;
+ $('#rFe').textContent=Fe.toFixed(0)+' N';
+ $('#rFr').textContent=sc.single?'קפיץ':Fr.toFixed(0)+' N';
+ $('#rTe').textContent=st.tE==null?'—':st.tE.toFixed(2)+' s';
+ $('#rTr').textContent=st.tR==null?'—':st.tR.toFixed(2)+' s';
+ $('#rQ').textContent=(st.cons*1000).toFixed(2)+' NL';
+ $('#rN').textContent=st.n;
+ $('#warn').textContent=P.force>=Fe*.95?'הכוח הנגדי גדול מכוח היציאה של הבוכנה בלחץ הזה — היא לא תצליח לצאת. הגדילו לחץ או קוטר.':'';
+ for(const b of document.querySelectorAll('#ctrls .btn'))b.classList.toggle('on',!!IN[b.dataset.k]);
+}
+
+/* ---------- physics ---------- */
+function fl(pu,pd){const b=.45,r=pd/pu;return r<=b?pu:pu*Math.sqrt(Math.max(0,1-((r-b)/(1-b))**2));}
+const ser=(a,b)=>1/Math.sqrt(1/(a*a)+1/(b*b));
+function step(dt){
+ const sc=SC[P.sc], D=P.bore/1000, d=BORES[P.bore]/1000, Ac=Math.PI*D*D/4, Ar=Ac-Math.PI*d*d/4, L=P.stroke/1000, Ps=P.ps+Patm;
+ const o=st.o=sc.logic(IN,st,L);
+ const Cv=4e-4*(P.bore/32)**1.3, Ct=k=>Cv*1.4*(P[k]/100)**1.5;
+ const CoA=sc.thr?ser(Cv,Ct('thA')):Cv, CoB=sc.thr?ser(Cv,Ct('thB')):Cv;
+ const Vt=5e-6, VA=Ac*(st.x+.004)+Vt, VB=Ar*(L-st.x+.004)+Vt;
+ const q=(p,c,Ci,Co)=>c=='P'?(p<Ps?Ci*fl(Ps,p):-Co*fl(p,Ps)):(p>Patm?-Co*fl(p,Patm):Ci*fl(Patm,p));
+ const qA=q(st.pA,o.A,Cv,CoA);
+ st.pA+=dt*Patm*qA/VA; if(o.A=='P'&&qA>0)st.pA=Math.min(st.pA,Ps),st.cons+=qA*dt; if(o.A=='E'&&qA<0)st.pA=Math.max(st.pA,Patm);
+ st.pA=Math.max(.05,st.pA-dt*st.pA*Ac*st.v/VA);
+ let Fs=0;
+ if(sc.single){st.pB=Patm;Fs=Ac*1e5*(.35+.45*st.x/L);}
+ else{const qB=q(st.pB,o.B,Cv,CoB);
+  st.pB+=dt*Patm*qB/VB; if(o.B=='P'&&qB>0)st.pB=Math.min(st.pB,Ps),st.cons+=qB*dt; if(o.B=='E'&&qB<0)st.pB=Math.max(st.pB,Patm);
+  st.pB=Math.max(.05,st.pB+dt*st.pB*Ar*st.v/VB);}
+ const m=.25+P.mass, F=(st.pA-Patm)*1e5*Ac-(st.pB-Patm)*1e5*(sc.single?Ac:Ar)-P.force-Fs;
+ const Ff=.015*Ac*6e5+3+.1*m*9.81, c=40;
+ let a, v0=st.v;
+ if(Math.abs(v0)<1e-4){if(Math.abs(F)<=Ff){st.v=0;a=0}else a=(F-Math.sign(F)*Ff)/m}
+ else a=(F-Math.sign(v0)*Ff-c*v0)/m;
+ st.v+=a*dt; if(v0&&Math.sign(st.v)!=Math.sign(v0))st.v=0;
+ st.x+=st.v*dt;
+ if(st.x<=0){st.x=0;if(st.v<0)st.v=0} if(st.x>=L){st.x=L;if(st.v>0)st.v=0}
+ st.t+=dt;
+ const in0=st.x<=.001, in1=st.x>=L-.001;
+ if(st.at0&&!in0)st.l0=st.t; if(st.at1&&!in1)st.l1=st.t;
+ if(!st.at1&&in1&&st.l0!=null){st.tE=st.t-st.l0;st.l0=null;st.ext=1}
+ if(!st.at0&&in0&&st.l1!=null){st.tR=st.t-st.l1;st.l1=null;if(st.ext)st.n++;st.ext=0}
+ st.at0=in0;st.at1=in1;
+}
+
+/* ---------- graph ---------- */
+function draw(){
+ const w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1;
+ if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
+ const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);
+ const col=id=>getComputedStyle($(id)).color, cx=col('#c1'),ca=col('#c2'),cb=col('#c3'),cm=getComputedStyle(document.querySelector('.key')).color;
+ const l=34,rt=w-8,tp=8,bt=h-20, T=8, t1=Math.max(T,st.t), t0=t1-T, X=t=>l+(t-t0)/T*(rt-l), Y=v=>bt-v/10*(bt-tp);
+ g.font='12px Rubik,sans-serif';g.fillStyle=cm;g.strokeStyle=cm;g.globalAlpha=.25;g.lineWidth=1;
+ for(const v of [0,2,4,6,8,10]){g.beginPath();g.moveTo(l,Y(v));g.lineTo(rt,Y(v));g.stroke()}
+ g.globalAlpha=1;g.textAlign='right';
+ for(const v of [0,2,4,6,8,10])g.fillText(v,l-6,Y(v)+4);
+ g.textAlign='center';
+ for(let s=Math.ceil(t0);s<=t1;s++)g.fillText(s+'s',X(s),h-4);
+ const H=st.hist; if(H.length<2)return;
+ const ln=(fn,c,wd,dash)=>{g.strokeStyle=c;g.lineWidth=wd;g.setLineDash(dash);g.beginPath();H.forEach((p,i)=>i?g.lineTo(X(p.t),Y(fn(p))):g.moveTo(X(p.t),Y(fn(p))));g.stroke();g.setLineDash([])};
+ if(!SC[P.sc].single)ln(p=>p.b,cb,2,[5,4]);
+ ln(p=>p.a,ca,2.2,[]);
+ ln(p=>p.x*10,cx,3,[]);
+}
+
+/* ---------- loop ---------- */
+let last=performance.now(), hs=0;
+function frame(now){
+ let fd=Math.min(.05,(now-last)/1000);last=now;
+ if(!paused){
+  const T=fd*P.speed, n=Math.max(1,Math.ceil(T/5e-5)), dt=T/n;
+  for(let k=0;k<n;k++)step(dt);
+  hs+=T; if(hs>=.02){hs=0;st.hist.push({t:st.t,x:st.x/(P.stroke/1000),a:Math.max(0,st.pA-Patm),b:Math.max(0,st.pB-Patm)});while(st.hist.length&&st.hist[0].t<st.t-8.5)st.hist.shift();}
+ }
+ update();draw();
+ requestAnimationFrame(frame);
+}
+
+/* ---------- input ---------- */
+const ptr=new Map();
+const ctrl=k=>SC[P.sc].c.find(c=>c.k==k);
+function press(k,down,pid){const c=ctrl(k);if(!c)return;
+ if(c.m){IN[k]=down;if(down&&pid!=null)ptr.set(pid,k)}else if(down)IN[k]=!IN[k];}
+function onDown(e){const t=e.target.closest('[data-k],[data-act]');if(!t)return;const k=t.dataset.k||t.dataset.act;if(!k)return;e.preventDefault();press(k,true,e.pointerId);}
+$('#ctrls').addEventListener('pointerdown',onDown);svg.addEventListener('pointerdown',onDown);
+const up=e=>{const k=ptr.get(e.pointerId);if(k){IN[k]=false;ptr.delete(e.pointerId)}};
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+$('#ctrls').addEventListener('contextmenu',e=>e.preventDefault());svg.addEventListener('contextmenu',e=>e.preventDefault());
+$('#ctrls').addEventListener('keydown',e=>{const b=e.target.closest('[data-k]');if(b&&(e.key=='Enter')&&!e.repeat){e.preventDefault();const c=ctrl(b.dataset.k);if(c.m)IN[c.k]=true;else press(c.k,true)}});
+$('#ctrls').addEventListener('keyup',e=>{const b=e.target.closest('[data-k]');if(b&&e.key=='Enter'){const c=ctrl(b.dataset.k);if(c.m)IN[c.k]=false}});
+const KEYMAP={a:'a','ש':'a',l:'l','ך':'l'};
+function keyCtl(e){const sc=SC[P.sc];
+ if(e.key==' ')return sc.c[0];
+ const k=KEYMAP[e.key.toLowerCase()];return k&&sc.c.find(c=>c.key==k);}
+addEventListener('keydown',e=>{if(e.target.matches('input,select')||e.ctrlKey||e.metaKey||e.altKey)return;const c=keyCtl(e);if(!c)return;e.preventDefault();if(e.repeat)return;if(c.m)IN[c.k]=true;else press(c.k,true)});
+addEventListener('keyup',e=>{const c=keyCtl(e);if(c&&c.m)IN[c.k]=false});
+addEventListener('blur',()=>{for(const c of SC[P.sc].c)if(c.m)IN[c.k]=false});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)setTab(+b.dataset.i)});
+$('#pause').addEventListener('click',e=>{paused=!paused;e.target.textContent=paused?'המשך':'השהיה'});
+$('#reset').addEventListener('click',()=>{IN={};resetState();render()});
+
+/* ---------- formulas ---------- */
+function calc(){
+ const sc=SC[P.sc],D=P.bore/10,d=BORES[P.bore]/10,A=Math.PI*D*D/4,Ar=A-Math.PI*d*d/4,s=P.stroke/10,f=v=>(+v.toFixed(v<10?2:v<100?1:0)).toString();
+ const Fe=P.ps*10*A,Fr=P.ps*10*Ar,Ve=A*s,Vr=Ar*s,Q=(sc.single?Ve:Ve+Vr)*(P.ps+1)/1000;
+ $('#calc').innerHTML=`<p>שטח הבוכנה: <code>A = π·D²/4 = π·${f(D)}²/4 = ${f(A)} cm²</code></p>
+ <p>כוח יציאה: <code>F = p·A = ${P.ps}·10·${f(A)} = ${f(Fe)} N</code><br><small>1 bar = 10 N/cm²</small></p>
+ ${sc.single?'<p>חזרה: הקפיץ מחזיר. בבוכנה חד־פעולתית חלק מהכוח הולך על לחיצת הקפיץ.</p>':`<p>שטח בצד המוט: <code>A' = π·(D²−d²)/4 = ${f(Ar)} cm²</code></p><p>כוח חזרה: <code>F = p·A' = ${f(Fr)} N</code><br><small>קטן מכוח היציאה, כי המוט תופס חלק מהשטח.</small></p>`}
+ <p>צריכת אוויר למחזור: <code>V = ${sc.single?'A·s':"(A + A')·s"} · (p+1) = ${f(Q)} NL</code><br><small>s = ${f(s)} cm. מכפילים ב־(p+1) כדי לעבור ללחץ אטמוספרי.</small></p>
+ <p><small>בפועל הכוח קטן ב־5 עד 15 אחוז בגלל חיכוך באטמים.</small></p>`;
+}
+/* ---------- params ---------- */
+$('#bore').innerHTML=Object.keys(BORES).map(b=>`<option value="${b}">בוכנה ${b} מ"מ · מוט ${BORES[b]} מ"מ</option>`).join('');
+const fmt={ps:v=>v+' bar',stroke:v=>v+' mm',mass:v=>v+' kg',force:v=>v+' N',thA:v=>v+'%',thB:v=>v+'%'};
+for(const k of ['ps','bore','stroke','mass','force','thA','thB','speed']){
+ const el=$('#'+k);el.value=P[k];
+ const set=()=>{P[k]=+el.value;if(fmt[k])$('#o_'+k).textContent=fmt[k](P[k]);if(k=='stroke'){st.x=Math.min(st.x,P[k]/1000)}save();calc()};
+ el.addEventListener('input',set);set();
+}
+{const q=new URLSearchParams(location.search);if(q.has('sc'))P.sc=+q.get('sc')||0;}
+if(!SC[P.sc])P.sc=0;
+render();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

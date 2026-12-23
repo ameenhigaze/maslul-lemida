@@ -471,6 +471,8 @@ P['a-opamp'] = [
     'ההגבר הפנימי ענק, ולכן המשוב משנה את המוצא עד ש-V+ ≈ V−. זה "הקצר המדומה", שממנו גוזרים את כל נוסחאות ההגבר.'),
 ]
 
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'practice_pneu.py'), encoding='utf-8').read())
+
 # ======================= build =======================
 CS = {'io', 'mod', 'inc', 'if', 'for', 'while', 'arr'}
 rng = random.Random(11)
@@ -497,6 +499,8 @@ for cid, qs in P.items():
 # ======================= מספרים משתנים =======================
 import math, itertools, re as _re
 from variants import V
+from variants import var as _var
+for _t in PV: _var(**_t)
 def _J(a, b, s, sep):
     out, v = [], a
     while (s > 0 and v <= b) or (s < 0 and v >= b): out.append(str(v)); v += s
@@ -513,6 +517,7 @@ ENV = {'idiv': lambda a, b: a // b, 'sqrt': math.sqrt, 'exp': math.exp, 'ceil': 
        'J': _J, 'SUM': lambda a, b, s: sum(int(x) for x in _J(a, b, s, ' ').split()), 'fact': math.factorial,
        'DIGITS': lambda n: len(str(n)), 'DSUM': lambda n: sum(map(int, str(n))), 'REV': lambda n: int(str(n)[::-1]),
        'POWUP': _POW, 'COLL': _COLL, 'GR': lambda g: 'A' if g >= 90 else 'B' if g >= 80 else 'C' if g >= 70 else 'F'}
+ENV.update(PENV)
 def _ev(e, env): return eval(e, {'__builtins__': {}}, {**ENV, **env})
 def _fmt(x):
     if isinstance(x, str): return x
@@ -537,6 +542,7 @@ for (cid, i), t in V.items():
             d['a'] = round(a, 6)
             d['miss'] = [[round(float(_ev(m, env)), 6), _sub(w, env)] for m, w in t['miss'].items()]
             d['miss'] = [m for m in d['miss'] if abs(m[0] - a) > tol * abs(a) + 1e-9]
+            _seen = set(); d['miss'] = [m for m in d['miss'] if not (m[0] in _seen or _seen.add(m[0]))]
         else:
             d['code'] = _sub(t['code'], env); d['a'] = _sub(t['a'], env)
             d['miss'] = {_sub(m, env): _sub(w, env) for m, w in t['miss'].items()}
