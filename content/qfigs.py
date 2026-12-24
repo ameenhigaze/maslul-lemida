@@ -130,3 +130,8 @@ QQ.update({
  ('p-cascade', 2): ('p:sdg', {'seq': 'A+B+B-A-'}),
  ('p-cascade', 3): ('p:sdg', {'seq': 'A+B+B-A-'}),
 })
+
+# ---------------- C#: במערכים, האפליקציה מציירת את המערך מתוך הקוד של השאלה (גם בכל גרסה)
+for _i in (3, 4, 8, 9): QP[('arr', _i)] = ('auto:arr', {}, {})
+for _i in (6, 7): QP[('arr', _i)] = ('auto:arr', {}, None)
+QQ[('arr', 1)] = ('auto:arr', {})

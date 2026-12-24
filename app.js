@@ -5,17 +5,17 @@ const OWNED = new Set(['classes', 'stages', 'exercises', 'lessons', 'keys', 'not
 const stamp = (r, d) => teacher && d && typeof d === 'object' && OWNED.has(r.type === 'collection' ? r.id : r.parent?.id) ? { ...d, owner: auth.currentUser.uid } : d;
 const setDoc = (r, d, o) => fsSetDoc(r, stamp(r, d), o), addDoc = (r, d) => fsAddDoc(r, stamp(r, d));
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); return b; };
-import * as CFG from './firebase-config.js?v=202612240842';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240842';
-import { COURSES } from './courses.js?v=202612240842';
-import { FIGS } from './figs.js?v=202612240842';
-import { mountSims } from './sims.js?v=202612240842';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202612240842';
-import { PRACTICE } from './practice.js?v=202612240842';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240842';
-import { PREDICT } from './pneu/predict.js?v=202612240842';
-import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202612240842';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202612240842';
+import * as CFG from './firebase-config.js?v=202612240856';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240856';
+import { COURSES } from './courses.js?v=202612240856';
+import { FIGS } from './figs.js?v=202612240856';
+import { mountSims } from './sims.js?v=202612240856';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202612240856';
+import { PRACTICE } from './practice.js?v=202612240856';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240856';
+import { PREDICT } from './pneu/predict.js?v=202612240856';
+import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202612240856';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202612240856';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -61,7 +61,17 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const mdi = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
 const IMGS = {};
 // שרטוט מעגל לשאלה: התבנית מ-figs.js, והערכים של השאלה (fl) נכתבים במקומות ⟦מפתח|ברירת מחדל⟧
-const qfig = q => { if (q?.fig?.startsWith('p:')) { const s = pfig(q.fig.slice(2), q.fl || {}); return s ? `<div class="cfig qfig">${s}</div>` : ''; }
+// מערך שמצויר מתוך הקוד של השאלה: התאים, הערכים והאינדקסים
+function arrFig(code) {
+  const m = /(?:int|double|string|char|bool)\[\]\s+(\w+)\s*=\s*(?:new\s+\w+\[\]\s*)?\{([^}]*)\}/.exec(code || ''); if (!m) return '';
+  const v = m[2].split(',').map(x => x.trim()).filter(Boolean), cw = 52, W = Math.max(320, 130 + v.length * cw), x0 = (W - v.length * cw) / 2 + 20;
+  return `<svg viewBox="0 0 ${W} 118" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial,sans-serif" stroke="#1d2b3a" stroke-width="1.8">`
+    + `<text x="${x0 - 30}" y="52" font-size="15" font-weight="700" fill="#1d2b3a" stroke="none" text-anchor="middle">${esc(m[1])}</text>`
+    + v.map((x, i) => `<rect x="${x0 + i * cw}" y="28" width="${cw}" height="38" fill="#e8f1fd"/><text x="${x0 + i * cw + cw / 2}" y="52" font-size="${x.length > 4 ? 12 : 16}" font-weight="700" fill="#1d2b3a" stroke="none" text-anchor="middle">${esc(x)}</text><text x="${x0 + i * cw + cw / 2}" y="84" font-size="12" fill="#6b7a8a" stroke="none" text-anchor="middle">${i}</text>`).join('')
+    + `<text x="${x0 - 30}" y="84" font-size="11" fill="#6b7a8a" stroke="none" text-anchor="middle">אינדקס</text><text x="${W / 2}" y="110" font-size="12" fill="#6b7a8a" stroke="none" text-anchor="middle">המערך בתחילת התוכנית</text></svg>`;
+}
+const qfig = q => { if (q?.fig === 'auto:arr') { const s = arrFig((q.code || '') + '\n' + (q.prompt || '')); return s ? `<div class="cfig qfig">${s}</div>` : ''; }
+  if (q?.fig?.startsWith('p:')) { const s = pfig(q.fig.slice(2), q.fl || {}); return s ? `<div class="cfig qfig">${s}</div>` : ''; }
   const s = q?.fig && FIGS[q.fig]; return s ? `<div class="cfig qfig">${s.replace(/⟦(\w+)\|([^⟧]*)⟧/g, (_, k, d) => esc(q.fl?.[k] ?? d))}</div>` : ''; };
 function md(t) {
   const inline = mdi;

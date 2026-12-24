@@ -561,7 +561,7 @@ for (cid, i), t in V.items():
 # שרטוטי מעגל לשאלות (content/qfigs.py)
 _FIGS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'figs.js'), encoding='utf-8').read()
 for (cid, i), (fg, fl, tpl) in QP.items():
-    assert fg.startswith('p:') or '"%s"' % fg in _FIGS, fg
+    assert fg.startswith(('p:', 'auto:')) or '"%s"' % fg in _FIGS, fg
     if fl is None: fl = {fk: _sub(fv, {k: x[0] for k, x in V[(cid, i)]['v'].items()}) for fk, fv in tpl.items()}
     outp[cid][i]['fig'] = fg; outp[cid][i]['fl'] = fl
 

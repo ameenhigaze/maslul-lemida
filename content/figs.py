@@ -8,6 +8,9 @@ class Fig:
     def dot(s, x, y): return s.add(f'<circle cx="{x}" cy="{y}" r="3.5" fill="{INK}"/>')
     def term(s, x, y): return s.add(f'<circle cx="{x}" cy="{y}" r="4" fill="#fff"/>')
     def text(s, x, y, t, c=INK, size=14, anchor='middle', bold=False):
+        # טקסט ממורכז שיש בו עברית: כיוון מימין לשמאל, כדי שעברית וקוד באותה שורה יופיעו בסדר הנכון
+        if anchor == 'middle' and any('\u0590' <= ch <= '\u05ff' for ch in str(t)) and any(ch.isascii() and ch.isalnum() for ch in str(t)):
+            return s.add(f'<text x="{x}" y="{y}" fill="{c}" font-size="{size}" text-anchor="middle" stroke="none" direction="rtl" unicode-bidi="embed"{" font-weight=\"700\"" if bold else ""}>{t}</text>')
         return s.add(f'<text x="{x}" y="{y}" fill="{c}" font-size="{size}" text-anchor="{anchor}" stroke="none"{" font-weight=\"700\"" if bold else ""}>{t}</text>')
     # רכיב בעל שני הדקים, בין שתי נקודות (בכל כיוון)
     def part(s, kind, a, b, label=None, lx=0, ly=0, lc=ACC, anchor='middle'):
@@ -150,7 +153,7 @@ def bat(f, x, y1, y2, lab, kind='BAT'):  # מקור אנכי, + למעלה
     return f
 def ask(f, y, t):  # שורת שאלה מתחת לשרטוט; עם עברית, כיוון מימין לשמאל
     f.text(f.w / 2, y, t, INK, 13, bold=True)
-    if any('\u0590' <= ch <= '\u05ff' for ch in t): f.p[-1] = f.p[-1].replace('<text ', '<text direction="rtl" unicode-bidi="embed" ', 1)
+    if any('\u0590' <= ch <= '\u05ff' for ch in t) and 'direction=' not in f.p[-1]: f.p[-1] = f.p[-1].replace('<text ', '<text direction="rtl" unicode-bidi="embed" ', 1)
     return f
 def loop1(src, rlab, ilab='I = ?', kind='R', skind='BAT', W=340):  # מקור ורכיב אחד
     f = Fig(W, 200); bat(f, 60, 60, 140, src, skind).wire((60, 60), (60, 40), (120, 40)).part(kind, (120, 40), (230, 40), rlab, 0, -18 if kind != 'LAMP' else -22)
@@ -333,6 +336,93 @@ for x, c, top in ((88, '#7b4a24', 'חום'), (132, '#1b1b1b', 'שחור'), (176,
     f.add(f'<rect x="{x-6}" y="46" width="12" height="48" fill="{c}" stroke="none"/>'); f.text(x, 32, top, MUTE, 12)
 ask(f, 125, 'R = ?'); T['q_bands'] = f.svg()
 F.update(T)
+# ================= C#: תרשימי זרימה, טבלאות מעקב, מערכים וחלוקה עם שארית (cs_*)
+BLUE, LBLUE, LOR = '#0a63d8', '#e8f1fd', '#fdeee3'
+def cbox(f, cx, cy, w, h, t, fill='#fff', c=INK, size=13, rx=8):
+    f.add(f'<rect x="{cx-w/2}" y="{cy-h/2}" width="{w}" height="{h}" rx="{rx}" fill="{fill}" stroke-width="1.8"/>'); return f.text(cx, cy + 5, t, c, size, bold=True)
+def cdia(f, cx, cy, w, h, t):
+    f.add(f'<polygon points="{cx},{cy-h/2} {cx+w/2},{cy} {cx},{cy+h/2} {cx-w/2},{cy}" fill="{LOR}" stroke-width="1.8"/>'); return f.text(cx, cy + 5, t, INK, 13, bold=True)
+def carr(f, pts, lab=None, lx=0, ly=0, c=INK):
+    f.add(f'<polyline fill="none" stroke="{c}" stroke-width="1.8" points="%s"/>' % ' '.join('%g,%g' % p for p in pts))
+    (x1, y1), (x2, y2) = pts[-2], pts[-1]; a = math.degrees(math.atan2(y2 - y1, x2 - x1))
+    f.add(f'<polygon points="{x2},{y2} {x2-9},{y2-5} {x2-9},{y2+5}" fill="{c}" stroke="{c}" transform="rotate({a:g} {x2} {y2})"/>')
+    if lab: f.text(pts[0][0] + lx, pts[0][1] + ly, lab, ACC, 12, bold=True)
+    return f
+def ctable(cols, rows, widths=None, hl=None):  # טבלת מעקב. hl = שורה מודגשת
+    widths = widths or [90] * len(cols); W = sum(widths) + 20; rh = 30; f = Fig(W, 24 + rh * (len(rows) + 1))
+    xs = [10]; [xs.append(xs[-1] + w) for w in widths]
+    f.add(f'<rect x="10" y="10" width="{W-20}" height="{rh}" fill="{LBLUE}" stroke="none"/>')
+    if hl is not None: f.add(f'<rect x="10" y="{10 + rh * (hl + 1)}" width="{W-20}" height="{rh}" fill="{LOR}" stroke="none"/>')
+    for i, c in enumerate(cols): f.text((xs[i] + xs[i + 1]) / 2, 10 + rh / 2 + 5, c, BLUE, 13, bold=True)
+    for r, row in enumerate(rows):
+        for i, v in enumerate(row): f.text((xs[i] + xs[i + 1]) / 2, 10 + rh * (r + 1.5) + 5, v, INK, 13, bold=i == 0)
+    for k in range(len(rows) + 2): f.add(f'<line x1="10" x2="{W-10}" y1="{10 + rh * k}" y2="{10 + rh * k}" stroke="#c9d6e4" stroke-width="1"/>')
+    for x in xs: f.add(f'<line x1="{x}" x2="{x}" y1="10" y2="{10 + rh * (len(rows) + 1)}" stroke="#c9d6e4" stroke-width="1"/>')
+    return f.svg()
+def cells(name, vals, hl=(), note='', W=None):
+    n = len(vals); cw = 52; W = W or max(320, 120 + n * cw); f = Fig(W, 120 if note else 96); x0 = (W - n * cw) / 2 + 20
+    f.text(x0 - 12, 50, name, INK, 15, 'end', True)
+    for i, v in enumerate(vals):
+        x = x0 + i * cw; f.add(f'<rect x="{x}" y="28" width="{cw}" height="38" fill="{LOR if i in hl else LBLUE}" stroke-width="1.8"/>')
+        f.text(x + cw / 2, 52, str(v), ACC if i in hl else INK, 16, bold=True); f.text(x + cw / 2, 84, str(i), MUTE, 12)
+    f.text(x0 - 12, 84, 'אינדקס', MUTE, 11, 'end')
+    if note: f.text(W / 2, 112, note, INK, 13, bold=True)
+    return f.svg()
+C = {}
+# קלט ופלט
+f = Fig(360, 150); cbox(f, 60, 60, 90, 44, 'מקלדת', '#fff'); cbox(f, 180, 60, 90, 44, 'התוכנית', LBLUE, BLUE); cbox(f, 300, 60, 90, 44, 'מסך', '#fff')
+carr(f, [(105, 60), (135, 60)]); carr(f, [(225, 60), (255, 60)]); f.text(120, 30, 'קלט', ACC, 13, bold=True); f.text(240, 30, 'פלט', ACC, 13, bold=True)
+f.text(110, 112, 'Console.ReadLine()', MUTE, 11); f.text(260, 112, 'Console.WriteLine()', MUTE, 11); f.add(f'<line x1="110" y1="100" x2="120" y2="70" stroke="{MUTE}" stroke-width="1" stroke-dasharray="3 3"/><line x1="255" y1="100" x2="240" y2="70" stroke="{MUTE}" stroke-width="1" stroke-dasharray="3 3"/>')
+C['cs_io'] = f.svg()
+# חלוקה עם שארית: 17 עיגולים, 3 קבוצות של 5 ועוד 2
+f = Fig(360, 150)
+for g in range(3):
+    gx = 20 + g * 100; f.add(f'<rect x="{gx}" y="22" width="92" height="40" rx="10" fill="{LBLUE}" stroke="{BLUE}" stroke-width="1.4"/>')
+    for k in range(5): f.add(f'<circle cx="{gx + 12 + k * 17}" cy="42" r="6.5" fill="{BLUE}" stroke="none"/>')
+for k in range(2): f.add(f'<circle cx="{322 + k * 17}" cy="42" r="6.5" fill="{ACC}" stroke="none"/>')
+f.text(160, 90, '17 / 5 = 3', BLUE, 15, bold=True); f.text(160, 112, '3 קבוצות שלמות של 5', MUTE, 12); f.text(330, 90, '17 % 5 = 2', ACC, 15, 'end', True); f.text(330, 134, 'נשארו 2', ACC, 12, 'end'); C['cs_mod'] = f.svg()
+# ספרות של מספר
+f = Fig(360, 140)
+for i, d in enumerate('347'): f.add(f'<rect x="{110 + i * 48}" y="20" width="44" height="50" rx="8" fill="{LOR if i == 2 else LBLUE}" stroke-width="1.8"/>'); f.text(132 + i * 48, 54, d, ACC if i == 2 else INK, 24, bold=True)
+f.text(132, 88, 'מאות', MUTE, 11); f.text(180, 88, 'עשרות', MUTE, 11); f.text(228, 88, 'אחדות', MUTE, 11)
+f.text(250, 120, '347 % 10 = 7', ACC, 14, 'start', True); f.text(100, 120, '347 / 10 = 34', BLUE, 14, 'end', True); C['cs_digits'] = f.svg()
+# זמן
+f = Fig(340, 120); f.add(f'<rect x="20" y="30" width="300" height="34" rx="8" fill="{LBLUE}" stroke-width="1.4"/><rect x="20" y="30" width="133" height="34" rx="8" fill="{BLUE}" stroke="none"/><rect x="153" y="30" width="133" height="34" fill="{BLUE}" opacity=".75" stroke="none"/><rect x="286" y="30" width="34" height="34" rx="8" fill="{ACC}" stroke="none"/>')
+f.text(86, 52, '60', '#fff', 14, bold=True); f.text(220, 52, '60', '#fff', 14, bold=True); f.text(303, 52, '15', '#fff', 14, bold=True); f.text(170, 20, '135 דקות', INK, 13, bold=True)
+f.text(150, 94, '135 / 60 = 2', BLUE, 14, bold=True); f.text(305, 94, '135 % 60 = 15', ACC, 14, 'end', True); C['cs_time'] = f.svg()
+# i++ ו-++i
+C['cs_inc'] = ctable(['שורה', 'i', 'a', 'b'], [['int i = 5;', '5', '', ''], ['int a = i++;', '6', '5', ''], ['int b = ++i;', '7', '5', '7']], [130, 60, 60, 60])
+# if
+f = Fig(340, 300); cbox(f, 150, 28, 170, 36, 'קלט age'); carr(f, [(150, 46), (150, 66)]); cdia(f, 150, 100, 150, 64, 'age >= 18'); carr(f, [(150, 132), (150, 166)], 'כן', 16, 14)
+cbox(f, 150, 186, 170, 36, 'מדפיסים: מבוגר', LBLUE); carr(f, [(150, 204), (150, 246)]); cbox(f, 150, 266, 170, 36, 'מדפיסים: סוף'); carr(f, [(225, 100), (300, 100), (300, 266), (235, 266)], 'לא', 30, -8); C['cs_if'] = f.svg()
+# if-else
+f = Fig(340, 270); cdia(f, 170, 50, 160, 64, 'grade >= 55'); carr(f, [(90, 50), (70, 50), (70, 120)], 'כן', -6, -8); carr(f, [(250, 50), (270, 50), (270, 120)], 'לא', 6, -8)
+cbox(f, 70, 140, 110, 36, 'עבר', LBLUE); cbox(f, 270, 140, 110, 36, 'נכשל', LOR); carr(f, [(70, 158), (70, 200), (160, 200)]); carr(f, [(270, 158), (270, 200), (180, 200)])
+f.dot(170, 200); carr(f, [(170, 200), (170, 222)]); cbox(f, 170, 242, 120, 34, 'ממשיכים'); f.text(170, 112, 'בדיוק אחד מהשניים', MUTE, 12); C['cs_ifelse'] = f.svg()
+# else if
+f = Fig(360, 320); cdia(f, 110, 46, 160, 60, 'grade >= 90'); cdia(f, 110, 146, 160, 60, 'grade >= 70'); cbox(f, 290, 46, 110, 34, 'מצוין', LBLUE); cbox(f, 290, 146, 110, 34, 'טוב', LBLUE); cbox(f, 110, 240, 140, 34, 'צריך לשפר', LOR)
+carr(f, [(190, 46), (235, 46)], 'כן', 20, -8); carr(f, [(190, 146), (235, 146)], 'כן', 20, -8); carr(f, [(110, 76), (110, 116)], 'לא', 16, 24); carr(f, [(110, 176), (110, 223)], 'לא', 16, 26)
+f.text(180, 300, 'רק הראשון שנכון מתבצע', MUTE, 12); C['cs_elseif'] = f.svg()
+# for
+f = Fig(360, 330); cbox(f, 150, 26, 140, 34, 'int i = 1'); carr(f, [(150, 43), (150, 66)]); cdia(f, 150, 98, 140, 60, 'i <= 3'); carr(f, [(150, 128), (150, 160)], 'כן', 16, 14)
+cbox(f, 150, 178, 150, 34, 'הדפסת i * 2', LBLUE); carr(f, [(150, 195), (150, 222)]); cbox(f, 150, 240, 100, 34, 'i++', LOR); carr(f, [(100, 240), (40, 240), (40, 98), (80, 98)])
+carr(f, [(220, 98), (300, 98), (300, 150)], 'לא', 30, -8); cbox(f, 300, 168, 80, 34, 'סוף');
+f.text(180, 290, 'אתחול פעם אחת · תנאי לפני כל סיבוב · קידום בסוף', MUTE, 12); C['cs_for'] = f.svg()
+C['cs_fortrace'] = ctable(['i', 'i <= 3', 'מודפס'], [['1', 'כן', '2'], ['2', 'כן', '4'], ['3', 'כן', '6'], ['4', 'לא', 'סוף']], [80, 100, 100], hl=3)
+# while
+f = Fig(360, 300); cbox(f, 150, 26, 120, 34, 'int n = 1'); carr(f, [(150, 43), (150, 66)]); cdia(f, 150, 98, 140, 60, 'n &lt; 20'); carr(f, [(150, 128), (150, 160)], 'כן', 16, 14)
+cbox(f, 150, 178, 150, 34, 'הדפסת n', LBLUE); carr(f, [(150, 195), (150, 222)]); cbox(f, 150, 240, 120, 34, 'n = n * 3', LOR); carr(f, [(90, 240), (40, 240), (40, 98), (80, 98)])
+carr(f, [(220, 98), (300, 98), (300, 150)], 'לא', 30, -8); cbox(f, 300, 168, 80, 34, 'יציאה'); C['cs_while'] = f.svg()
+C['cs_whiletrace'] = ctable(['n', 'n < 20', 'מודפס'], [['1', 'כן', '1'], ['3', 'כן', '3'], ['9', 'כן', '9'], ['27', 'לא', '—']], [80, 100, 100], hl=3).replace('>n < 20<', '>n &lt; 20<')
+C['cs_sentinel'] = ctable(['x', 'x != 0', 'sum'], [['5', 'כן', '5'], ['3', 'כן', '8'], ['0', 'לא', '8']], [80, 100, 100], hl=2)
+C['cs_digtrace'] = ctable(['n', 'n % 10', 'sum', 'n / 10'], [['352', '2', '2', '35'], ['35', '5', '7', '3'], ['3', '3', '10', '0'], ['0', '—', '10', '']], [70, 80, 70, 80], hl=3)
+# מערכים
+C['cs_arr0'] = cells('grades', [0] * 5, note='grades.Length = 5')
+C['cs_arr1'] = cells('a', [7, 0, 8, 0, 0], hl=(0, 2), note='a[0] = 7 · a[2] = 8')
+C['cs_arr2'] = cells('b', [4, 8, 15, 16], hl=(3,), note='b[3] = 16 · b.Length = 4')
+C['cs_arrrev'] = cells('arr', ['', '', '', '', ''], note='מ-4 עד 0: מהתא האחרון לראשון')
+C['cs_arrmax'] = cells('a', [6, 13, 2, 9], hl=(1,), note='max = 13')
+F.update(C)
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'figs.js')
 open(out, 'w', encoding='utf-8').write('// נוצר אוטומטית מ-content/figs.py. לא לערוך ידנית.\nexport const FIGS = ' + json.dumps(F, ensure_ascii=False, indent=0) + ';\n')
 html = '<meta charset=utf-8><body dir=rtl style="font-family:sans-serif">' + ''.join(f'<h3>{k}</h3><div style="max-width:360px;border:1px solid #ccc">{v}</div>' for k, v in F.items())

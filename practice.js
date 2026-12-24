@@ -3336,6 +3336,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- a[1] + a[2] = 8 + 5 = 13.\n- a[0] מקבל **13**.",
+"fl": {},
 "code": "int[] a = { 4, 8, 5 };\na[0] = a[1] + a[2];\nConsole.WriteLine(a[0]);",
 "a": "13",
 "miss": {
@@ -3346,6 +3347,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- a[1] + a[2] = 1 + 9 = 10.\n- a[0] מקבל **10**.",
+"fl": {},
 "code": "int[] a = { 7, 1, 9 };\na[0] = a[1] + a[2];\nConsole.WriteLine(a[0]);",
 "a": "10",
 "miss": {
@@ -3356,6 +3358,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- a[1] + a[2] = 8 + 6 = 14.\n- a[0] מקבל **14**.",
+"fl": {},
 "code": "int[] a = { 6, 8, 6 };\na[0] = a[1] + a[2];\nConsole.WriteLine(a[0]);",
 "a": "14",
 "miss": {
@@ -3366,6 +3369,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- a[1] + a[2] = 6 + 9 = 15.\n- a[0] מקבל **15**.",
+"fl": {},
 "code": "int[] a = { 7, 6, 9 };\na[0] = a[1] + a[2];\nConsole.WriteLine(a[0]);",
 "a": "15",
 "miss": {
@@ -3376,6 +3380,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- a[1] + a[2] = 3 + 4 = 7.\n- a[0] מקבל **7**.",
+"fl": {},
 "code": "int[] a = { 3, 3, 4 };\na[0] = a[1] + a[2];\nConsole.WriteLine(a[0]);",
 "a": "7",
 "miss": {
@@ -3386,6 +3391,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- a[1] + a[2] = 6 + 5 = 11.\n- a[0] מקבל **11**.",
+"fl": {},
 "code": "int[] a = { 5, 6, 5 };\na[0] = a[1] + a[2];\nConsole.WriteLine(a[0]);",
 "a": "11",
 "miss": {
@@ -3396,6 +3402,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- a[1] + a[2] = 8 + 6 = 14.\n- a[0] מקבל **14**.",
+"fl": {},
 "code": "int[] a = { 5, 8, 6 };\na[0] = a[1] + a[2];\nConsole.WriteLine(a[0]);",
 "a": "14",
 "miss": {
@@ -3406,6 +3413,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- a[1] + a[2] = 4 + 5 = 9.\n- a[0] מקבל **9**.",
+"fl": {},
 "code": "int[] a = { 7, 4, 5 };\na[0] = a[1] + a[2];\nConsole.WriteLine(a[0]);",
 "a": "9",
 "miss": {
@@ -3413,7 +3421,9 @@ export const PRACTICE = {
 "7": "השורה השנייה **משנה** את a[0]."
 }
 }
-]
+],
+"fig": "auto:arr",
+"fl": {}
 },
 {
 "lvl": 2,
@@ -3430,6 +3440,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- 7 + 2 + 3 + 9 = **21**.",
+"fl": {},
 "code": "int[] a = { 7, 2, 3, 9 };\nint s = 0;\nfor (int i = 0; i < a.Length; i++)\n    s += a[i];\nConsole.WriteLine(s);",
 "a": "21",
 "miss": {
@@ -3440,6 +3451,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- 3 + 1 + 7 + 7 = **18**.",
+"fl": {},
 "code": "int[] a = { 3, 1, 7, 7 };\nint s = 0;\nfor (int i = 0; i < a.Length; i++)\n    s += a[i];\nConsole.WriteLine(s);",
 "a": "18",
 "miss": {
@@ -3450,6 +3462,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- 6 + 2 + 6 + 4 = **18**.",
+"fl": {},
 "code": "int[] a = { 6, 2, 6, 4 };\nint s = 0;\nfor (int i = 0; i < a.Length; i++)\n    s += a[i];\nConsole.WriteLine(s);",
 "a": "18",
 "miss": {
@@ -3460,6 +3473,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- 4 + 7 + 6 + 1 = **18**.",
+"fl": {},
 "code": "int[] a = { 4, 7, 6, 1 };\nint s = 0;\nfor (int i = 0; i < a.Length; i++)\n    s += a[i];\nConsole.WriteLine(s);",
 "a": "18",
 "miss": {
@@ -3470,6 +3484,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- 8 + 9 + 5 + 3 = **25**.",
+"fl": {},
 "code": "int[] a = { 8, 9, 5, 3 };\nint s = 0;\nfor (int i = 0; i < a.Length; i++)\n    s += a[i];\nConsole.WriteLine(s);",
 "a": "25",
 "miss": {
@@ -3480,6 +3495,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- 1 + 4 + 1 + 5 = **11**.",
+"fl": {},
 "code": "int[] a = { 1, 4, 1, 5 };\nint s = 0;\nfor (int i = 0; i < a.Length; i++)\n    s += a[i];\nConsole.WriteLine(s);",
 "a": "11",
 "miss": {
@@ -3489,6 +3505,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- 7 + 2 + 5 + 2 = **16**.",
+"fl": {},
 "code": "int[] a = { 7, 2, 5, 2 };\nint s = 0;\nfor (int i = 0; i < a.Length; i++)\n    s += a[i];\nConsole.WriteLine(s);",
 "a": "16",
 "miss": {
@@ -3499,6 +3516,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- 5 + 4 + 9 + 4 = **22**.",
+"fl": {},
 "code": "int[] a = { 5, 4, 9, 4 };\nint s = 0;\nfor (int i = 0; i < a.Length; i++)\n    s += a[i];\nConsole.WriteLine(s);",
 "a": "22",
 "miss": {
@@ -3506,7 +3524,9 @@ export const PRACTICE = {
 "18": "גם התא האחרון, 4, נכלל: `i < a.Length` עובר על 0 עד 3."
 }
 }
-]
+],
+"fig": "auto:arr",
+"fl": {}
 },
 {
 "lvl": 2,
@@ -3537,7 +3557,9 @@ export const PRACTICE = {
 "4": "5 **לא** גדול מ-5. נספרים רק 7, 9 ו-6.",
 "22": "הקוד סופר כמה ערכים עומדים בתנאי. הוא לא סוכם אותם."
 },
-"sol": "- 7 > 5 ✓, 2 ✗, 9 ✓, 5 ✗, 6 ✓.\n- c = **3**."
+"sol": "- 7 > 5 ✓, 2 ✗, 9 ✓, 5 ✗, 6 ✓.\n- c = **3**.",
+"fig": "auto:arr",
+"fl": {}
 },
 {
 "lvl": 3,
@@ -3550,7 +3572,9 @@ export const PRACTICE = {
 "9 2": "pos הוא אינדקס: ה-9 הראשון נמצא ב-a[1].",
 "3 0": "יש ערכים גדולים מ-3 במערך, והלולאה מוצאת אותם."
 },
-"sol": "- max = 3. a[1] = 9 > 3: max = 9, pos = 1.\n- a[3] = 9 > 9? לא.\n- מודפס `9 1`."
+"sol": "- max = 3. a[1] = 9 > 3: max = 9, pos = 1.\n- a[3] = 9 > 9? לא.\n- מודפס `9 1`.",
+"fig": "auto:arr",
+"fl": {}
 },
 {
 "lvl": 3,
@@ -3568,6 +3592,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 3, 2, 1, 0.\n- מודפס a[3]a[2]a[1]a[0] = `5697`.",
+"fl": {},
 "code": "int[] a = { 7, 9, 6, 5 };\nfor (int i = a.Length - 1; i >= 0; i--)\n    Console.Write(a[i]);",
 "a": "5697",
 "miss": {
@@ -3578,6 +3603,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 3, 2, 1, 0.\n- מודפס a[3]a[2]a[1]a[0] = `9466`.",
+"fl": {},
 "code": "int[] a = { 6, 6, 4, 9 };\nfor (int i = a.Length - 1; i >= 0; i--)\n    Console.Write(a[i]);",
 "a": "9466",
 "miss": {
@@ -3588,6 +3614,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 3, 2, 1, 0.\n- מודפס a[3]a[2]a[1]a[0] = `3976`.",
+"fl": {},
 "code": "int[] a = { 6, 7, 9, 3 };\nfor (int i = a.Length - 1; i >= 0; i--)\n    Console.Write(a[i]);",
 "a": "3976",
 "miss": {
@@ -3598,6 +3625,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 3, 2, 1, 0.\n- מודפס a[3]a[2]a[1]a[0] = `3974`.",
+"fl": {},
 "code": "int[] a = { 4, 7, 9, 3 };\nfor (int i = a.Length - 1; i >= 0; i--)\n    Console.Write(a[i]);",
 "a": "3974",
 "miss": {
@@ -3608,6 +3636,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 3, 2, 1, 0.\n- מודפס a[3]a[2]a[1]a[0] = `3269`.",
+"fl": {},
 "code": "int[] a = { 9, 6, 2, 3 };\nfor (int i = a.Length - 1; i >= 0; i--)\n    Console.Write(a[i]);",
 "a": "3269",
 "miss": {
@@ -3618,6 +3647,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 3, 2, 1, 0.\n- מודפס a[3]a[2]a[1]a[0] = `1435`.",
+"fl": {},
 "code": "int[] a = { 5, 3, 4, 1 };\nfor (int i = a.Length - 1; i >= 0; i--)\n    Console.Write(a[i]);",
 "a": "1435",
 "miss": {
@@ -3628,6 +3658,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 3, 2, 1, 0.\n- מודפס a[3]a[2]a[1]a[0] = `5967`.",
+"fl": {},
 "code": "int[] a = { 7, 6, 9, 5 };\nfor (int i = a.Length - 1; i >= 0; i--)\n    Console.Write(a[i]);",
 "a": "5967",
 "miss": {
@@ -3638,6 +3669,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 3, 2, 1, 0.\n- מודפס a[3]a[2]a[1]a[0] = `4916`.",
+"fl": {},
 "code": "int[] a = { 6, 1, 9, 4 };\nfor (int i = a.Length - 1; i >= 0; i--)\n    Console.Write(a[i]);",
 "a": "4916",
 "miss": {
@@ -3645,7 +3677,9 @@ export const PRACTICE = {
 "491": "גם a[0] מודפס: `i >= 0` כולל את 0."
 }
 }
-]
+],
+"fig": "auto:arr",
+"fl": {}
 },
 {
 "lvl": 3,
@@ -3662,6 +3696,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 1: a[1] = a[0] = 5.\n- i = 2: a[2] = a[1] = 5.\n- i = 3: a[3] = a[2] = **5**.",
+"fl": {},
 "code": "int[] a = { 5, 13, 25, 37 };\nfor (int i = 1; i < a.Length; i++)\n    a[i] = a[i - 1];\nConsole.WriteLine(a[3]);",
 "a": "5",
 "miss": {
@@ -3672,6 +3707,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 1: a[1] = a[0] = 5.\n- i = 2: a[2] = a[1] = 5.\n- i = 3: a[3] = a[2] = **5**.",
+"fl": {},
 "code": "int[] a = { 5, 10, 23, 34 };\nfor (int i = 1; i < a.Length; i++)\n    a[i] = a[i - 1];\nConsole.WriteLine(a[3]);",
 "a": "5",
 "miss": {
@@ -3682,6 +3718,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 1: a[1] = a[0] = 3.\n- i = 2: a[2] = a[1] = 3.\n- i = 3: a[3] = a[2] = **3**.",
+"fl": {},
 "code": "int[] a = { 3, 13, 21, 30 };\nfor (int i = 1; i < a.Length; i++)\n    a[i] = a[i - 1];\nConsole.WriteLine(a[3]);",
 "a": "3",
 "miss": {
@@ -3692,6 +3729,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 1: a[1] = a[0] = 9.\n- i = 2: a[2] = a[1] = 9.\n- i = 3: a[3] = a[2] = **9**.",
+"fl": {},
 "code": "int[] a = { 9, 16, 29, 39 };\nfor (int i = 1; i < a.Length; i++)\n    a[i] = a[i - 1];\nConsole.WriteLine(a[3]);",
 "a": "9",
 "miss": {
@@ -3702,6 +3740,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 1: a[1] = a[0] = 5.\n- i = 2: a[2] = a[1] = 5.\n- i = 3: a[3] = a[2] = **5**.",
+"fl": {},
 "code": "int[] a = { 5, 11, 28, 30 };\nfor (int i = 1; i < a.Length; i++)\n    a[i] = a[i - 1];\nConsole.WriteLine(a[3]);",
 "a": "5",
 "miss": {
@@ -3712,6 +3751,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 1: a[1] = a[0] = 1.\n- i = 2: a[2] = a[1] = 1.\n- i = 3: a[3] = a[2] = **1**.",
+"fl": {},
 "code": "int[] a = { 1, 10, 28, 38 };\nfor (int i = 1; i < a.Length; i++)\n    a[i] = a[i - 1];\nConsole.WriteLine(a[3]);",
 "a": "1",
 "miss": {
@@ -3722,6 +3762,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 1: a[1] = a[0] = 1.\n- i = 2: a[2] = a[1] = 1.\n- i = 3: a[3] = a[2] = **1**.",
+"fl": {},
 "code": "int[] a = { 1, 17, 29, 37 };\nfor (int i = 1; i < a.Length; i++)\n    a[i] = a[i - 1];\nConsole.WriteLine(a[3]);",
 "a": "1",
 "miss": {
@@ -3732,6 +3773,7 @@ export const PRACTICE = {
 {
 "q": "מה יודפס?",
 "sol": "- i = 1: a[1] = a[0] = 5.\n- i = 2: a[2] = a[1] = 5.\n- i = 3: a[3] = a[2] = **5**.",
+"fl": {},
 "code": "int[] a = { 5, 19, 20, 32 };\nfor (int i = 1; i < a.Length; i++)\n    a[i] = a[i - 1];\nConsole.WriteLine(a[3]);",
 "a": "5",
 "miss": {
@@ -3739,7 +3781,9 @@ export const PRACTICE = {
 "32": "a[3] מוחלף בסיבוב האחרון."
 }
 }
-]
+],
+"fig": "auto:arr",
+"fl": {}
 }
 ],
 "e-charge": [
