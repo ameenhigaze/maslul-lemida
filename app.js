@@ -5,17 +5,17 @@ const OWNED = new Set(['classes', 'stages', 'exercises', 'lessons', 'keys', 'not
 const stamp = (r, d) => teacher && d && typeof d === 'object' && OWNED.has(r.type === 'collection' ? r.id : r.parent?.id) ? { ...d, owner: auth.currentUser.uid } : d;
 const setDoc = (r, d, o) => fsSetDoc(r, stamp(r, d), o), addDoc = (r, d) => fsAddDoc(r, stamp(r, d));
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); return b; };
-import * as CFG from './firebase-config.js?v=202612240836';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240836';
-import { COURSES } from './courses.js?v=202612240836';
-import { FIGS } from './figs.js?v=202612240836';
-import { mountSims } from './sims.js?v=202612240836';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202612240836';
-import { PRACTICE } from './practice.js?v=202612240836';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240836';
-import { PREDICT } from './pneu/predict.js?v=202612240836';
-import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202612240836';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202612240836';
+import * as CFG from './firebase-config.js?v=202612240842';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240842';
+import { COURSES } from './courses.js?v=202612240842';
+import { FIGS } from './figs.js?v=202612240842';
+import { mountSims } from './sims.js?v=202612240842';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202612240842';
+import { PRACTICE } from './practice.js?v=202612240842';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240842';
+import { PREDICT } from './pneu/predict.js?v=202612240842';
+import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202612240842';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202612240842';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -61,7 +61,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const mdi = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
 const IMGS = {};
 // שרטוט מעגל לשאלה: התבנית מ-figs.js, והערכים של השאלה (fl) נכתבים במקומות ⟦מפתח|ברירת מחדל⟧
-const qfig = q => { const s = q?.fig && FIGS[q.fig]; return s ? `<div class="cfig qfig">${s.replace(/⟦(\w+)\|([^⟧]*)⟧/g, (_, k, d) => esc(q.fl?.[k] ?? d))}</div>` : ''; };
+const qfig = q => { if (q?.fig?.startsWith('p:')) { const s = pfig(q.fig.slice(2), q.fl || {}); return s ? `<div class="cfig qfig">${s}</div>` : ''; }
+  const s = q?.fig && FIGS[q.fig]; return s ? `<div class="cfig qfig">${s.replace(/⟦(\w+)\|([^⟧]*)⟧/g, (_, k, d) => esc(q.fl?.[k] ?? d))}</div>` : ''; };
 function md(t) {
   const inline = mdi;
   return String(t || '').replace(/\r/g, '').split(/^```[a-zA-Z#]*\s*$/m).map((part, i) => {

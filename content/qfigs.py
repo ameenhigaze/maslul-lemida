@@ -87,3 +87,46 @@ QQ = {
  ('a-opamp', 2): ('t_noninv', {'VI': '1.5V', 'N': '10kΩ', 'F': '30kΩ', 'O': 'Vout = ?'}),
  ('a-opamp', 3): ('t_noninv', {'VI': '2V', 'O': 'Vout = ?'}),
 }
+
+# ---------------- פנאומטיקה: שרטוטים מ-pneu/symbols.js (fig שמתחיל ב-p:). None = הערכים נבנים מהגרסה הראשונה
+_mm = lambda e: '{=' + e + '*10} mm'
+QP.update({
+ ('p-air', 3): ('p:cylf', None, {'m': 'ext', 'D': 'D = ' + _mm('D'), 'p': 'p = {p} bar', 'F': 'F = ?'}),
+ ('p-air', 4): ('p:cylf', None, {'m': 'ret', 'D': 'D = ' + _mm('BD[k][0]'), 'd': 'd = ' + _mm('BD[k][1]'), 'p': 'p = {p} bar', 'F': 'F = ?'}),
+ ('p-air', 5): ('p:cylf', None, {'m': 'ext', 'D': 'D = ' + _mm('D'), 'p': 'p = {p} bar', 'F': 'F = ?', 'e': 'η = {e}'}),
+ ('p-air', 6): ('p:cylf', None, {'m': 'ext', 'D': 'D = ?', 'p': 'p = {p} bar', 'F': 'F = {F} N'}),
+ ('p-air', 7): ('p:cylf', None, {'m': 'single', 'D': 'D = ' + _mm('D'), 's': 's = ' + _mm('s'), 'p': 'p = {p} bar'}),
+ ('p-air', 8): ('p:cylf', None, {'m': 'vol', 'D': 'D = ' + _mm('BD[k][0]'), 'd': 'd = ' + _mm('BD[k][1]'), 's': 's = ' + _mm('s'), 'p': 'p = {p} bar'}),
+ ('p-air', 9): ('p:cylf', None, {'m': 'single', 'D': 'D = ' + _mm('D'), 'p': 'p = {p} bar', 'f': 'קפיץ: {f} N', 'F': 'F = ?'}),
+ ('p-valves', 2): ('p:cyl1', {}, None),
+ ('p-valves', 3): ('p:v52', {}, None),
+ ('p-valves', 6): ('p:v52', {}, None),
+ ('p-valves', 7): ('p:thr', {}, None),
+ ('p-valves', 8): ('p:v52', {}, None),
+ ('p-direct', 2): ('p:sd', None, {'seq': '{s}'}),
+ ('p-direct', 3): ('p:sd', {'seq': 'A+B+A-B-'}, None),
+ ('p-direct', 4): ('p:sd', {'seq': 'A+B+A-B-'}, None),
+ ('p-direct', 6): ('p:sd', None, {'seq': '{s}'}),
+ ('p-direct', 7): ('p:sd', {'seq': 'A+B+C+A-B-C-'}, None),
+ ('p-direct', 9): ('p:sd', None, {'seq': '{s}'}),
+ ('p-cascade', 2): ('p:sd', None, {'seq': '{s}'}),
+ ('p-cascade', 4): ('p:sd', {'seq': 'A+B+B-A-'}, None),
+ ('p-cascade', 5): ('p:sd', None, {'seq': '{s}'}),
+ ('p-cascade', 6): ('p:sd', None, {'seq': '{s}'}),
+ ('p-cascade', 7): ('p:sdg', {'seq': 'A+B+B-C+C-A-'}, None),
+ ('p-cascade', 9): ('p:sd', None, {'seq': '{s}'}),
+})
+QQ.update({
+ ('p-air', 1): ('p:cylf', {'m': 'ext', 'D': 'D = 40 mm', 'p': 'p = 6 bar', 'F': 'F = ?'}),
+ ('p-air', 2): ('p:cylf', {'m': 'ret', 'D': 'D = 50 mm', 'd': 'd = 20 mm', 'p': 'p = 5 bar', 'F': 'F = ?'}),
+ ('p-air', 3): ('p:cylf', {'m': 'ret', 'D': 'D', 'd': 'd', 'p': 'p', 'F': 'F'}),
+ ('p-valves', 0): ('p:v52', {}),
+ ('p-valves', 2): ('p:thr', {}),
+ ('p-valves', 3): ('p:v52', {}),
+ ('p-direct', 0): ('p:sd', {'seq': 'A+B+A-B-'}),
+ ('p-direct', 2): ('p:sd', {'seq': 'A+B+C+A-B-C-'}),
+ ('p-cascade', 0): ('p:sd', {'seq': 'A+B+C+C-B-A-'}),
+ ('p-cascade', 1): ('p:sd', {'seq': 'A+B+B-C+C-A-'}),
+ ('p-cascade', 2): ('p:sdg', {'seq': 'A+B+B-A-'}),
+ ('p-cascade', 3): ('p:sdg', {'seq': 'A+B+B-A-'}),
+})

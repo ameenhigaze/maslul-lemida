@@ -87,10 +87,45 @@ function stepDiag(seq, groups) {
     s += `<line x1="${X(0)}" x2="${X(m)}" y1="${y0}" y2="${y0}" stroke="#d6dde5"/>` + t(16, y1 + 19, Lt, { c: INK, size: 16 }) + t(X(m) + 8, y1 + 4, '1', { size: 10, a: 'start' }) + t(X(m) + 8, y0 + 4, '0', { size: 10, a: 'start' }) + `<path fill="none" stroke="${AIR}" stroke-width="3" d="${d}"/>`; });
   return wrap(W + 10, H, s);
 }
-export function pfig(name) {
+// בוכנה עם מידות ונתונים לחישוב: m = ext (כוח יציאה), ret (כוח חזרה), single (חד-פעולתית), vol (צריכת אוויר)
+const xe = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function cylF(o) {
+  const m = o.m || 'ext', x = 104, y = 50, H = 46, single = m === 'single', rodEnd = x + 250, ret = m === 'ret';
+  let s = cyl(x, y, single, ret ? .7 : .25);
+  s += line(`M${x - 10} ${y}V${y + H}`, MUT, 1.2) + ar(x - 10, y + H / 2, x - 10, y + 2) + ar(x - 10, y + H / 2, x - 10, y + H - 2);
+  if (o.D) s += t(x - 16, y + H / 2 + 4, xe(o.D), { a: 'end', c: INK, size: 12 });
+  if (o.d) s += t(rodEnd - 22, y + H / 2 + 22, xe(o.d), { c: INK, size: 12 });
+  const inA = m !== 'ret', inB = m === 'ret' || m === 'vol';
+  if (inA) s += line(`M${x + 14} ${y + H}V${y + H + 34}`, AIR) + `<path fill="${AIR}" d="M${x + 14} ${y + H + 2}l-6 10h12z"/>`;
+  if (inB) s += line(`M${x + 186} ${y + H}V${y + H + 34}`, AIR) + `<path fill="${AIR}" d="M${x + 186} ${y + H + 2}l-6 10h12z"/>`;
+  if (single) s += sym(`M${x + 186} ${y + H}v12M${x + 180} ${y + H + 12}h12l-6 10z`);
+  if (o.p) s += t(inA ? x + 14 : x + 186, y + H + 50, xe(o.p), { c: AIR, size: 13 });
+  if (o.p && m === 'vol') s += t(x + 186, y + H + 50, xe(o.p), { c: AIR, size: 13 });
+  if (o.F) { const fy = y + H / 2; s += ret ? `<path fill="none" stroke="${ACC}" stroke-width="2.4" d="M${rodEnd + 44} ${fy}H${rodEnd + 6}"/><path fill="${ACC}" d="M${rodEnd + 2} ${fy}l10 -6v12z"/>`
+      : `<path fill="none" stroke="${ACC}" stroke-width="2.4" d="M${rodEnd + 2} ${fy}H${rodEnd + 40}"/><path fill="${ACC}" d="M${rodEnd + 46} ${fy}l-10 -6v12z"/>`;
+    s += t(rodEnd + 24, fy - 12, xe(o.F), { c: ACC, size: 14 }); }
+  if (o.s) s += line(`M${x + 120} ${y - 14}H${rodEnd}`, MUT, 1.2) + ar(x + 170, y - 14, x + 122, y - 14) + ar(x + 200, y - 14, rodEnd - 2, y - 14) + t(x + 185, y - 20, xe(o.s), { c: INK, size: 12 });
+  if (o.e) s += t(430, 20, xe(o.e), { a: 'end', c: INK, size: 13 });
+  if (o.f) s += t(x + 150, y + H + 50, xe(o.f), { c: INK, size: 12 });
+  return wrap(440, 170, s);
+}
+// מכונת הידוק וקידוח: A מהדקת, B מקדחת
+function machine() {
+  let s = `<rect x="60" y="150" width="270" height="12" fill="#d6dde5" stroke="${INK}" stroke-width="1.4"/><rect x="190" y="112" width="80" height="38" fill="#ecd9b0" stroke="${INK}" stroke-width="1.4"/>`
+    + `<rect x="270" y="96" width="14" height="54" fill="#c9d0d8" stroke="${INK}" stroke-width="1.4"/>`
+    + `<rect x="20" y="114" width="100" height="32" fill="${BG}" stroke="${INK}" stroke-width="2"/><rect x="92" y="116" width="8" height="28" fill="${INK}"/><rect x="100" y="125" width="80" height="10" fill="#c9d0d8" stroke="${INK}" stroke-width="1.2"/><rect x="180" y="112" width="10" height="38" fill="${INK}"/>`
+    + `<rect x="214" y="8" width="32" height="64" fill="${BG}" stroke="${INK}" stroke-width="2"/><rect x="216" y="40" width="28" height="8" fill="${INK}"/><rect x="225" y="48" width="10" height="34" fill="#c9d0d8" stroke="${INK}" stroke-width="1.2"/>`
+    + `<rect x="220" y="82" width="20" height="10" fill="${INK}"/>` + sym('M226 92L230 108L234 92M228 98H232', 1.4)
+    + `<path fill="none" stroke="${ACC}" stroke-width="2.4" d="M120 96H160"/><path fill="${ACC}" d="M166 96l-10 -6v12z"/><path fill="none" stroke="${ACC}" stroke-width="2.4" d="M266 34V64"/><path fill="${ACC}" d="M266 70l-6 -10h12z"/>`
+    + t(70, 106, 'A: הידוק', { c: INK, size: 13 }) + t(300, 40, 'B: קידוח', { c: INK, size: 13 }) + t(140, 88, 'A+', { c: ACC, size: 12 }) + t(284, 56, 'B+', { c: ACC, size: 12 }) + t(230, 140, 'חלק', { size: 11 });
+  return wrap(360, 175, s);
+}
+export function pfig(name, o) {
   const [k, ...a] = name.split(':');
-  if (k === 'sd') return stepDiag(a[0], 0);
-  if (k === 'sdg') return stepDiag(a[0], 1);
+  if (k === 'sd') return stepDiag(o?.seq || a[0], 0);
+  if (k === 'sdg') return stepDiag(o?.seq || a[0], 1);
+  if (k === 'cylf') return cylF(o || Object.fromEntries(a.map(x => { const i = x.indexOf('='); return i < 0 ? ['m', x] : [x.slice(0, i), x.slice(i + 1)]; })));
+  if (k === 'mach') return machine();
   return F[k] ? F[k]() : '';
 }
 export const PFIG_NAMES = Object.keys(F);
