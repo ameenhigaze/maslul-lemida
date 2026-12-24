@@ -5,17 +5,17 @@ const OWNED = new Set(['classes', 'stages', 'exercises', 'lessons', 'keys', 'not
 const stamp = (r, d) => teacher && d && typeof d === 'object' && OWNED.has(r.type === 'collection' ? r.id : r.parent?.id) ? { ...d, owner: auth.currentUser.uid } : d;
 const setDoc = (r, d, o) => fsSetDoc(r, stamp(r, d), o), addDoc = (r, d) => fsAddDoc(r, stamp(r, d));
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); return b; };
-import * as CFG from './firebase-config.js?v=202612240646';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240646';
-import { COURSES } from './courses.js?v=202612240646';
-import { FIGS } from './figs.js?v=202612240646';
-import { mountSims } from './sims.js?v=202612240646';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202612240646';
-import { PRACTICE } from './practice.js?v=202612240646';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240646';
-import { PREDICT } from './pneu/predict.js?v=202612240646';
-import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202612240646';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202612240646';
+import * as CFG from './firebase-config.js?v=202612240749';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240749';
+import { COURSES } from './courses.js?v=202612240749';
+import { FIGS } from './figs.js?v=202612240749';
+import { mountSims } from './sims.js?v=202612240749';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202612240749';
+import { PRACTICE } from './practice.js?v=202612240749';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240749';
+import { PREDICT } from './pneu/predict.js?v=202612240749';
+import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202612240749';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202612240749';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -98,7 +98,10 @@ let aiState = 'unknown', rulesOld = false, notifyTopic, rulesText = '';
 const aiPending = new Set(), aiLocal = {};
 function blank() { return { classes: [], users: [], stages: [], exercises: [], subs: [], lessons: [], exams: [], runs: [], keys: {}, notes: {}, notify: null, teachers: [], got: {}, profile: undefined, myClass: null }; }
 const find = (k, id) => S[k].find(x => x.id === id);
-const setLessons = rows => { S.lessons = rows.filter(l => l.kind !== 'exam'); S.exams = rows.filter(l => l.kind === 'exam'); if (!teacher) for (const l of S.lessons) { if (l.base) registerMine({ id: l.course, subject: l.subject, title: l.title, desc: l.desc || '', pages: l.pages || [], qs: [], checks: l.base.checks || [], pr: l.base.pr || [], imgs: l.imgs || {} }); if (l.course && l.ov) applyOv(l.course, l.ov); } };
+// קורס שנשלח לפני שנוספו שרטוטים: עמוד שהמורה לא שינה מתעדכן לגרסה החדשה של הקורס
+const figless = t => String(t || '').replace(/\[\[fig:\w+\]\]/g, '').replace(/\s+/g, ' ').trim();
+const freshPages = l => { const o = !l.base && l.course && ORIG[l.course]; if (o && Array.isArray(l.pages) && l.pages.length === o.pages.length) l.pages = l.pages.map((p, i) => p !== o.pages[i] && figless(p) === figless(o.pages[i]) ? o.pages[i] : p); return l; };
+const setLessons = rows => { rows.forEach(freshPages); S.lessons = rows.filter(l => l.kind !== 'exam'); S.exams = rows.filter(l => l.kind === 'exam'); if (!teacher) for (const l of S.lessons) { if (l.base) registerMine({ id: l.course, subject: l.subject, title: l.title, desc: l.desc || '', pages: l.pages || [], qs: [], checks: l.base.checks || [], pr: l.base.pr || [], imgs: l.imgs || {} }); if (l.course && l.ov) applyOv(l.course, l.ov); } };
 /* ---------- עריכת החומר: שינויים של המורה מעל החומר המקורי ----------
    אצל המורה: keys/co_{id} = { pages:{i}, checks:{i}, qs:{i}, pr:{i} }. אצל התלמיד: נשמר בתוך מסמך הקורס (pages, qs, ov). */
 const ORIG = Object.fromEntries(COURSES.map(co => [co.id, JSON.parse(JSON.stringify({ pages: co.pages, checks: co.checks || [], qs: co.qs, pr: PRACTICE[co.id] || [] }))]));
