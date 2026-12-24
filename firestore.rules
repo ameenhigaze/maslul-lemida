@@ -138,6 +138,12 @@ service cloud.firestore {
       }
     }
     // הערות ה-AI למורה (ציון מוצע וחשד לשימוש ב-AI): רק המורה.
+    // המורה בודק תשובה בכתב מקורס: משוב ופתרון נכון לתלמיד
+    match /lrev/{id} {
+      allow read: if mine(resource.data) || (signed() && resource.data.uid == request.auth.uid);
+      allow create, update: if newMine() && ownsClass(request.resource.data.classId);
+      allow delete: if mine(resource.data);
+    }
     match /notes/{id} {
       allow read, delete: if mine(resource.data);
       allow create: if newMine();

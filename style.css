@@ -415,3 +415,8 @@ body.boarding{overflow:hidden}
 .b-send{display:flex;gap:8px;margin-top:6px}.b-send input{flex:1;margin:0}
 #toast{z-index:30}
 body:has(.fab) #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+/* משוואה בשורה משלה, משמאל לימין, עם גלילה לצדדים כשהיא ארוכה */
+.eq{display:block;width:fit-content;max-width:100%;box-sizing:border-box;margin:6px auto;padding:6px 12px;direction:ltr;unicode-bidi:isolate;text-align:left;white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;background:#eef4fb;border:1px solid #d7e4f2;border-radius:8px;font-weight:600;font-size:16px;line-height:1.5;scrollbar-width:thin}
+.eq.eqc{font:500 15px/1.5 ui-monospace,Consolas,monospace}
+.eq code,.eq b{all:unset}
+.lrv{border-inline-start:4px solid var(--or,#f08a24);padding-inline-start:10px}
