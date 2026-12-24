@@ -472,14 +472,15 @@ P['a-opamp'] = [
 ]
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'practice_pneu.py'), encoding='utf-8').read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'practice_more.py'), encoding='utf-8').read())
 
 # ======================= build =======================
 CS = {'io', 'mod', 'inc', 'if', 'for', 'while', 'arr'}
 rng = random.Random(11)
 outp = {}
 for cid, qs in P.items():
-    assert len(qs) == 10, (cid, len(qs))
-    lv = [q['lvl'] for q in qs]
+    assert len(qs) >= 10, (cid, len(qs))
+    lv = [q['lvl'] for q in qs[:10]]
     assert lv == sorted(lv) and lv.count(1) >= 2 and lv.count(3) >= 2, (cid, lv)
     res = []
     for q in qs:
