@@ -1,15 +1,15 @@
 import { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator,
   getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, connectFirestoreEmulator, getDocs } from './vendor/firebase.js';
-import * as CFG from './firebase-config.js?v=202612232213';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612232213';
-import { COURSES } from './courses.js?v=202612232213';
-import { FIGS } from './figs.js?v=202612232213';
-import { mountSims } from './sims.js?v=202612232213';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202612232213';
-import { PRACTICE } from './practice.js?v=202612232213';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612232213';
-import { PREDICT } from './pneu/predict.js?v=202612232213';
-import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt } from './ai.js?v=202612232213';
+import * as CFG from './firebase-config.js?v=202612240408';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240408';
+import { COURSES } from './courses.js?v=202612240408';
+import { FIGS } from './figs.js?v=202612240408';
+import { mountSims } from './sims.js?v=202612240408';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202612240408';
+import { PRACTICE } from './practice.js?v=202612240408';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240408';
+import { PREDICT } from './pneu/predict.js?v=202612240408';
+import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt } from './ai.js?v=202612240408';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -92,6 +92,10 @@ function blank() { return { classes: [], users: [], stages: [], exercises: [], s
 const find = (k, id) => S[k].find(x => x.id === id);
 const setLessons = rows => { S.lessons = rows.filter(l => l.kind !== 'exam'); S.exams = rows.filter(l => l.kind === 'exam'); };
 const classStages = cid => S.stages.filter(s => s.classId === cid).sort(byOrder);
+const LEVELS = ['', 'בסיסית', 'בינונית', 'גבוהה'], LVL_CLS = ['', 'ok', 'mid', 'bad'];
+const lvlPill = n => n ? `<span class="pill lv${n}">רמה ${LEVELS[n]}</span>` : '';
+const stageFor = (g, uid) => !(g.assigned || []).length || g.assigned.includes(uid);
+const whoText = (g, cid) => (g.assigned || []).length ? `${g.assigned.length === 1 ? 'תלמיד אחד' : g.assigned.length + ' תלמידים'}: ${g.assigned.map(u => find('users', u)?.name.split(' ')[0]).filter(Boolean).slice(0, 4).join(', ')}${g.assigned.length > 4 ? '…' : ''}` : 'כל הכיתה';
 const stageEx = sid => S.exercises.filter(e => e.stageId === sid).sort(byOrder);
 const classStudents = (cid, st = 'approved') => S.users.filter(u => u.classId === cid && u.status === st).sort((a, b) => (b.points || 0) - (a.points || 0) || a.name.localeCompare(b.name, 'he'));
 const subsOf = f => S.subs.filter(f).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
@@ -269,7 +273,7 @@ function contCard(uid) {
 function vStudentHome() {
   const p = S.profile, { uid, mates, rank, solved } = myStats();
   band([], 'שלום ' + p.name.split(' ')[0], S.myClass?.name || '', [[myPoints(), 'נקודות', 1], [(rank || '–') + '/' + mates.length, 'מקום בכיתה'], [solved, 'תרגולים נפתרו'], ['🔥' + streakOf(uid), 'ימים ברצף']], '<button class="btn ghost sm" data-act="logout">יציאה</button>', 1, courseOf(nextLesson(uid)[0]));
-  const stages = S.stages.filter(s => s.classId === p.classId).sort(byOrder);
+  const stages = S.stages.filter(s => s.classId === p.classId && stageFor(s, uid)).sort(byOrder);
   const fresh = subsOf(u => u.status === 'reviewed' && Date.now() - (u.reviewedAt || 0) < 4 * 864e5).slice(0, 3);
   const pend = subsOf(u => u.status !== 'reviewed').length;
   let curFound = false;
@@ -461,14 +465,15 @@ function vClass(c) {
   if (tab === 'students') {
     body = `<div class="code-box"><div class="grow"><small style="opacity:.8">קוד הצטרפות לכיתה</small><br><b>${esc(c.code)}</b></div><button class="btn or sm" data-act="copyInvite" data-id="${esc(c.id)}">העתק הזמנה</button><a class="btn sm" style="background:#4fb3e8;color:#10223a" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteText(c))}">וואטסאפ</a></div>
       ${pend.length ? `<section class="sec" style="margin-top:16px"><h2>בקשות הצטרפות</h2><div class="card">${pend.map(reqRow).join('')}</div></section>` : ''}
-      <section class="sec" style="margin-top:16px"><h2>תלמידים בכיתה</h2><div class="card">${studs.map((s, i) => `<a class="row" href="#s-${esc(s.id)}"><span class="rank">${i + 1}</span><div class="grow"><b>${esc(s.name)}</b><br><small dir="ltr" style="display:inline-block">@${esc(s.username)}</small></div><span class="pill mid">${s.points || 0} נק'</span></a>`).join('') || '<div class="empty">עוד אין תלמידים מאושרים. שלח לתלמידים את קוד הכיתה.</div>'}</div>${studs.length ? `<div class="acts"><button class="btn sm" data-act="exportGrades" data-id="${esc(c.id)}">📥 ייצוא ציונים לאקסל</button></div>` : ''}</section>`;
+      <section class="sec" style="margin-top:16px"><h2>תלמידים בכיתה</h2><div class="card">${studs.map((s, i) => `<a class="row" href="#s-${esc(s.id)}"><span class="rank">${i + 1}</span><div class="grow"><b>${esc(s.name)}</b> ${s.level ? `<small class="lvt lv${s.level}">${LEVELS[s.level]}</small>` : ''}<br><small dir="ltr" style="display:inline-block">@${esc(s.username)}</small></div><span class="pill mid">${s.points || 0} נק'</span></a>`).join('') || '<div class="empty">עוד אין תלמידים מאושרים. שלח לתלמידים את קוד הכיתה.</div>'}</div>${studs.length ? `<div class="acts"><button class="btn sm" data-act="exportGrades" data-id="${esc(c.id)}">📥 ייצוא ציונים לאקסל</button></div>` : ''}</section>`;
   } else if (tab === 'stages') {
-    const st = classStages(c.id);
-    body = st.map((s, i) => `<section class="card"><div class="stage"><div class="dot ${s.open ? 'done' : ''}">${i + 1}</div><div class="grow"><b style="font-size:18px">${esc(s.title)}</b>${s.desc ? `<br><small class="mute">${esc(s.desc)}</small>` : ''}</div>
-        <label class="switch" style="margin:0"><input type="checkbox" data-toggle="${esc(s.id)}"${s.open ? ' checked' : ''}><span>${s.open ? 'פתוח לכיתה' : 'נעול'}</span></label></div>
+    const st = classStages(c.id).filter(s => !stLvl || s.level === stLvl);
+    body = `<div class="acts" style="margin-top:0"><button class="btn or sm" data-act="packForm" data-id="${esc(c.id)}">✨ שלבים מוכנים לכל קורס</button><button class="btn ghost sm" data-act="levelsForm" data-id="${esc(c.id)}">רמות התלמידים</button></div>
+      <div class="seg">${[0, 1, 2, 3].map(n => `<button class="${stLvl === n ? 'on' : ''}" data-act="stLvl" data-id="${n}">${n ? LEVELS[n] : 'כל הרמות'}</button>`).join('')}</div>` + (st.map((s, i) => `<section class="card"><div class="stage"><div class="dot ${s.open ? 'done' : ''}">${i + 1}</div><div class="grow"><b style="font-size:18px">${esc(s.title)}</b>${s.level ? `<br>${lvlPill(s.level)}` : ''}${s.desc ? `<br><small class="mute">${esc(s.desc)}</small>` : ''}<br><small>👥 ${esc(whoText(s, c.id))}</small></div>
+        <label class="switch" style="margin:0"><input type="checkbox" data-toggle="${esc(s.id)}"${s.open ? ' checked' : ''}><span>${s.open ? 'פתוח' : 'נעול'}</span></label></div>
         ${stageEx(s.id).map(e => { const n = new Set(S.subs.filter(u => u.exerciseId === e.id).map(u => u.uid)).size; return `<a class="row" href="#e-${esc(e.id)}"><div class="grow"><b>${esc(e.title)}</b>${kindTag(e)}<br><small>${e.points} נק' · ${n}/${studs.length} הגישו</small></div></a>`; }).join('') || '<p class="mute">אין תרגולים בשלב.</p>'}
-        <div class="acts"><button class="btn sm" data-act="exForm" data-s="${esc(s.id)}">תרגול חדש</button><button class="btn ghost sm" data-act="stageForm" data-id="${esc(c.id)}" data-s="${esc(s.id)}">עריכת השלב</button></div></section>`).join('') || `<div class="card empty">אין שלבים. אפשר להוסיף שלבים מוכנים של C# בלחיצה אחת.<div class="acts" style="justify-content:center"><button class="btn or" data-act="seed" data-id="${esc(c.id)}">הוסף שלבי C# מוכנים</button></div></div>`;
-    body += `<div class="acts"><button class="btn or" data-act="stageForm" data-id="${esc(c.id)}">שלב חדש</button></div>`;
+        <div class="acts"><button class="btn sm" data-act="exForm" data-s="${esc(s.id)}">תרגול חדש</button><button class="btn ghost sm" data-act="stageForm" data-id="${esc(c.id)}" data-s="${esc(s.id)}">עריכת השלב</button></div></section>`).join('') || `<div class="card empty">אין עדיין שלבים. אפשר ליצור שלבים מוכנים לכל קורס (הכפתור למעלה), או להוסיף את שלבי C# בלחיצה אחת.<div class="acts" style="justify-content:center"><button class="btn or" data-act="seed" data-id="${esc(c.id)}">הוסף שלבי C# מוכנים</button></div></div>`);
+    body += `<div class="acts"><button class="btn or" data-act="stageForm" data-id="${esc(c.id)}">שלב חדש</button>${classStages(c.id).length ? `<button class="btn ghost" data-act="seed" data-id="${esc(c.id)}">שלבי C# מוכנים</button>` : ''}</div>`;
   } else if (tab === 'lessons') {
     body = examsSection(c) + vLessonsTab(c);
   } else if (tab === 'review') {
@@ -506,7 +511,7 @@ function vStudentCard(s) {
   const st = classStages(s.classId).map(g => { const ex = stageEx(g.id), d = ex.filter(e => (bestScore(s.id, e.id) ?? 0) >= 60).length; return [g.title, ex.length ? d / ex.length * 100 : 0, `${d}/${ex.length}`]; });
   return `<section class="sec"><h2>איפה ${esc(s.name.split(' ')[0])} מתקשה</h2><div class="card">${weak ? `<p style="margin:0 0 8px">החלק החלש ביותר: <b style="color:var(--ord)">${esc(weak[0])}</b></p>${bars(pa.map(([l, v]) => [l, v ?? 0, v ?? '–']), 100)}` : '<p class="mute" style="margin:0">יופיע אחרי הגשה שנבדקה.</p>'}</div>${tr.length ? `<div class="card"><b>טעויות חוזרות</b>${bars(tr)}</div>` : ''}</section>
     <section class="sec"><h2>תגים <small class="mute">${badgesOf(s.id).filter(b => b.got).length}/${BADGES.length}</small></h2><div class="card">${(() => { const im = improveOf(s.id); return `<p style="margin:0 0 10px">השבוע: <b>${im.cur}</b> תשובות נכונות · בשבוע שעבר: ${im.last} ${im.d > 0 ? `<span class="pill ok">+${im.d}</span>` : ''}</p>`; })()}${badgeGrid(badgesOf(s.id))}</div></section>
-    <section class="sec"><h2>נושאים אישיים</h2><div class="card">${S.lessons.filter(l => (l.assigned || []).includes(s.id)).map(l => { const x = lessonStatus(l, s.id); return `<a class="row" href="#n-${esc(l.id)}"><div class="grow"><b>${esc(l.title)}</b><br><small>${esc(runDetail(l, s.id))}</small></div><span class="pill ${x.cls}">${x.txt}</span></a>`; }).join('') || '<div class="empty">אין נושאים אישיים.</div>'}<div class="acts"><button class="btn sm" data-act="assignFor" data-id="${esc(s.id)}">שיוך נושאים</button></div></div></section>
+    <section class="sec"><h2>קורסים ונושאים של ${esc(s.name.split(' ')[0])}</h2><div class="card">${S.lessons.filter(l => (l.assigned || []).includes(s.id)).map(l => { const x = lessonStatus(l, s.id); return `<a class="row" href="#n-${esc(l.id)}"><div class="grow"><b>${esc(l.title)}</b><br><small>${esc(runDetail(l, s.id))}</small></div><span class="pill ${x.cls}">${x.txt}</span></a>`; }).join('') || '<div class="empty">אין נושאים אישיים.</div>'}<div class="acts"><button class="btn or sm" data-act="assignFor" data-id="${esc(s.id)}">שיוך קורסים לתלמיד</button></div></div></section>
     ${simStudent(s.id)}
     ${st.length ? `<section class="sec"><h2>התקדמות בשלבים</h2><div class="card">${bars(st, 100)}</div></section>` : ''}
     <section class="sec"><h2>הגשות</h2><div class="card">${subs.map(subRowTeacher).join('') || '<div class="empty">אין הגשות.</div>'}</div></section>`;
@@ -797,8 +802,32 @@ const A = {
         else batch.set(er, { ...base, type: 'open' }); } }
     await batch.commit(); toast('נוספו 8 שלבים. שלב 1 כבר פתוח לכיתה.');
   },
-  stageForm(cid, b) { const sid = b.dataset.s, s = sid && find('stages', sid); openSheet(s ? 'עריכת שלב' : 'שלב חדש', `<label for="f-name">שם השלב</label><input id="f-name" value="${esc(s?.title || '')}" placeholder="למשל לולאת for"><label for="f-desc">תיאור קצר <small>(לא חובה)</small></label><input id="f-desc" value="${esc(s?.desc || '')}"><div class="acts"><button class="btn or" data-act="saveStage" data-id="${esc(cid)}" data-s="${esc(sid || '')}">שמירה</button>${s ? `<button class="btn danger" data-act="delStage" data-id="${esc(sid)}">מחיקה</button>` : ''}</div><div class="status"></div>`); },
-  async saveStage(cid, b) { const title = val('f-name'), desc = val('f-desc'), sid = b.dataset.s; if (!title) return setStatus('צריך שם'); if (sid) await updateDoc(doc(db, 'stages', sid), { title, desc }); else await addDoc(collection(db, 'stages'), { title, desc, classId: cid, open: false, order: classStages(cid).reduce((m, x) => Math.max(m, x.order ?? 0), 0) + 1, at: Date.now() }); closeSheet(); },
+  who(v, b) { const w = document.getElementById('who'); w.dataset.v = v; w.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.id === v)); document.getElementById('whoPick').hidden = v !== 'some'; },
+  stLvl(v) { stLvl = +v; render(); },
+  packForm(cid) { const subs = [...new Set(COURSES.filter(co => PRACTICE[co.id]).map(co => co.subject || 'C#'))];
+    openSheet('שלבים מוכנים', `<p class="mute" style="margin-top:0">בוחרים קורסים ורמות. לכל קורס ורמה נוצר שלב עם תרגולים שנבדקים אוטומטית.</p>
+      <label>רמות</label><div class="checks row3">${[1, 2, 3].map(n => `<label class="check"><input type="checkbox" name="pl" value="${n}" checked><span>${LEVELS[n]}</span></label>`).join('')}</div>
+      <label>קורסים</label>${subs.map(sb => `<p class="mute" style="margin:8px 0 4px"><b>${esc(sb === 'C#' ? 'תכנות ב-C#' : sb)}</b></p><div class="checks">${COURSES.filter(co => PRACTICE[co.id] && (co.subject || 'C#') === sb).map(co => `<label class="check"><input type="checkbox" name="pc" value="${esc(co.id)}"><span>${esc(co.title)}</span></label>`).join('')}</div>`).join('')}
+      ${whoBox(cid, [])}
+      <label class="switch"><input type="checkbox" id="p-open" checked><span>לפתוח מיד</span></label>
+      <div class="acts"><button class="btn or" data-act="savePack" data-id="${esc(cid)}">יצירת השלבים</button></div><div class="status" role="alert"></div>`); },
+  async savePack(cid, b) { const lv = [...sbody.querySelectorAll('input[name=pl]:checked')].map(i => +i.value), cs = [...sbody.querySelectorAll('input[name=pc]:checked')].map(i => COURSES.find(c => c.id === i.value)), assigned = whoPicked(), open = $('#p-open').checked;
+    if (!lv.length || !cs.length) return setStatus('בחר לפחות קורס אחד ורמה אחת'); if (assigned && !assigned.length) return setStatus('בחר לפחות תלמיד אחד, או "כל הכיתה"');
+    b.disabled = true; setStatus('יוצר שלבים…');
+    try { let order = classStages(cid).reduce((m, x) => Math.max(m, x.order ?? 0), 0), n = 0, k = 0;
+      for (const co of cs) for (const l of lv) { const batch = writeBatch(db), c = await addPack(cid, co, l, assigned || [], open, batch, ++order); if (c) { await batch.commit(); n += c; k++; } }
+      closeSheet(); toast(`נוצרו ${k} שלבים עם ${n} תרגולים`); } catch (err) { b.disabled = false; setStatus('היצירה נכשלה: ' + (err.code || err.message)); } },
+  levelsForm(cid) { const studs = classStudents(cid);
+    openSheet('רמות התלמידים', `<p class="mute" style="margin-top:0">הרמה עוזרת לבחור מהר תלמידים לשלב או לקורס. היא לא מוצגת לתלמידים באפליקציה.</p>${studs.map(s => `<div class="row"><div class="grow"><b>${esc(s.name)}</b></div><div class="seg sm" data-u="${esc(s.id)}" data-v="${s.level || 0}">${[0, 1, 2, 3].map(n => `<button type="button" class="${(s.level || 0) === n ? 'on' : ''}" data-act="lvlPick" data-id="${n}">${n ? LEVELS[n] : '–'}</button>`).join('')}</div></div>`).join('') || '<p class="mute">אין תלמידים.</p>'}
+      <div class="acts"><button class="btn or" data-act="saveLevels" data-id="${esc(cid)}">שמירה</button></div><div class="status" role="alert"></div>`); },
+  lvlPick(v, b) { const g = b.parentElement; g.dataset.v = v; g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); },
+  async saveLevels(cid, b) { const batch = writeBatch(db); let n = 0;
+    sbody.querySelectorAll('.seg[data-u]').forEach(g => { const s = find('users', g.dataset.u), v = +g.dataset.v; if ((s.level || 0) !== v) { batch.update(doc(db, 'users', s.id), { level: v }); n++; } });
+    b.disabled = true; try { await batch.commit(); closeSheet(); toast(n ? `עודכנו ${n} תלמידים` : 'לא היה שינוי'); } catch (err) { b.disabled = false; setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השמירה נכשלה.'); } },
+  stageForm(cid, b) { const sid = b.dataset.s, s = sid && find('stages', sid); openSheet(s ? 'עריכת שלב' : 'שלב חדש', `<label for="f-name">שם השלב</label><input id="f-name" value="${esc(s?.title || '')}" placeholder="למשל לולאת for"><label for="f-desc">תיאור קצר <small>(לא חובה)</small></label><input id="f-desc" value="${esc(s?.desc || '')}">
+      <label for="f-lvl">רמת קושי</label><select id="f-lvl">${[0, 1, 2, 3].map(n => `<option value="${n}"${(s?.level || 0) === n ? ' selected' : ''}>${n ? LEVELS[n] : 'ללא'}</option>`).join('')}</select>
+      ${whoBox(cid, s?.assigned)}<div class="acts"><button class="btn or" data-act="saveStage" data-id="${esc(cid)}" data-s="${esc(sid || '')}">שמירה</button>${s ? `<button class="btn danger" data-act="delStage" data-id="${esc(sid)}">מחיקה</button>` : ''}</div><div class="status"></div>`); },
+  async saveStage(cid, b) { const title = val('f-name'), desc = val('f-desc'), sid = b.dataset.s, level = +val('f-lvl') || 0, assigned = whoPicked(); if (!title) return setStatus('צריך שם'); if (assigned && !assigned.length) return setStatus('בחר לפחות תלמיד אחד, או "כל הכיתה"'); if (sid) await updateDoc(doc(db, 'stages', sid), { title, desc, level, assigned: assigned || [] }); else await addDoc(collection(db, 'stages'), { title, desc, level, assigned: assigned || [], classId: cid, open: false, order: classStages(cid).reduce((m, x) => Math.max(m, x.order ?? 0), 0) + 1, at: Date.now() }); closeSheet(); },
   async delStage(id, b) { if (!sure(b)) return; if (stageEx(id).length) return setStatus('יש בשלב תרגולים. מחק אותם קודם.'); await deleteDoc(doc(db, 'stages', id)); closeSheet(); },
   exForm(_, b) { const s = find('stages', b.dataset.s), eid = b.dataset.e, e = eid && find('exercises', eid);
     const k = S.keys['ex_' + eid], type = e?.type || 'open';
@@ -807,6 +836,7 @@ const A = {
       <label for="f-title">כותרת</label><input id="f-title" value="${esc(e?.title || '')}"><label for="f-q">השאלה <small data-k="auto">(הוראה קצרה לתלמיד)</small></label><textarea id="f-q" style="min-height:100px">${esc(e?.question || '')}</textarea>
       <div data-k="choice"><label for="f-opts">התשובות</label><p class="mute" style="margin:0 0 6px">${KINDS.choice.help}</p><textarea id="f-opts" placeholder="3\n*2\n3.4">${esc(k?.src?.opts || '')}</textarea></div>
       <div data-k="code"><label for="f-code">קוד</label><p class="mute" id="f-help" style="margin:0 0 6px"></p><textarea id="f-code" class="code" spellcheck="false" autocapitalize="off" autocorrect="off" style="min-height:150px">${esc(k?.src?.code || '')}</textarea></div>
+      <div data-k="numk"><label for="f-num">התשובה הנכונה (מספר)</label><div class="grid2"><input id="f-num" inputmode="decimal" dir="ltr" value="${esc(k?.src?.num ?? '')}"><input id="f-unit" placeholder="יחידה, למשל V" value="${esc(k?.src?.unit || e?.unit || '')}"></div></div>
       <div data-k="output"><label for="f-out">הפלט הנכון</label><textarea id="f-out" class="code" spellcheck="false" autocapitalize="off" autocorrect="off">${esc(k?.src?.out || '')}</textarea></div>
       <div data-k="auto"><label for="f-tag">נושא לחזרה אם טועים <small>(למפת הקשיים)</small></label><select id="f-tag"><option value="">ללא</option>${TAGS.map(t => `<option${t === e?.tag ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
       <label for="f-pts">ניקוד</label><input id="f-pts" type="number" inputmode="numeric" min="1" max="100" value="${esc(e?.points ?? 10)}">
@@ -815,15 +845,15 @@ const A = {
     let question = val('f-q'); if (isAuto(type) && !question) question = KINDS[type].name;
     if (!title || !question) return setStatus('צריך כותרת ושאלה');
     let data = { title, question, points, type }, key = { solution };
-    if (isAuto(type)) { const src = { opts: document.getElementById('f-opts').value, code: document.getElementById('f-code').value, out: document.getElementById('f-out').value }, r = await build(type, src);
+    if (isAuto(type)) { const src = { opts: document.getElementById('f-opts').value, code: document.getElementById('f-code').value, out: document.getElementById('f-out').value, ...(type === 'num' ? { num: val('f-num'), unit: val('f-unit') } : {}) }, r = await build(type, src);
       if (r.error) return setStatus(r.error);
-      data = { ...data, tag: val('f-tag'), items: [], code: '', ...r.pub }; key = { solution: '', answer: r.answer, src }; }
+      data = { ...data, tag: val('f-tag'), items: [], code: '', ...r.pub, ...(type === 'num' ? { unit: val('f-unit') } : {}) }; key = { solution: '', answer: r.answer, src }; }
     b.disabled = true;
     if (eid) await updateDoc(doc(db, 'exercises', eid), data); else { const r = await addDoc(collection(db, 'exercises'), { ...data, stageId: s.id, classId: s.classId, open: !!s.open, order: stageEx(s.id).length + 1, at: Date.now() }); eid = r.id; }
     await setDoc(doc(db, 'keys', 'ex_' + eid), key); closeSheet(); },
   async delEx(id, b) { if (!sure(b)) return; if (S.subs.some(u => u.exerciseId === id)) return setStatus('יש הגשות לתרגול הזה, ולכן אי אפשר למחוק אותו.'); await deleteDoc(doc(db, 'exercises', id)); await deleteDoc(doc(db, 'keys', 'ex_' + id)); const c = find('exercises', id)?.classId; closeSheet(); location.hash = 'c-' + (c || ''); },
-  studentForm(id) { const s = find('users', id); openSheet('עריכת תלמיד', `<label for="f-name">שם</label><input id="f-name" value="${esc(s.name)}"><label for="f-class">כיתה</label><select id="f-class">${S.classes.map(c => `<option value="${esc(c.id)}"${c.id === s.classId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select><p class="mute">שכח סיסמה? מחק את התלמיד, והוא יירשם מחדש עם שם משתמש אחר. ההגשות שלו יימחקו.</p><div class="acts"><button class="btn or" data-act="saveStudent" data-id="${esc(id)}">שמירה</button><button class="btn danger" data-act="delStudent" data-id="${esc(id)}">מחיקת התלמיד</button></div><div class="status"></div>`); },
-  async saveStudent(id) { await updateDoc(doc(db, 'users', id), { name: val('f-name') || find('users', id).name, classId: val('f-class') }); closeSheet(); },
+  studentForm(id) { const s = find('users', id); openSheet('עריכת תלמיד', `<label for="f-name">שם</label><input id="f-name" value="${esc(s.name)}"><label for="f-class">כיתה</label><select id="f-class">${S.classes.map(c => `<option value="${esc(c.id)}"${c.id === s.classId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select><label for="f-lvl">רמה</label><select id="f-lvl">${[0, 1, 2, 3].map(n => `<option value="${n}"${(s.level || 0) === n ? ' selected' : ''}>${n ? LEVELS[n] : 'ללא'}</option>`).join('')}</select><p class="mute">שכח סיסמה? מחק את התלמיד, והוא יירשם מחדש עם שם משתמש אחר. ההגשות שלו יימחקו.</p><div class="acts"><button class="btn or" data-act="saveStudent" data-id="${esc(id)}">שמירה</button><button class="btn danger" data-act="delStudent" data-id="${esc(id)}">מחיקת התלמיד</button></div><div class="status"></div>`); },
+  async saveStudent(id) { await updateDoc(doc(db, 'users', id), { name: val('f-name') || find('users', id).name, classId: val('f-class'), level: +val('f-lvl') || 0 }); closeSheet(); },
   async delStudent(id, b) { if (!sure(b)) return; const c = find('users', id)?.classId; for (const u of S.subs.filter(u => u.uid === id)) await deleteDoc(doc(db, 'subs', u.id)); await deleteDoc(doc(db, 'users', id)); closeSheet(); location.hash = 'c-' + c; },
   async delSub(id, b) { if (!sure(b)) return; const u = find('subs', id); await deleteDoc(doc(db, 'subs', id)); S.subs = S.subs.filter(x => x.id !== id); await recalcPoints(u.uid); location.hash = 'c-' + u.classId; },
   solve(eid) {
@@ -897,7 +927,7 @@ const A = {
   }
 };
 function exKind(t) {
-  const show = { open: ['open'], choice: ['choice', 'auto'], output: ['code', 'output', 'auto'], order: ['code', 'auto'], blank: ['code', 'auto'], bug: ['code', 'auto'] }[t] || ['open'];
+  const show = { open: ['open'], num: ['numk', 'auto'], choice: ['choice', 'auto'], output: ['code', 'output', 'auto'], order: ['code', 'auto'], blank: ['code', 'auto'], bug: ['code', 'auto'] }[t] || ['open'];
   sbody.querySelectorAll('[data-k]').forEach(el => { el.hidden = !show.includes(el.dataset.k); });
   const h = document.getElementById('f-help'); if (h) h.textContent = KINDS[t]?.help || '';
 }
@@ -1004,6 +1034,7 @@ function courseStats(l, mine) {
     ${qrows.length ? `<div class="card"><b>הצלחה בניסיון הראשון בשאלות הסיום</b>${bars(qrows, 100)}</div>` : ''}</section>`;
 }
 const cpage = {}, ckState = {};
+let stLvl = 0;
 /* ---------- רצף ימים, חזרה מרווחת ותרגול מדורג ---------- */
 // בבדיקות (?emu) אפשר "להריץ קדימה" ימים עם localStorage.skewDays.
 const now = () => Date.now() + (EMU ? (+localStorage.getItem('skewDays') || 0) * DAY : 0);
@@ -1422,10 +1453,43 @@ function qKind(i, t) {
   box.querySelector('.q-code')?.classList.toggle('code', t !== 'text');
   const ol = box.querySelector('[data-g=out] label'); if (ol) ol.textContent = t === 'num' ? 'התשובה הנכונה (מספר. מקבלים סטייה של 3%)' : 'הפלט הנכון';
 }
+
+// "למי?": כל הכיתה או תלמידים מסוימים
+function whoBox(cid, assigned) {
+  const some = (assigned || []).length > 0;
+  return `<label>למי השלב?</label><div class="seg" id="who" data-v="${some ? 'some' : 'all'}"><button type="button" class="${some ? '' : 'on'}" data-act="who" data-id="all">כל הכיתה</button><button type="button" class="${some ? 'on' : ''}" data-act="who" data-id="some">תלמידים מסוימים</button></div>
+    <div id="whoPick"${some ? '' : ' hidden'}>${studentPicker(cid, new Set(assigned || []))}</div>`;
+}
+const whoPicked = () => document.getElementById('who')?.dataset.v === 'some' ? pickedStudents() : null;
+// שלבים מוכנים מתוך מאגר התרגול: לכל קורס שלב לכל רמה
+const unmd = t => String(t || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
+function packExercise(q) {
+  const points = [0, 5, 10, 15][q.lvl], question = unmd(q.q) + (q.k === 'ch' && q.code ? '\n\n' + q.code : '');
+  if (q.k === 'ch') return { type: 'choice', points, question, src: { opts: q.opts.map((o, i) => (i === q.a ? '*' : '') + unmd(o)).join('\n'), code: '', out: '' }, sol: q.sol };
+  if (q.k === 'num') return { type: 'num', points, question, unit: q.unit, src: { num: q.a, unit: q.unit, opts: '', code: '', out: String(q.a) }, sol: q.sol };
+  return { type: 'output', points, question: unmd(q.q) || 'מה יודפס?', src: { code: q.code, out: q.a, opts: '' }, sol: q.sol };
+}
+async function addPack(cid, co, lvl, assigned, open, batch, order) {
+  const qs = (PRACTICE[co.id] || []).filter(q => q.lvl === lvl); if (!qs.length) return 0;
+  const sr = doc(collection(db, 'stages'));
+  batch.set(sr, { title: `${co.title} · חלק ${lvl}`, desc: `${qs.length} תרגולים`, level: lvl, assigned, course: co.id, classId: cid, open, order, at: Date.now() });
+  for (const [j, q] of qs.entries()) {
+    const x = packExercise(q), r = await build(x.type, x.src); if (r.error) { console.warn('pack', co.id, r.error); continue; }
+    const er = doc(collection(db, 'exercises'));
+    batch.set(er, { title: `תרגול ${j + 1}`, question: x.question, points: x.points, type: x.type, tag: '', ...r.pub, ...(x.unit ? { unit: x.unit } : {}), stageId: sr.id, classId: cid, open, order: j + 1, at: Date.now() });
+    batch.set(doc(db, 'keys', 'ex_' + er.id), { solution: x.sol || '', answer: r.answer, src: x.src });
+  }
+  return qs.length;
+}
 function studentPicker(cid, chosen) {
-  const studs = classStudents(cid);
-  return `<div class="acts" style="margin:4px 0 8px"><button type="button" class="btn ghost sm" data-act="pickAll" data-id="1">כולם</button><button type="button" class="btn ghost sm" data-act="pickAll" data-id="0">אף אחד</button></div>
-    <div class="checks">${studs.map(s => `<label class="check"><input type="checkbox" name="as" value="${esc(s.id)}"${chosen.has(s.id) ? ' checked' : ''}><span>${esc(s.name)}</span></label>`).join('') || '<p class="mute">אין עדיין תלמידים מאושרים בכיתה.</p>'}</div>`;
+  const studs = classStudents(cid), lv = [1, 2, 3].filter(n => studs.some(s => s.level === n));
+  return `<p class="mute" style="margin:0 0 6px">אפשר לבחור תלמיד אחד, כמה תלמידים או את כל הכיתה.</p><div class="acts" style="margin:4px 0 8px"><button type="button" class="btn ghost sm" data-act="pickAll" data-id="1">כל הכיתה</button><button type="button" class="btn ghost sm" data-act="pickAll" data-id="0">ניקוי</button>${lv.map(n => `<button type="button" class="btn ghost sm" data-act="pickLevel" data-id="${n}">רמה ${LEVELS[n]}</button>`).join('')}</div>
+    <div class="checks">${studs.map(s => `<label class="check"><input type="checkbox" name="as" value="${esc(s.id)}" data-lv="${s.level || 0}"${chosen.has(s.id) ? ' checked' : ''}><span>${esc(s.name)}</span>${s.level ? `<small class="lvt lv${s.level}">${LEVELS[s.level]}</small>` : ''}</label>`).join('') || '<p class="mute">אין עדיין תלמידים מאושרים בכיתה.</p>'}</div>`;
+}
+async function newCourseLesson(cid, co, us) {
+  const qs = []; for (const src of co.qs) { const r = await buildQ({ opts: '', code: '', out: '', explain: '', ...src }); if (r?.error) throw new Error(r.error); qs.push(r.q); }
+  const r = await addDoc(collection(db, 'lessons'), { title: co.title, course: co.id, subject: co.subject || 'C#', pages: co.pages, body: '', qs, assigned: us, sentAt: sentFor(null, us), classId: cid, at: Date.now() });
+  await setDoc(doc(db, 'keys', 'ls_' + r.id), { qs: co.qs }); return r.id;
 }
 const pickedStudents = () => [...sbody.querySelectorAll('input[name=as]:checked')].map(i => i.value);
 async function buildQ(src) {
@@ -1471,6 +1535,7 @@ Object.assign(A, {
     [0, 1].forEach(i => qKind(i, sbody.querySelector(`[data-qb="${i}"] .q-type`).value));
   },
   pickAll(v) { sbody.querySelectorAll('input[name=as]').forEach(i => { i.checked = v === '1'; }); },
+  pickLevel(v) { sbody.querySelectorAll('input[name=as]').forEach(i => { i.checked = i.dataset.lv === v; }); },
   async aiLesson(cid, b) {
     const topic = val('l-topic'), st = document.getElementById('l-ai-status'); if (!topic) { st.textContent = 'כתוב נושא.'; return; }
     b.disabled = true; st.innerHTML = '<span class="spin"></span>ה-AI כותב את ההסבר והשאלות… (עד דקה)';
@@ -1504,13 +1569,19 @@ Object.assign(A, {
   assignLesson(id) { const l = find('lessons', id);
     openSheet('בחירת תלמידים', `<p class="mute" style="margin-top:0">מי ילמד את "${esc(l.title)}"?</p>${studentPicker(l.classId, new Set(l.assigned || []))}<div class="acts"><button class="btn or" data-act="saveAssign" data-id="${esc(id)}">שמירה</button></div><div class="status" role="alert"></div>`); },
   async saveAssign(id) { const a = pickedStudents(); try { await updateDoc(doc(db, 'lessons', id), { assigned: a, sentAt: sentFor(find('lessons', id), a) }); closeSheet(); toast(`הנושא אצל ${a.length} תלמידים`); } catch (err) { setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השמירה נכשלה.'); } },
-  assignFor(uid) { const s = find('users', uid), ls = classLessons(s.classId);
-    openSheet('נושאים ל' + s.name.split(' ')[0], ls.length ? `<p class="mute" style="margin-top:0">סמן את הנושאים ש${esc(s.name)} צריך ללמוד.</p><div class="checks">${ls.map(l => `<label class="check"><input type="checkbox" name="ls" value="${esc(l.id)}"${(l.assigned || []).includes(uid) ? ' checked' : ''}><span>${esc(l.title)}</span></label>`).join('')}</div><div class="acts"><button class="btn or" data-act="saveAssignFor" data-id="${esc(uid)}">שמירה</button></div><div class="status" role="alert"></div>`
-      : `<p>אין עדיין נושאים בכיתה הזו.</p><div class="acts"><button class="btn or" data-act="lessonForm" data-id="${esc(s.classId)}">נושא חדש</button></div>`); },
-  async saveAssignFor(uid) { const s = find('users', uid), on = new Set([...sbody.querySelectorAll('input[name=ls]:checked')].map(i => i.value)), batch = writeBatch(db); let n = 0;
-    for (const l of classLessons(s.classId)) { const has = (l.assigned || []).includes(uid); if (has === on.has(l.id)) continue; n++;
-      const as = on.has(l.id) ? [...(l.assigned || []), uid] : (l.assigned || []).filter(x => x !== uid); batch.update(doc(db, 'lessons', l.id), { assigned: as, sentAt: sentFor(l, as) }); }
-    try { await batch.commit(); closeSheet(); toast(n ? 'עודכן' : 'לא היה שינוי'); } catch (err) { setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השמירה נכשלה.'); } },
+  assignFor(uid) { const s = find('users', uid), ls = classLessons(s.classId), custom = ls.filter(l => !l.course), subs = [...new Set(COURSES.map(co => co.subject || 'C#'))];
+    const has = co => (ls.find(l => l.course === co.id)?.assigned || []).includes(uid);
+    openSheet('קורסים ונושאים ל' + s.name.split(' ')[0], `<p class="mute" style="margin-top:0">סמן מה ${esc(s.name)} צריך ללמוד. רק הוא יקבל את מה שתסמן כאן, בלי לשנות לשאר הכיתה.</p>
+      ${subs.map(sb => `<p class="mute" style="margin:10px 0 4px"><b>${esc(sb === 'C#' ? 'תכנות ב-C#' : sb)}</b></p><div class="checks">${COURSES.filter(co => (co.subject || 'C#') === sb).map(co => `<label class="check"><input type="checkbox" name="lc" value="${esc(co.id)}"${has(co) ? ' checked' : ''}><span>${esc(co.title)}</span></label>`).join('')}</div>`).join('')}
+      ${custom.length ? `<p class="mute" style="margin:10px 0 4px"><b>נושאים שכתבת</b></p><div class="checks">${custom.map(l => `<label class="check"><input type="checkbox" name="ls" value="${esc(l.id)}"${(l.assigned || []).includes(uid) ? ' checked' : ''}><span>${esc(l.title)}</span></label>`).join('')}</div>` : ''}
+      <div class="acts"><button class="btn or" data-act="saveAssignFor" data-id="${esc(uid)}">שמירה</button></div><div class="status" role="alert"></div>`); },
+  async saveAssignFor(uid, b) { const s = find('users', uid), cid = s.classId, onL = new Set([...sbody.querySelectorAll('input[name=ls]:checked')].map(i => i.value)), onC = new Set([...sbody.querySelectorAll('input[name=lc]:checked')].map(i => i.value));
+    b.disabled = true; setStatus('שומר…'); let n = 0;
+    try { const batch = writeBatch(db), ls = classLessons(cid);
+      const flip = (l, want) => { const has = (l.assigned || []).includes(uid); if (has === want) return; n++; const as = want ? [...(l.assigned || []), uid] : (l.assigned || []).filter(x => x !== uid); batch.update(doc(db, 'lessons', l.id), { assigned: as, sentAt: sentFor(l, as) }); };
+      for (const l of ls) flip(l, l.course ? onC.has(l.course) : onL.has(l.id));
+      for (const id of onC) if (!ls.some(l => l.course === id)) { await newCourseLesson(cid, COURSES.find(c => c.id === id), [uid]); n++; }
+      await batch.commit(); closeSheet(); toast(n ? 'עודכן' : 'לא היה שינוי'); } catch (err) { b.disabled = false; setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השמירה נכשלה: ' + (err.code || err.message)); } },
   selfCheck(lid, b) { const l = find('lessons', lid), p = +b.dataset.p, o = +b.dataset.o, ck = courseOf(l)?.checks?.[p]; if (!ck) return;
     const ok = o === ck.a, run = runOf(lid, auth.currentUser.uid), cur = run?.res?.['c' + p] || { tries: 0 };
     ckState[lid + ':' + p] = { pick: o, ok }; if (ok) navigator.vibrate?.(30); render();
@@ -1547,9 +1618,7 @@ Object.assign(A, {
     b.disabled = true;
     try {
       if (l) { await updateDoc(doc(db, 'lessons', l.id), { assigned: us, sentAt: sentFor(l, us) }); }
-      else { const qs = []; for (const src of co.qs) { const r = await buildQ({ opts: '', code: '', out: '', explain: '', ...src }); if (r?.error) throw new Error(r.error); qs.push(r.q); }
-        const r = await addDoc(collection(db, 'lessons'), { title: co.title, course: co.id, subject: co.subject || 'C#', pages: co.pages, body: '', qs, assigned: us, sentAt: sentFor(null, us), classId: cid, at: Date.now() });
-        await setDoc(doc(db, 'keys', 'ls_' + r.id), { qs: co.qs }); }
+      else await newCourseLesson(cid, co, us);
       closeSheet(); toast(us.length ? `הקורס "${co.title}" נשלח ל-${us.length} תלמידים` : 'נשמר. לא נבחרו תלמידים.');
     } catch (err) { b.disabled = false; setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השליחה נכשלה: ' + (err.code || err.message)); } },
   bulkAssign(cid) { const ls = classLessons(cid);

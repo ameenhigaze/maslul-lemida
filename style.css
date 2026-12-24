@@ -331,3 +331,12 @@ a.card.wkc .go{font-size:22px;font-weight:700;color:var(--ord)}
 b.up{color:var(--ok)}b.dn{color:var(--bad)}
 .wl{margin:6px 0;font-size:15px;line-height:1.5}
 .wl a{color:inherit;font-weight:600}
+/* רמות ושיוך */
+.seg{display:flex;gap:4px;background:#eef3f8;border-radius:14px;padding:4px;margin:8px 0 10px}
+.seg button{flex:1;border:0;background:transparent;border-radius:10px;padding:9px 6px;font:inherit;font-weight:600;color:var(--mute);cursor:pointer}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 2px 6px #10223a1f}
+.seg.sm{margin:0;flex:none}.seg.sm button{padding:6px 9px;font-size:13px;flex:none}
+.pill.lv1{background:#dff5ea;color:#0f6e4d}.pill.lv2{background:#fff1e6;color:var(--ord)}.pill.lv3{background:#fde4e2;color:#a5281f}
+.lvt{display:inline-block;margin-inline-start:auto;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px}
+.lvt.lv1{background:#dff5ea;color:#0f6e4d}.lvt.lv2{background:#fff1e6;color:var(--ord)}.lvt.lv3{background:#fde4e2;color:#a5281f}
+.checks.row3{grid-template-columns:repeat(3,1fr)}
