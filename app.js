@@ -5,17 +5,18 @@ const OWNED = new Set(['classes', 'stages', 'exercises', 'lessons', 'keys', 'not
 const stamp = (r, d) => teacher && d && typeof d === 'object' && OWNED.has(r.type === 'collection' ? r.id : r.parent?.id) ? { ...d, owner: auth.currentUser.uid } : d;
 const setDoc = (r, d, o) => fsSetDoc(r, stamp(r, d), o), addDoc = (r, d) => fsAddDoc(r, stamp(r, d));
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); return b; };
-import * as CFG from './firebase-config.js?v=202612240856';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240856';
-import { COURSES } from './courses.js?v=202612240856';
-import { FIGS } from './figs.js?v=202612240856';
-import { mountSims } from './sims.js?v=202612240856';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202612240856';
-import { PRACTICE } from './practice.js?v=202612240856';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240856';
-import { PREDICT } from './pneu/predict.js?v=202612240856';
-import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202612240856';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202612240856';
+import * as CFG from './firebase-config.js?v=202612241146';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612241146';
+import { COURSES } from './courses.js?v=202612241146';
+import { FIGS } from './figs.js?v=202612241146';
+import { mountSims } from './sims.js?v=202612241146';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202612241146';
+import { PRACTICE } from './practice.js?v=202612241146';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612241146';
+import { PREDICT } from './pneu/predict.js?v=202612241146';
+import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202612241146';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202612241146';
+import { openBoard, closeBoard, boardOpen } from './board.js?v=202612241146';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -107,7 +108,7 @@ function newCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c; do { c 
 
 /* ---------- state ---------- */
 let isAdmin = false, myT = null, S = blank(), teacher = false, teacherInfo = null, subsc = [], tab = 'students', ready = false;
-let aiState = 'unknown', rulesOld = false, notifyTopic, rulesText = '';
+let aiState = 'unknown', rulesOld = false, rulesText = '';
 const aiPending = new Set(), aiLocal = {};
 function blank() { return { classes: [], users: [], stages: [], exercises: [], subs: [], lessons: [], exams: [], runs: [], keys: {}, notes: {}, notify: null, teachers: [], got: {}, profile: undefined, myClass: null }; }
 const find = (k, id) => S[k].find(x => x.id === id);
@@ -469,7 +470,7 @@ function vTeacherHome() {
   heroBand(`${greet()}, ${((isAdmin ? teacherInfo?.name : myT?.name) || 'המורה').split(' ')[0]}`, new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }),
     [[toReview.length, 'לבדיקה', toReview.length > 0], [pend.length, 'ממתינים', pend.length > 0], [h ? h.length : '…', 'צריכים עזרה']], cls[0] ? classArt(cls[0]) : COURSES.find(x => x.id === 'a-opamp'));
   const alerts = [rulesOld ? '<b>צריך לעדכן את חוקי האבטחה ב-Firebase</b> כדי שהבדיקה האוטומטית, משוב ה-AI וההתראות יעבדו.' : '', aiState === 'off' ? '<b>משוב ה-AI עוד לא מופעל.</b> צריך להפעיל אותו פעם אחת ב-Firebase.' : '', !S.notify ? 'רוצה לקבל התראה בטלפון כשתלמיד מגיש?' : ''].filter(Boolean);
-  return `<div class="tbody">${alerts.length ? `<div class="warn">${alerts.map(a => `<p style="margin:0 0 6px">${a}</p>`).join('')}<button class="btn sm" data-act="settings">להגדרה</button></div>` : ''}${teachersCard()}
+  return `<div class="tbody">${alerts.length ? `<div class="warn">${alerts.map(a => `<p style="margin:0 0 6px">${a}</p>`).join('')}<button class="btn sm" data-act="settings">להגדרה</button></div>` : ''}${teachersCard()}${helpReqCard()}
     ${pend.length ? `<div class="card"><h3>🙋 בקשות הצטרפות</h3>${pend.map(reqRow).join('')}</div>` : ''}
     ${h == null ? '' : `<div class="card"><h3>🆘 מי צריך עזרה</h3>${h.length ? `<div class="chips hs">${h.map(helpChip).join('')}</div><details class="more"><summary>פירוט</summary>${h.slice(0, 12).map(helpRow).join('')}</details>` : '<p class="mute" style="margin:0">אין כרגע תלמיד תקוע. כולם מתקדמים 👍</p>'}</div>`}
     ${weekCard()}
@@ -599,14 +600,15 @@ function vTGrades() {
       ${studs.length ? `<details class="more"><summary>הדירוג בכיתה</summary>${studs.slice(0, 40).map((s, i) => `<a class="row" href="#s-${esc(s.id)}"><span class="rank">${i + 1}</span><div class="grow"><b>${esc(s.name)}</b></div><span class="pill mid">${s.points || 0} נק'</span></a>`).join('')}</details>` : ''}
       <div class="acts"><button class="btn or sm" data-act="exportGrades" data-id="${esc(c.id)}">📥 ייצוא לאקסל</button><button class="btn ghost sm" data-act="examForm" data-id="${esc(c.id)}">מבחן חדש</button></div></div>`; }).join('') || '<div class="card empty">אין עדיין כיתות.</div>'}</div>`;
 }
-const TTABS = [['home', '🏠', 'ראשי'], ['k-cls', '👥', 'כיתות'], ['k-lib', '📚', 'קורסים'], ['k-grades', '📊', 'ציונים']];
+const TTABS = [['home', '🏠', 'ראשי'], ['k-live', '🟢', 'בזמן אמת'], ['k-cls', '👥', 'כיתות'], ['k-lib', '📚', 'קורסים'], ['k-grades', '📊', 'ציונים']];
 function tabBar(h) {
   let nav = document.getElementById('tnav');
   if (!teacher || !auth.currentUser) { if (nav) nav.hidden = true; document.body.classList.remove('tch'); return; }
   if (!nav) { nav = document.createElement('nav'); nav.id = 'tnav'; nav.setAttribute('aria-label', 'ניווט'); document.body.appendChild(nav); }
   const cur = h.startsWith('k-') ? h : h.startsWith('c-') || h.startsWith('s-') || h.startsWith('t-') || h.startsWith('n-') || h.startsWith('e-') || h.startsWith('r-') ? (h.startsWith('t-') ? 'k-grades' : h.startsWith('n-') ? 'k-lib' : 'k-cls') : 'home';
   nav.hidden = false; document.body.classList.add('tch');
-  nav.innerHTML = TTABS.map(([k, i, l]) => `<a href="#${k}"${k === cur ? ' class="on" aria-current="page"' : ''}><b>${i}</b>${l}</a>`).join('');
+  const hn = helpReqs().length;
+  nav.innerHTML = TTABS.map(([k, i, l]) => `<a href="#${k}"${k === cur ? ' class="on" aria-current="page"' : ''}><b>${i}${k === 'k-live' && hn ? `<i class="tdot">${hn}</i>` : ''}</b>${l}</a>`).join('');
 }
 const sameName = (a, b) => a.trim().replace(/\s+/g, ' ') === b.trim().replace(/\s+/g, ' ');
 function reqRow(u) { const c = find('classes', u.classId), olds = classStudents(u.classId), twin = olds.find(o => sameName(o.name, u.name));
@@ -662,7 +664,7 @@ function vExercise(e) {
 }
 function vStudentCard(s) {
   const c = find('classes', s.classId), subs = subsOf(u => u.uid === s.id), studs = classStudents(s.classId), rank = studs.findIndex(x => x.id === s.id) + 1;
-  band([['home', 'ראשי'], ['c-' + s.classId, c?.name || 'כיתה']], s.name, '@' + s.username, [[s.points || 0, 'נקודות', 1], [(rank || '–') + '/' + studs.length, 'מקום'], [subs.length, 'הגשות'], ['🔥' + streakOf(s.id), 'ימים ברצף']], `<button class="btn ghost" data-act="studentForm" data-id="${esc(s.id)}">עריכה</button>`);
+  band([['home', 'ראשי'], ['c-' + s.classId, c?.name || 'כיתה']], s.name, '@' + s.username, [[s.points || 0, 'נקודות', 1], [(rank || '–') + '/' + studs.length, 'מקום'], [subs.length, 'הגשות'], ['🔥' + streakOf(s.id), 'ימים ברצף']], `<a class="btn ghost" href="#b-${esc(s.id)}">✍️ לוח משותף</a><button class="btn ghost" data-act="studentForm" data-id="${esc(s.id)}">עריכה</button>`);
   const pa = partAvg(subs), tags = {}; for (const u of subs) for (const g of u.errors || []) tags[g] = (tags[g] || 0) + 1;
   const tr = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 8), weak = pa.filter(x => x[1] != null).sort((a, b) => a[1] - b[1])[0];
   const st = classStages(s.classId).map(g => { const ex = stageEx(g.id), d = ex.filter(e => (bestScore(s.id, e.id) ?? 0) >= 60).length; return [g.title, ex.length ? d / ex.length * 100 : 0, `${d}/${ex.length}`]; });
@@ -679,6 +681,7 @@ function render() {
   if (sheetBusy()) return;
   const h = decodeURIComponent(location.hash.slice(1)) || 'home', [k, ...rest] = h.split('-'), id = rest.join('-');
   let html;
+  if (ready) syncBoard(k, id);
   if (!configured && !EMU) html = vNotConfigured();
   else if (!ready) { app.innerHTML = '<div class="card empty">טוען…</div>'; return; }
   else if (!auth.currentUser) html = k === 'signup' ? vSignup(false) : k === 'tsignup' && teacherInfo ? vSignup(true, true) : k === 'setup' && teacherInfo === null ? vSignup(true) : vLogin();
@@ -686,7 +689,7 @@ function render() {
   else if (teacher) {
     const m = { c: ['classes', vClass], e: ['exercises', vExercise], s: ['users', vStudentCard], r: ['subs', u => vFeedback(u, true)], n: ['lessons', vLessonT], t: ['exams', vExamT] }[k], item = m && find(m[0], id);
     const mco = k === 'm' && COURSES.find(c => c.id === id);
-    html = item ? m[1](item) : mco ? vTMaterial(mco) : k === 'k' && id === 'teachers' && isAdmin ? vTTeachers() : k === 'k' && id === 'cls' ? vTClasses() : k === 'k' && id === 'lib' ? vTLibrary() : k === 'k' && id === 'grades' ? vTGrades() : k === 'k' && /^week\d*$/.test(id) ? vTWeek(+id.slice(4) || 0) : vTeacherHome();
+    html = item ? m[1](item) : mco ? vTMaterial(mco) : k === 'k' && id === 'teachers' && isAdmin ? vTTeachers() : k === 'k' && id === 'cls' ? vTClasses() : k === 'k' && id === 'lib' ? vTLibrary() : k === 'k' && id === 'grades' ? vTGrades() : k === 'k' && id === 'live' ? vTLive() : k === 'k' && /^week\d*$/.test(id) ? vTWeek(+id.slice(4) || 0) : vTeacherHome();
   } else if (S.profile === undefined) { app.innerHTML = '<div class="card empty">טוען…</div>'; return; }
   else if (!S.profile || S.profile.status === 'rejected') html = vJoin();
   else if (S.profile.status === 'pending') html = vWaiting();
@@ -695,15 +698,17 @@ function render() {
   else if (k === 't' && find('exams', id)) html = vExamS(find('exams', id));
   else if (k === 'l' && find('lessons', id)) { html = vLessonS(find('lessons', id)); markRead(find('lessons', id)); }
   else html = vStudentHome();
+  if (!teacher && S.profile?.status === 'approved' && k !== 't') html = (S.ses?.status === 'open' && k !== 'b' ? '<a class="bnr" href="#b">👩‍🏫 המורה פתח איתך לוח משותף. לחצו כדי להצטרף</a>' : '') + html + (k !== 'b' ? '<div class="fabsp"></div><button class="fab" data-act="needHelp">✋ צריך עזרה</button>' : '');
   const keep = app.querySelector('#prIn'), kv = keep && !keep.disabled ? keep.value : null, kf = keep && document.activeElement === keep;
   app.innerHTML = html; mountSims(app); tabBar(h);
   if (kv) { const el = app.querySelector('#prIn'); if (el && !el.disabled && !el.value && el.dataset.k === keep.dataset.k) { el.value = kv; if (kf) el.focus({ preventScroll: true }); } }
+  if (!teacher) liveTick();
 }
 function sheetBusy() { return !sheet.hidden && sheet.contains(document.activeElement) && document.activeElement.matches('input,textarea,select'); }
 addEventListener('hashchange', () => { scrollTo(0, 0); render(); });
 
 /* ---------- sheet ---------- */
-function openSheet(title, html) { $('#stitle').textContent = title; sbody.innerHTML = html; mountSims(sbody); sheet.hidden = false; sbody.querySelector('input,textarea,select')?.focus({ preventScroll: true }); }
+function openSheet(title, html) { setTimeout(() => liveTick(), 50); $('#stitle').textContent = title; sbody.innerHTML = html; mountSims(sbody); sheet.hidden = false; sbody.querySelector('input,textarea,select')?.focus({ preventScroll: true }); }
 function closeSheet() { sheet.hidden = true; sbody.innerHTML = ''; render(); }
 
 /* ---------- auth flows ---------- */
@@ -714,6 +719,9 @@ async function findClass(code) { const r = await getDocs(query(collection(db, 'c
 async function requestJoin(code, name, username) {
   const c = await findClass(code); if (!c) throw new Error('nocode');
   await stuWrite(d => setDoc(doc(db, 'users', auth.currentUser.uid), d), { name, username, classId: c.id, status: 'pending', points: 0, at: Date.now() }, c.owner);
+  // אם המסך לא עבר ל"ממתין לאישור" תוך כמה שניות, טוענים מחדש (קרה שהעדכון מהשרת לא הגיע)
+  setTimeout(() => { if (auth.currentUser && !teacher && S.profile?.status !== 'pending' && S.profile?.status !== 'approved') location.reload(); }, 3500);
+  notifyT('join', '🙋 בקשת הצטרפות', `${name} מבקש/ת להצטרף לכיתה ${c.name}`, c.owner);
 }
 const FORMS = {
   async login() { const u = normUser(val('l-user')); if (!u) return; try { await signInWithEmailAndPassword(auth, u + DOMAIN, val('l-pass')); location.hash = 'home'; } catch (e) { setStatus(authErr(e)); } },
@@ -761,12 +769,18 @@ const siteUrl = () => location.origin + location.pathname;
 async function ntfy(topic, title, message) {
   await fetch('https://ntfy.sh/', { method: 'POST', body: JSON.stringify({ topic, title, message, tags: ['memo'], click: siteUrl() }) });
 }
-async function notifyTeacher(e) {
+// על מה המורה מקבל התראה בטלפון. המורה מכבה ומדליק כל אחד בהגדרות.
+const NEV = [['help', 'תלמיד לוחץ "צריך עזרה"'], ['msg', 'הודעה מתלמיד בלוח המשותף, כשאתה לא בלוח'], ['join', 'תלמיד מבקש להצטרף לכיתה'], ['sub', 'הגשה של שאלה פתוחה'],
+  ['stuck', 'תלמיד טעה 3 פעמים ברצף'], ['lesson', 'תלמיד סיים קורס'], ['exam', 'תלמיד הגיש מבחן']];
+const ntCache = {}, fname = () => S.profile?.name?.split(' ')[0] || 'תלמיד';
+async function notifyT(kind, title, message, owner = S.myClass?.owner) {
   try {
-    if (notifyTopic === undefined) { const ow = S.myClass?.owner, d = await getDoc(doc(db, 'config', !ow || ow === teacherInfo?.uid ? 'notify' : 'notify_' + ow)); notifyTopic = d.exists() ? d.data().topic : null; }
-    if (notifyTopic) await ntfy(notifyTopic, 'הגשה חדשה', `${S.profile?.name?.split(' ')[0] || 'תלמיד'} הגיש/ה: ${e.title} (${S.myClass?.name || ''})`);
+    const id = !owner || owner === teacherInfo?.uid ? 'notify' : 'notify_' + owner;
+    if (!(id in ntCache)) { const d = await getDoc(doc(db, 'config', id)); ntCache[id] = d.exists() ? d.data() : null; }
+    const n = ntCache[id]; if (n?.topic && n.ev?.[kind] !== false) await ntfy(n.topic, title, message);
   } catch (err) { console.warn('notify', err); }
 }
+function notifyTeacher(e) { return notifyT('sub', '📝 הגשה חדשה', `${fname()} הגיש/ה: ${e.title} (${S.myClass?.name || ''})`); }
 async function studentAI(id, e, ans) {
   aiPending.add(id); render();
   try {
@@ -883,6 +897,15 @@ async function recalcPoints(uid) {
   await updateDoc(doc(db, 'users', uid), { points: total + c, cpts: c });
 }
 const A = {
+  async needHelp() {
+    const uid = auth.currentUser.uid, box = !sheet.hidden ? sbody : document.querySelector('#prIn')?.closest('.card');
+    const ctx = box ? [box.querySelector('.q')?.innerText, box.querySelector('pre')?.innerText].filter(Boolean).join('\n\n').trim().slice(0, 1200) : '', where = liveWhereNow();
+    try { await stuWrite(d => setDoc(doc(db, 'sessions', uid), d, { merge: true }), { uid, classId: S.profile.classId, name: S.profile.name, status: 'help', help: now(), where, ctx, sAt: now() }); }
+    catch (err) { console.warn(err); return toast(isDenied(err) ? 'הבקשה לא נשלחה: המורה צריך לעדכן את חוקי האבטחה' : 'הבקשה לא נשלחה. בדקו את החיבור.'); }
+    notifyT('help', '✋ ' + fname() + ' מבקש/ת עזרה', where + (ctx ? '\n' + ctx.slice(0, 200) : ''));
+    toast('המורה קיבל את הבקשה. אפשר כבר לכתוב על הלוח.');
+    if (!sheet.hidden) { sheet.hidden = true; sbody.innerHTML = ''; } location.hash = 'b';
+  },
   setGoal(cid) { const cls = [...S.classes].sort(byOrder);
     openSheet('🎯 יעד שבועי', `<p class="mute" style="margin-top:0">כמה שאלות הכיתה צריכה לפתור יחד השבוע? נספרות שאלות תרגול, שאלות סיום, חזרות והגשות. היעד מתחיל מחדש בכל יום ראשון.</p>
       <label for="g-c">כיתה</label><select id="g-c">${cls.map(c => `<option value="${esc(c.id)}"${c.id === cid ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
@@ -1187,10 +1210,11 @@ const A = {
     openSheet('AI והתראות', `<section class="card"><b>משוב AI</b><p style="margin:6px 0">${aiState === 'on' ? '✅ פועל.' : aiState === 'off' ? '⛔ עוד לא מופעל בפרויקט.' : 'עוד לא נבדק.'}</p>
       ${aiState !== 'on' ? `<p class="mute" style="margin:0 0 8px">הפעלה חד-פעמית: ב-Firebase, בתפריט הצד, פותחים <b dir="ltr">AI Logic</b>, לוחצים <b dir="ltr">Get started</b> ובוחרים <b dir="ltr">Gemini Developer API</b> (חינמי).</p>` : ''}
       <button class="btn sm" data-act="aiTest">בדיקת חיבור ל-AI</button><div class="status" id="ai-status"></div></section>
-      <section class="card"><b>התראה בטלפון כשתלמיד מגיש</b>${t ? `<ol style="padding-inline-start:20px;margin:8px 0"><li>מתקינים את האפליקציה החינמית <b dir="ltr">ntfy</b>: <a href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener">אייפון</a> · <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener">אנדרואיד</a>.</li><li>באפליקציה לוחצים <b>+</b> ומוסיפים את הנושא הזה (בלי לשנות את השרת):</li></ol>
+      <section class="card"><b>התראות בטלפון</b>${t ? `<ol style="padding-inline-start:20px;margin:8px 0"><li>מתקינים את האפליקציה החינמית <b dir="ltr">ntfy</b>: <a href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener">אייפון</a> · <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener">אנדרואיד</a>.</li><li>באפליקציה לוחצים <b>+</b> ומוסיפים את הנושא הזה (בלי לשנות את השרת):</li></ol>
         <div class="code-box"><div class="grow"><b dir="ltr" style="font-size:16px;letter-spacing:0;word-break:break-all">${esc(t)}</b></div><button class="btn or sm" data-act="copyTopic">העתקה</button></div>
-        <div class="acts"><button class="btn sm" data-act="testNotify">שליחת התראת בדיקה</button><button class="btn ghost sm" data-act="newTopic">נושא חדש</button><button class="btn ghost sm" data-act="stopNotify">כיבוי</button></div><p class="mute" style="margin:0">ההתראה כוללת את השם הפרטי של התלמיד ואת שם התרגיל. היא עוברת דרך השירות ntfy.sh.</p>`
-        : `<p class="mute" style="margin:6px 0 8px">תקבל התראה בטלפון בכל פעם שתלמיד מגיש תשובה לשאלה פתוחה, גם כשהאפליקציה סגורה. משתמשים באפליקציה החינמית ntfy.</p><button class="btn or sm" data-act="newTopic">הפעלת התראות</button>`}<div class="status" id="n-status"></div></section>
+        <div class="acts"><button class="btn sm" data-act="testNotify">שליחת התראת בדיקה</button><button class="btn ghost sm" data-act="newTopic">נושא חדש</button><button class="btn ghost sm" data-act="stopNotify">כיבוי</button></div>
+        <p style="margin:12px 0 4px"><b>על מה לקבל התראה</b></p><div class="tgl">${NEV.map(([k, l]) => `<label><input type="checkbox" data-nev="${k}"${S.notify?.ev?.[k] === false ? '' : ' checked'}> ${l}</label>`).join('')}</div><p class="mute" style="margin:0">ההתראה כוללת את השם הפרטי של התלמיד ומה קרה. היא עוברת דרך השירות ntfy.sh. אם התראת הבדיקה לא מגיעה: בדוק שבאפליקציה ntfy הוספת בדיוק את הנושא שלמעלה, ושבהגדרות הטלפון מותרות התראות מ-ntfy.</p>`
+        : `<p class="mute" style="margin:6px 0 8px">תקבל התראה בטלפון כשתלמיד מבקש עזרה, שולח הודעה, מבקש להצטרף, מגיש, נתקע, מסיים קורס או מגיש מבחן, גם כשהאפליקציה סגורה. משתמשים באפליקציה החינמית ntfy.</p><button class="btn or sm" data-act="newTopic">הפעלת התראות</button>`}<div class="status" id="n-status"></div></section>
       <section class="card"><b>חוקי האבטחה ב-Firebase</b><p class="mute" style="margin:6px 0 8px">${rulesOld ? '⚠️ צריך לעדכן אותם.' : 'אם משהו לא נשמר, כדאי לעדכן.'} מעתיקים, ואז ב-Firebase: Firestore Database ← Rules ← מדביקים במקום הכל ← Publish.</p><button class="btn sm" data-act="copyRules">העתקת החוקים</button></section>`); },
   async aiTest() { const st = document.getElementById('ai-status'); st.textContent = 'בודק…';
     try { await askJSON('החזר JSON בלבד: {"ok":true}'); aiState = 'on'; st.textContent = '✅ ה-AI מחובר ועובד.'; tried.clear(); setTimeout(teacherWork, 100); }
@@ -1730,7 +1754,7 @@ function vLessonS(l) {
         ${x && !x.ok && q.explain ? `<details style="margin-top:8px"><summary><b>דרך הפתרון</b></summary><div class="lesson">${md(q.explain)}</div></details>` : ''}</div>`; }).join('')}</section>` : ''}`;
 }
 async function saveRun(l, i, ok, extra = {}) {
-  const uid = auth.currentUser.uid, id = l.id + '_' + uid, run = runOf(l.id, uid), res = { ...(run?.res || {}) };
+  const uid = auth.currentUser.uid, id = l.id + '_' + uid, run = runOf(l.id, uid), res = { ...(run?.res || {}) }, isL = S.lessons.includes(l), was = isL && lessonStatus(l, uid).done;
   if (i != null) { const cur = res['q' + i] || { tries: 0, ok: false }; res['q' + i] = { tries: cur.tries + 1, ok: cur.ok || !!ok, at: now(), ...extra }; if (!cur.ok && ok) res['q' + i].okTry = cur.tries + 1; else if (cur.okTry) res['q' + i].okTry = cur.okTry; }
   if (extra.page != null && i == null) res.page = Math.max(res.page ?? 0, extra.page);
   if (extra.check) res['c' + extra.check[0]] = extra.check[1];
@@ -1738,7 +1762,90 @@ async function saveRun(l, i, ok, extra = {}) {
   res.days = [...new Set([...(res.days || []), dayKey(now())])].slice(-200);
   const data = { uid, lessonId: l.id, classId: l.classId, read: true, res, at: now() };
   if (run) Object.assign(run, data); else S.runs.push({ id, ...data });
+  liveEvt(l, i, ok, extra);
+  if (isL && !was && lessonStatus(l, uid).done) notifyT('lesson', '🏆 קורס הושלם', `${fname()} סיים/ה את "${l.title}"`);
+  if (extra.set?.sub) notifyT('exam', '📝 מבחן הוגש', `${fname()} הגיש/ה את המבחן "${l.title}". הציון: ${extra.set.sub.score}`);
   await stuWrite(d => setDoc(doc(db, 'lessonRuns', id), d), data);
+}
+
+/* ---------- בזמן אמת: התלמיד מדווח מה הוא עושה עכשיו (live/{uid}), והמורה רואה ---------- */
+const LIVE_BEAT = 120000, ONLINE = 270000;
+let liveLast = 0, liveWhere = '', msgNoteAt = 0, boardWait = null;
+const liveKey = () => 'live:' + auth.currentUser?.uid + ':' + dayKey(now());
+function liveCnt() { try { return JSON.parse(localStorage.getItem(liveKey())) || { ok: 0, bad: 0, wrong: 0 }; } catch { return { ok: 0, bad: 0, wrong: 0 }; } }
+function liveWhereNow() {
+  const h = decodeURIComponent(location.hash.slice(1)) || 'home', [k, ...rest] = h.split('-'), id = rest.join('-');
+  let w = 'במסך הראשי';
+  if (k === 'l') { const l = find('lessons', id); if (l) { const np = (l.pages || []).length, p = cpage[l.id]; w = l.title + (np ? (p == null || p < np ? ` · עמוד ${(p ?? 0) + 1} מתוך ${np}` : p === np ? ' · שאלות הסיום' : ' · תרגול') : ''); } }
+  else if (k === 't') w = 'במבחן: ' + (find('exams', id)?.title || '');
+  else if (k === 'x') w = 'בתרגיל: ' + (find('exercises', id)?.title || '');
+  else if (k === 'f') w = 'קורא משוב';
+  else if (k === 'b') w = 'בלוח המשותף';
+  if (!sheet.hidden && $('#stitle')?.textContent) w += ' · ' + $('#stitle').textContent;
+  return w.slice(0, 160);
+}
+function liveTick(extra, force) {
+  if (teacher || !auth.currentUser || S.profile?.status !== 'approved' || !S.myClass) return;
+  const w = liveWhereNow(), t = now(), away = document.hidden;
+  if (!force && !extra && w === liveWhere && t - liveLast < (away ? 1e9 : LIVE_BEAT)) return;
+  liveWhere = w; liveLast = t;
+  const c = liveCnt(), d = { uid: auth.currentUser.uid, classId: S.profile.classId, name: S.profile.name, where: w, at: t, away, day: dayKey(t), ok: c.ok, bad: c.bad, wrong: c.wrong, stuck: c.wrong >= 3, ...(extra || {}) };
+  stuWrite(x => setDoc(doc(db, 'live', auth.currentUser.uid), x, { merge: true }), d).catch(err => console.warn('live', err));
+}
+function liveEvt(l, i, ok, extra) {
+  if (teacher) return;
+  let what = null, good = null;
+  if (i != null) { what = `שאלה ${i + 1}`; good = !!ok; }
+  else if (extra.check) { what = `בדוק את עצמך, עמוד ${+extra.check[0] + 1}`; good = !!extra.check[1].ok; }
+  else if (extra.set) { const k = Object.keys(extra.set).find(x => /^x\d+$/.test(x)); if (k) { what = `תרגול ${+k.slice(1) + 1}`; good = !!extra.set[k].ok; } else if (extra.set.sub) what = 'הגיש את המבחן'; }
+  if (what == null) return liveTick();
+  const c = liveCnt(); if (good === true) { c.ok++; c.wrong = 0; } else if (good === false) { c.bad++; c.wrong++; }
+  try { localStorage.setItem(liveKey(), JSON.stringify(c)); } catch {}
+  liveTick({ last: { what: `${l.title} · ${what}`, ok: good, at: now() } }, true);
+  if (good === false && c.wrong === 3) notifyT('stuck', '🧱 תלמיד תקוע', `${fname()} טעה/תה 3 פעמים ברצף ב"${l.title}" (${what})`);
+}
+setInterval(() => { liveTick(); if (teacher && location.hash === '#k-live' && !sheetBusy()) render(); }, 30000);
+document.addEventListener('visibilitychange', () => liveTick(null, true));
+
+// הלוח המשותף נפתח לפי הכתובת: #b אצל התלמיד, #b-<uid> אצל המורה
+function syncBoard(k, id) {
+  let sid = null;
+  if (k === 'b' && ready && auth.currentUser) { if (teacher) sid = find('users', id) ? id : null; else if (S.profile?.status === 'approved' && S.myClass) sid = auth.currentUser.uid; }
+  if (sid === boardOpen() || (sid && sid === boardWait)) return; closeBoard(); boardWait = sid; if (!sid) return;
+  const uid = auth.currentUser.uid, st = teacher ? find('users', sid) : null, denied = err => { console.warn('board', err); if (isDenied(err)) { rulesOld = true; toast('כדי להשתמש בלוח, המורה צריך לעדכן את חוקי האבטחה ב-Firebase'); } };
+  // קודם שומרים את מסמך השיחה, ורק אז פותחים: בלי המסמך, למורה אין עדיין הרשאה לקווים ולהודעות
+  (teacher ? setDoc(doc(db, 'sessions', sid), { uid: sid, classId: st.classId, owner: find('classes', st.classId)?.owner || uid, name: st.name, status: 'open', openedAt: now(), tAt: now() }, { merge: true })
+    : stuWrite(d => setDoc(doc(db, 'sessions', sid), d, { merge: true }), { uid: sid, classId: S.profile.classId, name: S.profile.name, sAt: now() })).catch(denied).then(() => {
+  if (boardWait !== sid) return; boardWait = null;
+  openBoard({ db, sid, me: uid, teacher, toast, myName: teacher ? 'המורה' : fname(), other: teacher ? st.name.split(' ')[0] : 'המורה', title: teacher ? 'לוח משותף עם ' + st.name : 'לוח משותף עם המורה',
+    onExit: () => { if (history.length > 1) history.back(); else location.hash = teacher ? 'k-live' : 'home'; },
+    onMsg: (t, ses) => { if (!teacher && now() - (ses?.tAt || 0) > 70000 && now() - msgNoteAt > 120000) { msgNoteAt = now(); notifyT('msg', '💬 הודעה מ' + fname(), t.slice(0, 200)); } } }); });
+}
+
+/* ---------- המורה: המסך "בזמן אמת" ---------- */
+const helpReqs = () => (S.sessions || []).filter(x => x.status === 'help').sort((a, b) => (b.help || 0) - (a.help || 0));
+const isOn = x => x && !x.away && now() - (x.at || 0) < ONLINE;
+const agoT = t => { const m = Math.round((now() - t) / 60000); return m < 1 ? 'עכשיו' : m < 60 ? `לפני ${m} דק'` : m < 1440 ? `לפני ${Math.round(m / 60)} שע'` : `לפני ${Math.round(m / 1440)} ימים`; };
+function helpReqCard() {
+  const h = helpReqs(); if (!h.length) return '';
+  return `<div class="card helpreq"><h3>✋ מבקשים עזרה עכשיו</h3>${h.map(x => `<div class="row"><div class="grow"><b>${esc(x.name)}</b> <small class="mute">${agoT(x.help)}</small><br><small>${esc(x.where || '')}</small></div><a class="btn or sm" href="#b-${esc(x.id)}">פתיחת לוח</a></div>`).join('')}</div>`;
+}
+function liveCard(s, x) {
+  const on = isOn(x), today = x?.day === dayKey(now()), stuck = on && x.stuck, ses = (S.sessions || []).find(y => y.id === s.id);
+  return `<div class="lcard${on ? ' on' : ''}${stuck ? ' stuck' : ''}"><div class="row" style="border:0;padding:0"><div class="face">${esc(s.name.trim()[0] || '?')}<i></i></div>
+    <div class="grow"><b>${esc(s.name)}</b>${ses?.status === 'help' ? ' <span class="pill bad">✋ מבקש עזרה</span>' : ''}${stuck ? ' <span class="pill bad">🧱 3 טעויות ברצף</span>' : ''}<br><small class="mute">${x ? (on ? '🟢 ' + esc(x.where || '') : `לא מחובר · נראה ${agoT(x.at)}`) : 'עוד לא נכנס'}</small></div></div>
+    ${x?.last && today ? `<p class="llast ${x.last.ok === false ? 'bad' : x.last.ok ? 'ok' : ''}">${x.last.ok === false ? '✗' : x.last.ok ? '✓' : '•'} ${esc(x.last.what)} <small class="mute">${agoT(x.last.at)}</small></p>` : ''}
+    <div class="lfoot"><small class="mute">היום: <b class="okc">✓ ${today ? x.ok || 0 : 0}</b> · <b class="badc">✗ ${today ? x.bad || 0 : 0}</b></small><span class="grow"></span><a class="btn ghost sm" href="#s-${esc(s.id)}">כרטיס</a><a class="btn ${ses?.status === 'help' ? 'or' : 'ghost'} sm" href="#b-${esc(s.id)}">✍️ לוח</a></div></div>`;
+}
+function vTLive() {
+  const L = Object.fromEntries((S.live || []).map(x => [x.id, x])), cls = [...S.classes].sort(byOrder), n = (S.live || []).filter(isOn).length;
+  band([['home', 'ראשי']], 'בזמן אמת', 'מי מתרגל עכשיו, מה הוא עושה, ואיך הולך לו. מתעדכן לבד.', [[n, 'מחוברים עכשיו', n > 0], [helpReqs().length, 'מבקשים עזרה', helpReqs().length > 0]]);
+  const rank = (s, x) => (isOn(x) ? 0 : 10) - (x?.stuck && isOn(x) ? 5 : 0) - ((S.sessions || []).some(y => y.id === s.id && y.status === 'help') ? 8 : 0);
+  return `<div class="tbody">${S.liveErr ? '<div class="warn"><b>צריך לעדכן את חוקי האבטחה ב-Firebase</b> כדי לראות את התלמידים בזמן אמת ולפתוח לוח משותף. <button class="btn sm" data-act="settings">להגדרה</button></div>' : ''}
+    ${helpReqCard()}
+    ${cls.map(c => { const st = classStudents(c.id).sort((a, b) => rank(a, L[a.id]) - rank(b, L[b.id]) || (L[b.id]?.at || 0) - (L[a.id]?.at || 0));
+      return `<h3 class="tsec lsec">${esc(c.name)} <small class="mute">${st.filter(s => isOn(L[s.id])).length}/${st.length} מחוברים</small></h3>${st.length ? `<div class="lgrid">${st.map(s => liveCard(s, L[s.id])).join('')}</div>` : '<div class="card empty">אין עדיין תלמידים בכיתה.</div>'}`; }).join('')}
+    <p class="mute" style="margin:14px 4px"><small>תלמיד נחשב מחובר כשהאפליקציה פתוחה אצלו. "תקוע" אומר שטעה 3 פעמים ברצף. בלחיצה על "לוח" נפתח לוח משותף עם התלמיד, והוא מקבל הודעה להצטרף.</small></p></div>`;
 }
 
 /* ---------- כמה מורים ----------
@@ -1970,6 +2077,8 @@ document.addEventListener('submit', async ev => {
 document.addEventListener('change', async ev => {
   if (ev.target.id === 'f-type') return exKind(ev.target.value);
   if (ev.target.classList.contains('q-type')) return qKind(ev.target.dataset.i, ev.target.value);
+  const nk = ev.target.dataset?.nev;
+  if (nk) { const e2 = { ...(S.notify?.ev || {}), [nk]: ev.target.checked }; try { await setDoc(doc(db, 'config', notifyId()), { ev: e2 }, { merge: true }); S.notify.ev = e2; toast(ev.target.checked ? 'ההתראה הופעלה' : 'ההתראה כובתה'); } catch (err) { ev.target.checked = !ev.target.checked; toast('לא נשמר: ' + (err.code || err.message)); } return; }
   const id = ev.target.dataset?.toggle; if (!id) return;
   const open = ev.target.checked, batch = writeBatch(db);
   batch.update(doc(db, 'stages', id), { open });
@@ -2008,6 +2117,11 @@ else onAuthStateChanged(auth, async user => {
       err => { console.warn('lessons', err); if (isDenied(err)) { rulesOld = true; render(); } }));
     subsc.push(onSnapshot(mineQ('notes'), snap => { S.notes = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); S.got.notes = true; render(); setTimeout(teacherWork, 200); },
       err => { console.warn('notes', err); if (isDenied(err)) { rulesOld = true; render(); } }));
+    subsc.push(onSnapshot(query(collection(db, 'live'), where('owner', '==', U)), snap => { S.live = snap.docs.map(d => ({ ...d.data(), id: d.id })); S.got.live = true; S.liveErr = false; if (location.hash === '#k-live') render(); },
+      err => { console.warn('live', err); S.liveErr = true; if (isDenied(err)) rulesOld = true; render(); }));
+    subsc.push(onSnapshot(query(collection(db, 'sessions'), where('owner', '==', U)), snap => { const rows = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+      if (S.got.sessions) for (const r of rows) { const o = S.sessions.find(x => x.id === r.id); if (r.status === 'help' && (r.help || 0) > (o?.help || 0)) { toast(`✋ ${r.name} מבקש/ת עזרה`); navigator.vibrate?.([80, 40, 80]); } }
+      S.sessions = rows; S.got.sessions = true; render(); }, err => { console.warn('sessions', err); if (isDenied(err)) rulesOld = true; }));
     if (isAdmin) subsc.push(onSnapshot(collection(db, 'teachers'), snap => { const rows = snap.docs.map(d => ({ ...d.data(), id: d.id }));
       if (S.got.teachers) for (const r of rows) if (r.status === 'pending' && !S.teachers.some(x => x.id === r.id)) toast('מורה חדש מבקש להצטרף: ' + r.name);
       S.teachers = rows; S.got.teachers = true; render(); }, err => { console.warn('teachers', err); if (isDenied(err)) { rulesOld = true; render(); } }));
@@ -2025,6 +2139,8 @@ else onAuthStateChanged(auth, async user => {
       subsc.splice(1).forEach(f => f());
       if (key) {
         const uid = user.uid;
+        subsc.push(onSnapshot(doc(db, 'sessions', uid), d => { const was = S.ses?.status; S.ses = d.exists() ? d.data() : null;
+          if (S.ses?.status === 'open' && was !== 'open' && !boardOpen()) { toast('👩‍🏫 המורה פתח איתך לוח משותף'); navigator.vibrate?.([80, 40, 80]); } render(); }, err => console.warn('session', err)));
         subsc.push(onSnapshot(doc(db, 'classes', key), c => { if (c.exists()) { S.myClass = { id: c.id, ...c.data() }; render(); } }, err => console.warn('class', err)));
         listen(query(collection(db, 'users'), where('classId', '==', key), where('status', '==', 'approved')), 'users');
         listen(query(collection(db, 'stages'), where('classId', '==', key), where('open', '==', true)), 'stages');

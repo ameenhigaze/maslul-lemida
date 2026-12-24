@@ -114,6 +114,29 @@ service cloud.firestore {
       allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owner']);
       allow delete: if mine(resource.data);
     }
+    // בזמן אמת: מה התלמיד עושה עכשיו. התלמיד כותב רק את שלו, והמורה של הכיתה קורא.
+    match /live/{uid} {
+      allow read: if mine(resource.data) || (signed() && request.auth.uid == uid);
+      allow create, update: if signed() && request.auth.uid == uid && request.resource.data.uid == uid
+        && classOwnerOk(request.resource.data) && approvedIn(request.resource.data.classId);
+    }
+    // לוח משותף ושיחה בין מורה לתלמיד. המזהה הוא ה-uid של התלמיד.
+    function sesDoc(s) { return /databases/$(database)/documents/sessions/$(s); }
+    function inSession(s) { return signed() && (request.auth.uid == s || (exists(sesDoc(s)) && mine(get(sesDoc(s)).data))); }
+    match /sessions/{sid} {
+      allow read: if signed() && (request.auth.uid == sid || resource == null || mine(resource.data));
+      allow create, update: if (signed() && request.auth.uid == sid && request.resource.data.uid == sid
+          && classOwnerOk(request.resource.data) && approvedIn(request.resource.data.classId))
+        || (mine(request.resource.data) && ownsClass(request.resource.data.classId) && (resource == null || mine(resource.data)));
+      match /strokes/{id} {
+        allow read, delete: if inSession(sid);
+        allow create: if inSession(sid) && request.resource.data.by == request.auth.uid;
+      }
+      match /msgs/{id} {
+        allow read: if inSession(sid);
+        allow create: if inSession(sid) && request.resource.data.by == request.auth.uid;
+      }
+    }
     // הערות ה-AI למורה (ציון מוצע וחשד לשימוש ב-AI): רק המורה.
     match /notes/{id} {
       allow read, delete: if mine(resource.data);
