@@ -360,3 +360,5 @@ figure.upimg{margin:12px 0;text-align:center}figure.upimg img{max-width:100%;hei
 .check.exp{align-items:flex-start}.check.exp input{margin-top:4px}
 /* מורים */
 a.card.tcard{text-decoration:none;color:inherit}a.card.tcard.hot{border:2px solid var(--or,#f07c1b);background:#fff6ec}
+.cfig.qfig{margin:8px 0 10px}
+.cfig.qfig svg{display:block;width:100%;max-width:400px;height:auto;margin:0 auto;background:#fff;border:1px solid #e3ebf3;border-radius:12px;padding:6px}

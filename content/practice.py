@@ -499,6 +499,7 @@ for cid, qs in P.items():
 # ======================= מספרים משתנים =======================
 import math, itertools, re as _re
 from variants import V
+from qfigs import QP
 from variants import var as _var
 for _t in PV: _var(**_t)
 def _J(a, b, s, sep):
@@ -536,6 +537,7 @@ for (cid, i), t in V.items():
     vs = []
     for env in combos:
         d = {'q': _sub(t['q'], env) if t['q'] else base['q'], 'sol': _sub(t['sol'], env)}
+        if QP.get((cid, i), (0, 0, None))[2] is not None: d['fl'] = {fk: _sub(fv, env) for fk, fv in QP[(cid, i)][2].items()}; assert not any('{' in x for x in d['fl'].values()), (cid, i, d['fl'])
         if k == 'num':
             a = float(_ev(t['a'], env)); tol = base['tol']
             if abs(a) < 1e-12: continue
@@ -556,6 +558,10 @@ for (cid, i), t in V.items():
     assert vs, (cid, i)
     if len(vs) < 4: print('few variants', cid, i, len(vs))
     base['vs'] = vs
+# שרטוטי מעגל לשאלות (content/qfigs.py)
+_FIGS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'figs.js'), encoding='utf-8').read()
+for (cid, i), (fg, fl, _) in QP.items():
+    assert '"%s"' % fg in _FIGS, fg; outp[cid][i]['fig'] = fg; outp[cid][i]['fl'] = fl
 
 here = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(here, '..', 'practice.js'), 'w', encoding='utf-8') as f:

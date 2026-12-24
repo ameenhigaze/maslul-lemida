@@ -16,17 +16,17 @@
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>
 // אם בשרת יש גרסה חדשה יותר מזו שבטלפון, טוענים מחדש בלי העותק השמור.
-(function () { const V = '202612240749'; fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { t = t.trim();
+(function () { const V = '202612240836'; fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { t = t.trim();
   if (!t || t === V || sessionStorage.getItem('upd') === t) return; sessionStorage.setItem('upd', t);
   const u = new URL(location.href); u.searchParams.set('r', t); location.replace(u.href); }).catch(() => {}); })();
 </script>
-<link rel="stylesheet" href="style.css?v=202612240749">
+<link rel="stylesheet" href="style.css?v=202612240836">
 </head>
 <body>
 <header class="band"><div class="wrap" id="head"><h1>מסלול למידה</h1><p>טוען…</p></div></header>
 <main class="wrap" id="app"></main>
 <div id="sheet" hidden><div class="sh" role="dialog" aria-modal="true" aria-labelledby="stitle"><header><h2 id="stitle"></h2><button class="x" data-act="close" aria-label="סגירה">×</button></header><div id="sbody"></div></div></div>
 <div id="toast" role="status" hidden></div>
-<script type="module" src="app.js?v=202612240749"></script>
+<script type="module" src="app.js?v=202612240836"></script>
 </body>
 </html>

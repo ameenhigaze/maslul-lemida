@@ -5,17 +5,17 @@ const OWNED = new Set(['classes', 'stages', 'exercises', 'lessons', 'keys', 'not
 const stamp = (r, d) => teacher && d && typeof d === 'object' && OWNED.has(r.type === 'collection' ? r.id : r.parent?.id) ? { ...d, owner: auth.currentUser.uid } : d;
 const setDoc = (r, d, o) => fsSetDoc(r, stamp(r, d), o), addDoc = (r, d) => fsAddDoc(r, stamp(r, d));
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); return b; };
-import * as CFG from './firebase-config.js?v=202612240749';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240749';
-import { COURSES } from './courses.js?v=202612240749';
-import { FIGS } from './figs.js?v=202612240749';
-import { mountSims } from './sims.js?v=202612240749';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202612240749';
-import { PRACTICE } from './practice.js?v=202612240749';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240749';
-import { PREDICT } from './pneu/predict.js?v=202612240749';
-import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202612240749';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202612240749';
+import * as CFG from './firebase-config.js?v=202612240836';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240836';
+import { COURSES } from './courses.js?v=202612240836';
+import { FIGS } from './figs.js?v=202612240836';
+import { mountSims } from './sims.js?v=202612240836';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202612240836';
+import { PRACTICE } from './practice.js?v=202612240836';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240836';
+import { PREDICT } from './pneu/predict.js?v=202612240836';
+import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202612240836';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202612240836';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -60,6 +60,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 // הסבר בעיצוב פשוט: ## כותרת, - רשימה, **הדגשה**, `קוד`, ובלוק קוד בין ```
 const mdi = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
 const IMGS = {};
+// שרטוט מעגל לשאלה: התבנית מ-figs.js, והערכים של השאלה (fl) נכתבים במקומות ⟦מפתח|ברירת מחדל⟧
+const qfig = q => { const s = q?.fig && FIGS[q.fig]; return s ? `<div class="cfig qfig">${s.replace(/⟦(\w+)\|([^⟧]*)⟧/g, (_, k, d) => esc(q.fl?.[k] ?? d))}</div>` : ''; };
 function md(t) {
   const inline = mdi;
   return String(t || '').replace(/\r/g, '').split(/^```[a-zA-Z#]*\s*$/m).map((part, i) => {
@@ -100,7 +102,8 @@ function blank() { return { classes: [], users: [], stages: [], exercises: [], s
 const find = (k, id) => S[k].find(x => x.id === id);
 // קורס שנשלח לפני שנוספו שרטוטים: עמוד שהמורה לא שינה מתעדכן לגרסה החדשה של הקורס
 const figless = t => String(t || '').replace(/\[\[fig:\w+\]\]/g, '').replace(/\s+/g, ' ').trim();
-const freshPages = l => { const o = !l.base && l.course && ORIG[l.course]; if (o && Array.isArray(l.pages) && l.pages.length === o.pages.length) l.pages = l.pages.map((p, i) => p !== o.pages[i] && figless(p) === figless(o.pages[i]) ? o.pages[i] : p); return l; };
+const freshPages = l => { const o = !l.base && l.course && ORIG[l.course]; if (o && Array.isArray(l.pages) && l.pages.length === o.pages.length) l.pages = l.pages.map((p, i) => p !== o.pages[i] && figless(p) === figless(o.pages[i]) ? o.pages[i] : p);
+  if (o && Array.isArray(l.qs)) l.qs = l.qs.map((q, i) => !q.fig && o.qs[i]?.fig && String(q.prompt || '').trim() === String(o.qs[i].prompt || '').trim() ? { ...q, ...figOf(o.qs[i]) } : q); return l; };
 const setLessons = rows => { rows.forEach(freshPages); S.lessons = rows.filter(l => l.kind !== 'exam'); S.exams = rows.filter(l => l.kind === 'exam'); if (!teacher) for (const l of S.lessons) { if (l.base) registerMine({ id: l.course, subject: l.subject, title: l.title, desc: l.desc || '', pages: l.pages || [], qs: [], checks: l.base.checks || [], pr: l.base.pr || [], imgs: l.imgs || {} }); if (l.course && l.ov) applyOv(l.course, l.ov); } };
 /* ---------- עריכת החומר: שינויים של המורה מעל החומר המקורי ----------
    אצל המורה: keys/co_{id} = { pages:{i}, checks:{i}, qs:{i}, pr:{i} }. אצל התלמיד: נשמר בתוך מסמך הקורס (pages, qs, ov). */
@@ -345,7 +348,7 @@ function subRowStudent(u) { const e = find('exercises', u.exerciseId); return `<
 function vStudentEx(e) {
   const uid = auth.currentUser.uid, mine = subsOf(u => u.uid === uid && u.exerciseId === e.id), st = find('stages', e.stageId);
   band([['home', 'המסלול שלי']], e.title, `${st?.title || ''} · ${e.points} נקודות`, [[bestEarned(uid, e.id) ?? 0, 'הכי טוב שלי', 1], [mine.length, 'ניסיונות']], `<button class="btn or" data-act="solve" data-id="${esc(e.id)}">${mine.length ? 'ניסיון נוסף' : 'לפתור'}</button>`);
-  return `<section class="sec"><h2>השאלה${kindTag(e)}</h2><div class="q">${esc(e.question)}</div>${isAuto(e.type) ? `<p class="mute">נבדק מיד. ניסיון ראשון: כל הנקודות, שני: 70%, משלישי והלאה: 50%.</p>` : ''}</section>
+  return `<section class="sec"><h2>השאלה${kindTag(e)}</h2><div class="q">${esc(e.question)}</div>${qfig(e)}${isAuto(e.type) ? `<p class="mute">נבדק מיד. ניסיון ראשון: כל הנקודות, שני: 70%, משלישי והלאה: 50%.</p>` : ''}</section>
     <section class="sec"><h2>הניסיונות שלי</h2><div class="card">${mine.map(subRowStudent).join('') || '<div class="empty">עוד לא הגשת. קודם מבינים את השאלה, אחר כך מתכננים, ורק בסוף כותבים קוד.</div>'}</div></section>`;
 }
 function answerHtml(u, e) {
@@ -489,10 +492,10 @@ function vTMaterial(co) {
   const pages = co.pages.map((pg, i) => { const ck = co.checks?.[i];
     return `<details class="card mat"><summary><b>עמוד ${i + 1}: ${esc((pg.match(/^##\s+(.*)/m) || [])[1] || '')}</b>${edMark(ov, 'pages', i)}${edMark(ov, 'checks', i)}</summary><div class="lesson">${md(pg)}</div>${edBtns(co.id, 'pages', i, ov)}
       ${!ck && co.mine ? `<div class="acts"><button class="btn ghost sm" data-act="matEdit" data-id="${esc(co.id)}" data-k="checks" data-i="${i}" data-t="new">+ בדיקה עצמית לעמוד</button></div>` : ''}${ck ? `<div class="mq"><b>בדיקה עצמית:</b> ${md(ck.q).replace(/^<p>|<\/p>$/g, '')}${optList(ck.opts, ck.a)}<small class="mute">הסבר: ${esc(unmd(ck.why))}</small>${edBtns(co.id, 'checks', i, ov)}</div>` : ''}</details>`; }).join('');
-  const qs = co.qs.map((q, i) => `<div class="mq"><b>${i + 1}.</b> <span class="kind">${KQ[q.type] || q.type}</span>${edMark(ov, 'qs', i, q)}<div>${md(q.prompt)}</div>${q.code ? (q.type === 'text' ? `<small>תשובה לדוגמה: ${esc(q.code)}</small>` : `<pre class="code">${esc(q.code)}</pre>`) : ''}
+  const qs = co.qs.map((q, i) => `<div class="mq"><b>${i + 1}.</b> <span class="kind">${KQ[q.type] || q.type}</span>${edMark(ov, 'qs', i, q)}<div>${md(q.prompt)}</div>${qfig(q)}${q.code ? (q.type === 'text' ? `<small>תשובה לדוגמה: ${esc(q.code)}</small>` : `<pre class="code">${esc(q.code)}</pre>`) : ''}
       ${q.type === 'choice' ? optList(q.opts.split('\n').map(o => o.replace(/^\*/, '')), q.opts.split('\n').findIndex(o => o.startsWith('*'))) : ''}${q.type === 'output' ? `<small>הפלט הנכון:</small><pre class="code">${esc(q.out)}</pre>` : ''}${q.type === 'num' ? `<p><b>תשובה: ${esc(q.num)} ${esc(q.unit || '')}</b></p>` : ''}
       ${q.explain ? `<small class="mute">הסבר: ${esc(unmd(q.explain))}</small>` : ''}${edBtns(co.id, 'qs', i, ov)}</div>`).join('');
-  const prs = pr.map((q, i) => `<div class="mq"><b>${i + 1}.</b> <span class="kind">${KP[q.k] || q.k}</span> <span class="pill lv${q.lvl}">${LEVELS[q.lvl]}</span>${edMark(ov, 'pr', i, q)}${q.vs?.length ? ` <small class="mute">· ${q.vs.length} גרסאות עם מספרים אחרים</small>` : ''}<div>${md(q.q)}</div>${q.code ? `<pre class="code">${esc(q.code)}</pre>` : ''}
+  const prs = pr.map((q, i) => `<div class="mq"><b>${i + 1}.</b> <span class="kind">${KP[q.k] || q.k}</span> <span class="pill lv${q.lvl}">${LEVELS[q.lvl]}</span>${edMark(ov, 'pr', i, q)}${q.vs?.length ? ` <small class="mute">· ${q.vs.length} גרסאות עם מספרים אחרים</small>` : ''}<div>${md(q.q)}</div>${qfig(q)}${q.code ? `<pre class="code">${esc(q.code)}</pre>` : ''}
       ${q.k === 'ch' ? optList(q.opts, q.a) : `<p><b>תשובה:</b> ${q.k === 'out' ? `<pre class="code">${esc(q.a)}</pre>` : esc(q.a) + ' ' + esc(q.unit || '')}</p>`}${q.sol ? `<small class="mute">פתרון: ${esc(unmd(q.sol))}</small>` : ''}${edBtns(co.id, 'pr', i, ov)}</div>`).join('');
   const add = (k, opts) => co.mine ? `<div class="acts">${opts.map(([t, l]) => `<button class="btn ghost sm" data-act="matEdit" data-id="${esc(co.id)}" data-k="${k}" data-i="${k === 'pages' ? co.pages.length : k === 'qs' ? co.qs.length : pr.length}" data-t="${t}">+ ${l}</button>`).join('')}</div>` : '';
   const top = co.mine
@@ -642,7 +645,7 @@ function vExercise(e) {
   band([['home', 'ראשי'], ['c-' + e.classId, c?.name || 'כיתה']], e.title, `${st?.title || ''} · ${e.points} נקודות · ${st?.open ? 'פתוח לכיתה' : 'השלב נעול'}`, null, `<button class="btn ghost" data-act="exForm" data-s="${esc(e.stageId)}" data-e="${esc(e.id)}">עריכה</button>`);
   const k = S.keys['ex_' + e.id];
   const ansView = isAuto(e.type) && k?.answer ? `<details class="card" style="margin-top:10px"><summary><b>${esc(KINDS[e.type].name)}: התשובה (רק אתה רואה)</b></summary>${k.src?.code ? `<pre class="code">${esc(k.src.code)}</pre>` : ''}${k.src?.opts ? `<pre class="code" style="direction:rtl;text-align:right">${esc(k.src.opts)}</pre>` : ''}${k.answer.out ? `<b>הפלט הנכון:</b><pre class="code">${esc(k.answer.out)}</pre>` : ''}</details>` : '';
-  return `<section class="sec"><h2>השאלה${kindTag(e)}</h2><div class="q">${esc(e.question)}</div>${ansView}${sol ? `<details class="card" style="margin-top:10px"><summary><b>פתרון לדוגמה (רק אתה רואה)</b></summary><pre class="code">${esc(sol)}</pre></details>` : ''}</section>
+  return `<section class="sec"><h2>השאלה${kindTag(e)}</h2><div class="q">${esc(e.question)}</div>${qfig(e)}${ansView}${sol ? `<details class="card" style="margin-top:10px"><summary><b>פתרון לדוגמה (רק אתה רואה)</b></summary><pre class="code">${esc(sol)}</pre></details>` : ''}</section>
     <section class="sec"><h2>מצב התלמידים</h2><div class="card">${studs.map(s => { const mine = subsOf(u => u.uid === s.id && u.exerciseId === e.id), last = mine[0];
       return last ? `<a class="row" href="#r-${esc(last.id)}"><div class="grow"><b>${esc(s.name)}</b><br><small>${mine.length} ניסיונות</small></div>${scorePill(last)}</a>` : `<div class="row"><div class="grow"><b>${esc(s.name)}</b><br><small>עוד לא הגיש</small></div></div>`; }).join('') || '<div class="empty">אין תלמידים.</div>'}</div></section>`;
 }
@@ -1238,7 +1241,7 @@ function solveAuto(e, opt = {}) {
     if (r.detail.ok) return `<div class="res good"><b>✓ נכון!</b> ${r.attempt > 1 ? `ניסיון ${r.attempt}, ` : ''}${Math.round(e.points * f)} נקודות יתווספו לך.</div>`;
     const extra = e.type === 'blank' ? `${r.detail.marks.filter(Boolean).length} מתוך ${r.detail.marks.length} נכונים. המסומנים באדום עוד לא.` : e.type === 'order' ? (r.detail.prefix ? `${r.detail.prefix} השורות הראשונות במקום הנכון.` : 'כבר השורה הראשונה לא במקום.') : 'נסו לעקוב אחרי הקוד שורה אחרי שורה.';
     return `<div class="res wrong"><b>✗ עוד לא.</b> ${extra}${e.tag && TIPS[e.tag] ? `<br><small>${esc(TIPS[e.tag])}</small>` : ''}<br><small>הניסיון הבא שווה עד ${Math.round(e.points * attemptFactor(r.attempt + 1))} נקודות.</small></div>`; };
-  const draw = () => openSheet(e.title, `<div class="q">${esc(e.question)}</div>${body()}${resHtml()}<div class="acts">${st.res?.detail.ok ? '<button class="btn or" data-act="close">סיום</button>' : `<button class="btn or" data-act="autoCheck">${st.res ? 'בדיקה שוב' : 'בדיקה'}</button>`}</div><div class="status" role="alert"></div>`);
+  const draw = () => openSheet(e.title, `<div class="q">${esc(e.question)}</div>${qfig(e)}${body()}${resHtml()}<div class="acts">${st.res?.detail.ok ? '<button class="btn or" data-act="close">סיום</button>' : `<button class="btn or" data-act="autoCheck">${st.res ? 'בדיקה שוב' : 'בדיקה'}</button>`}</div><div class="status" role="alert"></div>`);
   A.autoPick = i => { readInputs(); st.pick = +i; st.res = null; draw(); };
   A.autoPickLine = i => { st.order.push(+i); st.res = null; draw(); };
   A.autoUnpick = i => { st.order = st.order.filter(x => x !== +i); st.res = null; draw(); };
@@ -1373,7 +1376,7 @@ function reviewCard(uid) {
 let rvState = null;
 function drawReview() {
   const s = rvState, l = find('lessons', s.lid), q = s.qs[s.i], pick = s.picks[s.i];
-  openSheet(`חזרה: ${l.title}`, `<p class="mute" style="margin-top:0">שאלה ${s.i + 1} מתוך 2</p><div class="q">${mdi(q.q)}</div>${q.code ? `<pre class="code" dir="ltr">${esc(q.code)}</pre>` : ''}
+  openSheet(`חזרה: ${l.title}`, `<p class="mute" style="margin-top:0">שאלה ${s.i + 1} מתוך 2</p><div class="q">${mdi(q.q)}</div>${qfig(q)}${q.code ? `<pre class="code" dir="ltr">${esc(q.code)}</pre>` : ''}
     <div class="opts">${q.opts.map((o, i) => `<button class="opt${pick != null && i === q.a ? ' good' : pick === i ? ' wrong' : ''}" data-act="reviewPick" data-o="${i}"${pick != null ? ' disabled' : ''}>${mdi(o)}</button>`).join('')}</div>
     ${pick == null ? '' : pick === q.a ? `<div class="res good"><b>✓ נכון! +${REV_PTS}</b><div class="lesson">${md(q.why)}</div></div>` : `<div class="res wrong"><b>✗ לא נכון.</b> ${q.miss?.[pick] ? mdi(q.miss[pick]) : ''}<div class="lesson" style="margin-top:6px"><b>התשובה הנכונה:</b> ${mdi(q.opts[q.a])}</div><div class="lesson">${md(q.why)}</div></div>`}
     ${pick != null ? `<div class="acts"><button class="btn or wide" data-act="reviewNext">${s.i ? 'סיום החזרה' : 'לשאלה הבאה'}</button></div>` : ''}`);
@@ -1440,7 +1443,7 @@ function vPractice(l, r) {
     : q.k === 'out' ? `<textarea id="prIn" class="code" dir="ltr" rows="${Math.max(3, q.a.split("\n").length + 1)}" data-k="pr:${esc(l.id)}:${i}:${retry ? 'r' : ''}" placeholder="כתבו בדיוק את מה שיופיע במסך" ${done ? 'disabled' : ''} autocapitalize="off" autocorrect="off" spellcheck="false">${done ? esc(fb.ans) : ''}</textarea>`
     : `<div class="numrow"><input id="prIn" data-k="pr:${esc(l.id)}:${i}:${retry ? 'r' : ''}" inputmode="decimal" dir="ltr" placeholder="התשובה" value="${done ? esc(fb.ans) : ''}" ${done ? 'disabled' : ''}>${q.unit ? `<span>${esc(q.unit)}</span>` : ''}</div>`;
   return `${dots}<section class="card prq" data-q="${esc(l.course)}:${i}:${q.vi}"><div class="prhead"><span class="pill ${lcls}">רמה: ${lname}</span><small class="mute">${retry ? `תרגול חוזר · ${retry.k + 1}/${retry.list.length}` : `שאלה ${i + 1} מתוך ${n}`} · ${LVL_PTS[q.lvl]} נק'</small></div>
-    <div class="q">${mdi(q.q)}</div>${q.code ? `<pre class="code" dir="ltr">${esc(q.code)}</pre>` : ''}${input}
+    <div class="q">${mdi(q.q)}</div>${qfig(q)}${q.code ? `<pre class="code" dir="ltr">${esc(q.code)}</pre>` : ''}${input}
     ${!done && q.k !== 'ch' ? `<div class="acts"><button class="btn or wide" data-act="prAnswer" data-id="${esc(l.id)}">בדיקה</button></div>` : ''}
     ${done ? prFeedback(q, fb.ok, fb.ans, fb, retry ? 0 : LVL_PTS[q.lvl]) : ''}
     ${done ? `<div class="acts"><button class="btn or wide" data-act="prNext" data-id="${esc(l.id)}">${retry ? (retry.k + 1 < retry.list.length ? 'לשאלה הבאה' : 'סיום') : firstOpen < 0 || (firstOpen === i && i === n - 1) ? 'לסיכום' : 'לשאלה הבאה'} ←</button></div>` : ''}</section>`;
@@ -1598,7 +1601,7 @@ function vExamS(ex) {
     return `<div class="extimer"><span>⏱️ נשאר</span><b id="exTimer" data-end="${exEnd(ex, r)}" data-id="${esc(ex.id)}">${mmss(exEnd(ex, r) - now())}</b></div>
       <div class="prdots">${plan.map((p, j) => `<span class="${ans[j] != null && String(ans[j]).trim() !== '' ? 'ans' : ''}${j === k ? ' cur' : ''} l${PRACTICE[p[0]][p[1]].lvl}" data-act="exGo" data-id="${esc(ex.id)}" data-k="${j}" role="button">${j + 1}</span>`).join('')}</div>
       <section class="card prq" data-q="${esc(c)}:${i}:${vi}"><div class="prhead"><span class="pill ${LVL[q.lvl][1]}">רמה: ${LVL[q.lvl][0]}</span><small class="mute">${esc(coTitle(c))} · ${EX_W[q.lvl]} נק'</small></div>
-      <div class="q">${mdi(q.q)}</div>${q.code ? `<pre class="code" dir="ltr">${esc(q.code)}</pre>` : ''}${exInput(q, k, ans[k], ex.id)}
+      <div class="q">${mdi(q.q)}</div>${qfig(q)}${q.code ? `<pre class="code" dir="ltr">${esc(q.code)}</pre>` : ''}${exInput(q, k, ans[k], ex.id)}
       <div class="acts exnav">${k > 0 ? `<button class="btn ghost" data-act="exGo" data-id="${esc(ex.id)}" data-k="${k - 1}">→ הקודמת</button>` : ''}<span class="grow"></span>${k < plan.length - 1 ? `<button class="btn or" data-act="exGo" data-id="${esc(ex.id)}" data-k="${k + 1}">הבאה ←</button>` : ''}</div></section>
       <div class="acts"><button class="btn wide${k === plan.length - 1 ? ' or' : ''}" data-act="exAsk" data-id="${esc(ex.id)}">הגשת המבחן</button></div>`;
   }
@@ -1611,7 +1614,7 @@ function vExamS(ex) {
     ${Object.entries(byC).filter(([, b]) => b[1] && b[0] / b[1] < 0.6).length ? `<p class="note">כדאי לחזור על: <b>${Object.entries(byC).filter(([, b]) => b[1] && b[0] / b[1] < 0.6).map(([c]) => esc(coTitle(c))).join(', ')}</b>. אפשר לפתוח את הקורס ולעשות שוב את התרגול.</p>` : ''}</section>
     ${show ? `<section class="sec"><h2>השאלות והפתרונות</h2>${plan.map(([c, i, vi], k) => { const q = qInst(c, i, vi), a = res.a?.[k], has = a != null && String(a).trim() !== '';
       return `<details class="card exq"><summary><span class="pill ${ok[k] ? 'ok' : 'bad'}">${ok[k] ? '✓' : '✗'}</span> <b>שאלה ${k + 1}</b> <small class="mute">${esc(coTitle(c))} · ${LVL[q.lvl][0]}</small></summary>
-        <div class="q" style="margin-top:8px">${mdi(q.q)}</div>${q.code ? `<pre class="code" dir="ltr">${esc(q.code)}</pre>` : ''}
+        <div class="q" style="margin-top:8px">${mdi(q.q)}</div>${qfig(q)}${q.code ? `<pre class="code" dir="ltr">${esc(q.code)}</pre>` : ''}
         ${has ? prFeedback(q, ok[k], a, ok[k] ? {} : prCheck(q, a), 0) : `<div class="res wrong fix"><b>לא ענית על השאלה.</b><div class="fixrow"><span>✅ התשובה הנכונה</span><div>${prRight(q)}</div></div><div class="fixrow"><span>📝 הפתרון המלא</span><div class="lesson">${md(q.sol)}</div></div></div>`}</details>`; }).join('')}</section>` : '<p class="note">המורה יפרסם את הפתרונות בכיתה.</p>'}`;
 }
 function exReadInput(ex) {
@@ -1768,6 +1771,9 @@ const whoPicked = () => document.getElementById('who')?.dataset.v === 'some' ? p
 // שלבים מוכנים מתוך מאגר התרגול: לכל קורס שלב לכל רמה
 const unmd = t => String(t || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
 function packExercise(q) {
+  return { ...packEx(q), ...figOf(q) };
+}
+function packEx(q) {
   const points = [0, 5, 10, 15][q.lvl], question = unmd(q.q) + (q.k === 'ch' && q.code ? '\n\n' + q.code : '');
   if (q.k === 'ch') return { type: 'choice', points, question, src: { opts: q.opts.map((o, i) => (i === q.a ? '*' : '') + unmd(o)).join('\n'), code: '', out: '' }, sol: q.sol };
   if (q.k === 'num') return { type: 'num', points, question, unit: q.unit, src: { num: q.a, unit: q.unit, opts: '', code: '', out: String(q.a) }, sol: q.sol };
@@ -1780,7 +1786,7 @@ async function addPack(cid, co, lvl, assigned, open, batch, order) {
   for (const [j, q] of qs.entries()) {
     const x = packExercise(q), r = await build(x.type, x.src); if (r.error) { console.warn('pack', co.id, r.error); continue; }
     const er = doc(collection(db, 'exercises'));
-    batch.set(er, { title: `תרגול ${j + 1}`, question: x.question, points: x.points, type: x.type, tag: '', ...r.pub, ...(x.unit ? { unit: x.unit } : {}), stageId: sr.id, classId: cid, open, order: j + 1, at: Date.now() });
+    batch.set(er, { title: `תרגול ${j + 1}`, question: x.question, points: x.points, type: x.type, tag: '', ...r.pub, ...(x.unit ? { unit: x.unit } : {}), stageId: sr.id, classId: cid, open, order: j + 1, at: Date.now(), ...figOf(x) });
     batch.set(doc(db, 'keys', 'ex_' + er.id), { solution: x.sol || '', answer: r.answer, src: x.src });
   }
   return qs.length;
@@ -1796,16 +1802,17 @@ async function newCourseLesson(cid, co, us) {
   await setDoc(doc(db, 'keys', 'ls_' + r.id), { qs: co.qs }); return r.id;
 }
 const pickedStudents = () => [...sbody.querySelectorAll('input[name=as]:checked')].map(i => i.value);
+const figOf = q => q?.fig ? { fig: q.fig, fl: q.fl || {} } : {};
 async function buildQ(src) {
   const t = src.type; if (!t) return null;
   if (!src.prompt.trim()) return { error: 'כתוב את השאלה.' };
-  if (t === 'code' || t === 'text') { if (!src.code.trim()) return { error: t === 'text' ? 'כתוב תשובה לדוגמה.' : 'כתוב פתרון לדוגמה.' }; return { q: { type: t, prompt: src.prompt.trim(), explain: src.explain.trim(), sol: src.code.trim() } }; }
+  if (t === 'code' || t === 'text') { if (!src.code.trim()) return { error: t === 'text' ? 'כתוב תשובה לדוגמה.' : 'כתוב פתרון לדוגמה.' }; return { q: { type: t, prompt: src.prompt.trim(), explain: src.explain.trim(), sol: src.code.trim(), ...figOf(src) } }; }
   const r = await build(t, src); if (r.error) return { error: r.error };
-  return { q: { type: t, prompt: src.prompt.trim(), explain: src.explain.trim(), ...r.pub } };
+  return { q: { type: t, prompt: src.prompt.trim(), explain: src.explain.trim(), ...r.pub, ...figOf(src) } };
 }
 function solveLessonCode(l, i) {
   const q = l.qs[i], isText = q.type === 'text'; let code = '', res = null;
-  const draw = () => openSheet(`${l.title} · שאלה ${i + 1}`, `<div class="q">${esc(q.prompt)}</div><label for="lc-code">${isText ? 'התשובה שלך' : 'הקוד שלך'}</label>${isText ? `<textarea id="lc-code" style="min-height:150px" placeholder="כתבו במילים שלכם">${esc(code)}</textarea>` : `<textarea id="lc-code" class="code" spellcheck="false" autocapitalize="off" autocorrect="off" style="min-height:170px">${esc(code)}</textarea>`}
+  const draw = () => openSheet(`${l.title} · שאלה ${i + 1}`, `<div class="q">${esc(q.prompt)}</div>${qfig(q)}<label for="lc-code">${isText ? 'התשובה שלך' : 'הקוד שלך'}</label>${isText ? `<textarea id="lc-code" style="min-height:150px" placeholder="כתבו במילים שלכם">${esc(code)}</textarea>` : `<textarea id="lc-code" class="code" spellcheck="false" autocapitalize="off" autocorrect="off" style="min-height:170px">${esc(code)}</textarea>`}
     ${res ? (res.ok ? `<div class="res good"><b>✓ נכון!</b> ${esc(res.feedback || '')}</div>` : `<div class="res wrong"><b>✗ עוד לא.</b> ${esc(res.feedback || '')}</div>${res.fixed ? `<details class="card"><summary><b>הקוד שלך אחרי תיקון</b> <small class="mute">(נסו קודם לבד)</small></summary><pre class="code">${esc(res.fixed)}</pre></details>` : ''}${res.explain || q.explain ? `<div class="card ai lesson"><h3>דרך הפתרון</h3>${md(res.explain || q.explain)}</div>` : ''}`) : ''}
     <div class="acts">${res?.ok ? '<button class="btn or" data-act="close">סיום</button>' : `<button class="btn or" data-act="lessonCodeCheck">${res ? 'בדיקה שוב' : 'בדיקה'}</button>`}</div><div class="status" role="alert"></div>`);
   A.lessonCodeCheck = async (_, b) => {

@@ -779,6 +779,10 @@ for c in C:
         c['checks'].append({'q': q, 'opts': [opts[i] for i in order], 'a': order.index(0), 'why': why})
 
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'courses.js')
+# שרטוטי מעגל לשאלות הסיום (content/qfigs.py)
+from qfigs import QQ
+for (cid, i), (fg, fl) in QQ.items():
+    q = next(c for c in C if c['id'] == cid)['qs'][i]; q['fig'] = fg; q['fl'] = fl
 with open(out, 'w', encoding='utf-8') as f:
     f.write('// נוצר אוטומטית מ-content/courses.py. לא לערוך ידנית.\nexport const COURSES = ' + json.dumps(C, ensure_ascii=False, indent=1) + ';\n')
 print('courses:', len(C), [ (c['subject'], c['id'], len(c['pages']), len(c['qs'])) for c in C ])
