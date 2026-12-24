@@ -1,16 +1,21 @@
 import { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator,
-  getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, connectFirestoreEmulator, getDocs } from './vendor/firebase.js';
-import * as CFG from './firebase-config.js?v=202612240626';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240626';
-import { COURSES } from './courses.js?v=202612240626';
-import { FIGS } from './figs.js?v=202612240626';
-import { mountSims } from './sims.js?v=202612240626';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202612240626';
-import { PRACTICE } from './practice.js?v=202612240626';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240626';
-import { PREDICT } from './pneu/predict.js?v=202612240626';
-import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202612240626';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202612240626';
+  getFirestore, collection, doc, getDoc, setDoc as fsSetDoc, addDoc as fsAddDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch as fsWriteBatch, connectFirestoreEmulator, getDocs } from './vendor/firebase.js';
+// כל מה שמורה יוצר מסומן בשם שלו (owner), כדי שכל מורה יראה רק את שלו.
+const OWNED = new Set(['classes', 'stages', 'exercises', 'lessons', 'keys', 'notes']);
+const stamp = (r, d) => teacher && d && typeof d === 'object' && OWNED.has(r.type === 'collection' ? r.id : r.parent?.id) ? { ...d, owner: auth.currentUser.uid } : d;
+const setDoc = (r, d, o) => fsSetDoc(r, stamp(r, d), o), addDoc = (r, d) => fsAddDoc(r, stamp(r, d));
+const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); return b; };
+import * as CFG from './firebase-config.js?v=202612240646';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240646';
+import { COURSES } from './courses.js?v=202612240646';
+import { FIGS } from './figs.js?v=202612240646';
+import { mountSims } from './sims.js?v=202612240646';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202612240646';
+import { PRACTICE } from './practice.js?v=202612240646';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240646';
+import { PREDICT } from './pneu/predict.js?v=202612240646';
+import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202612240646';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202612240646';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -88,16 +93,16 @@ function bars(rows, max) { max = max || Math.max(1, ...rows.map(r => r[1])); ret
 function newCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c; do { c = Array.from({ length: 5 }, () => A[Math.floor(Math.random() * A.length)]).join(''); } while (S.classes.some(x => x.code === c)); return c; }
 
 /* ---------- state ---------- */
-let S = blank(), teacher = false, teacherInfo = null, subsc = [], tab = 'students', ready = false;
+let isAdmin = false, myT = null, S = blank(), teacher = false, teacherInfo = null, subsc = [], tab = 'students', ready = false;
 let aiState = 'unknown', rulesOld = false, notifyTopic, rulesText = '';
 const aiPending = new Set(), aiLocal = {};
-function blank() { return { classes: [], users: [], stages: [], exercises: [], subs: [], lessons: [], exams: [], runs: [], keys: {}, notes: {}, notify: null, got: {}, profile: undefined, myClass: null }; }
+function blank() { return { classes: [], users: [], stages: [], exercises: [], subs: [], lessons: [], exams: [], runs: [], keys: {}, notes: {}, notify: null, teachers: [], got: {}, profile: undefined, myClass: null }; }
 const find = (k, id) => S[k].find(x => x.id === id);
 const setLessons = rows => { S.lessons = rows.filter(l => l.kind !== 'exam'); S.exams = rows.filter(l => l.kind === 'exam'); if (!teacher) for (const l of S.lessons) { if (l.base) registerMine({ id: l.course, subject: l.subject, title: l.title, desc: l.desc || '', pages: l.pages || [], qs: [], checks: l.base.checks || [], pr: l.base.pr || [], imgs: l.imgs || {} }); if (l.course && l.ov) applyOv(l.course, l.ov); } };
 /* ---------- עריכת החומר: שינויים של המורה מעל החומר המקורי ----------
    אצל המורה: keys/co_{id} = { pages:{i}, checks:{i}, qs:{i}, pr:{i} }. אצל התלמיד: נשמר בתוך מסמך הקורס (pages, qs, ov). */
 const ORIG = Object.fromEntries(COURSES.map(co => [co.id, JSON.parse(JSON.stringify({ pages: co.pages, checks: co.checks || [], qs: co.qs, pr: PRACTICE[co.id] || [] }))]));
-const ovOf = cid => S.keys?.['co_' + cid] || {};
+const ovOf = cid => S.keys?.[coKey(cid)] || {};
 const nEdits = ov => ['pages', 'checks', 'qs', 'pr'].reduce((a, k) => a + Object.keys(ov[k] || {}).length, 0);
 function applyOv(cid, ov) {
   const co = COURSES.find(c => c.id === cid), o = ORIG[cid]; if (!co || !o) return;
@@ -167,17 +172,18 @@ function vLogin() {
     <div class="acts"><button class="btn or wide">כניסה</button></div><div class="status" role="alert"></div>
     <button type="button" class="link" data-act="forgot">שכחתי שם משתמש או סיסמה</button></form>
     <div class="card"><b>תלמיד חדש?</b><p class="mute" style="margin:4px 0 10px">צריך את קוד הכיתה מהמורה.</p><a class="btn ghost wide" href="#signup">הרשמה</a></div>
+    ${teacherInfo ? `<div class="card"><b>מורה?</b><p class="mute" style="margin:4px 0 10px">אפשר לפתוח חשבון מורה עם כיתות וחומר משלך. מנהל האפליקציה צריך לאשר.</p><a class="btn ghost wide" href="#tsignup">הרשמה כמורה</a></div>` : ''}
     ${teacherInfo === null ? `<div class="card"><b>המורה עוד לא נרשם.</b><p class="mute" style="margin:4px 0 10px">החשבון הראשון שנפתח כאן הוא חשבון המורה.</p><a class="btn wide" href="#setup">פתיחת חשבון מורה</a></div>` : ''}
     ${installTip()}</div>`;
 }
-function vSignup(isTeacher) {
-  band([['login', 'כניסה']], isTeacher ? 'פתיחת חשבון מורה' : 'הרשמה', isTeacher ? 'פעם אחת בלבד. החשבון הזה ינהל את כל הכיתות.' : 'נרשמים פעם אחת, והמורה מאשר אתכם לכיתה.');
-  return `<div class="auth"><form class="card" data-form="${isTeacher ? 'setup' : 'signup'}">
+function vSignup(isTeacher, more) {
+  band([['login', 'כניסה']], more ? 'הרשמה כמורה' : isTeacher ? 'פתיחת חשבון מורה' : 'הרשמה', more ? 'מנהל האפליקציה יאשר את החשבון, ואז תוכלו לפתוח כיתות ולהעלות חומר.' : isTeacher ? 'פעם אחת בלבד. החשבון הזה ינהל את כל הכיתות.' : 'נרשמים פעם אחת, והמורה מאשר אתכם לכיתה.');
+  return `<div class="auth"><form class="card" data-form="${more ? 'tsignup' : isTeacher ? 'setup' : 'signup'}">
     <label for="s-name">שם מלא</label><input id="s-name" autocomplete="name" required>
     <label for="s-user">שם משתמש <small>(אותיות באנגלית, מספרים, נקודה)</small></label><input id="s-user" class="code" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
     <label for="s-pass">סיסמה <small>(לפחות 6 תווים)</small></label><input id="s-pass" type="password" autocomplete="new-password" minlength="6" required>
     ${isTeacher ? '' : `<label for="s-code">קוד הכיתה <small>(מהמורה)</small></label><input id="s-code" class="code" autocapitalize="characters" autocorrect="off" spellcheck="false" required>`}
-    <div class="acts"><button class="btn or wide">${isTeacher ? 'פתיחת חשבון מורה' : 'הרשמה'}</button></div><div class="status" role="alert"></div></form>
+    <div class="acts"><button class="btn or wide">${more ? 'שליחת בקשה' : isTeacher ? 'פתיחת חשבון מורה' : 'הרשמה'}</button></div><div class="status" role="alert"></div></form>
     <p class="mute">שמרו את שם המשתמש והסיסמה. ${isTeacher ? '' : 'אם שכחתם, המורה יכול למחוק את החשבון ותירשמו מחדש.'}</p></div>`;
 }
 function installTip() {
@@ -443,10 +449,10 @@ function goalCard(c) {
 }
 function vTeacherHome() {
   const pend = S.users.filter(u => u.status === 'pending'), toReview = subsOf(u => u.status !== 'reviewed'), h = helpList(), cls = [...S.classes].sort(byOrder);
-  heroBand(`${greet()}, ${(teacherInfo?.name || 'המורה').split(' ')[0]}`, new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }),
+  heroBand(`${greet()}, ${((isAdmin ? teacherInfo?.name : myT?.name) || 'המורה').split(' ')[0]}`, new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }),
     [[toReview.length, 'לבדיקה', toReview.length > 0], [pend.length, 'ממתינים', pend.length > 0], [h ? h.length : '…', 'צריכים עזרה']], cls[0] ? classArt(cls[0]) : COURSES.find(x => x.id === 'a-opamp'));
   const alerts = [rulesOld ? '<b>צריך לעדכן את חוקי האבטחה ב-Firebase</b> כדי שהבדיקה האוטומטית, משוב ה-AI וההתראות יעבדו.' : '', aiState === 'off' ? '<b>משוב ה-AI עוד לא מופעל.</b> צריך להפעיל אותו פעם אחת ב-Firebase.' : '', !S.notify ? 'רוצה לקבל התראה בטלפון כשתלמיד מגיש?' : ''].filter(Boolean);
-  return `<div class="tbody">${alerts.length ? `<div class="warn">${alerts.map(a => `<p style="margin:0 0 6px">${a}</p>`).join('')}<button class="btn sm" data-act="settings">להגדרה</button></div>` : ''}
+  return `<div class="tbody">${alerts.length ? `<div class="warn">${alerts.map(a => `<p style="margin:0 0 6px">${a}</p>`).join('')}<button class="btn sm" data-act="settings">להגדרה</button></div>` : ''}${teachersCard()}
     ${pend.length ? `<div class="card"><h3>🙋 בקשות הצטרפות</h3>${pend.map(reqRow).join('')}</div>` : ''}
     ${h == null ? '' : `<div class="card"><h3>🆘 מי צריך עזרה</h3>${h.length ? `<div class="chips hs">${h.map(helpChip).join('')}</div><details class="more"><summary>פירוט</summary>${h.slice(0, 12).map(helpRow).join('')}</details>` : '<p class="mute" style="margin:0">אין כרגע תלמיד תקוע. כולם מתקדמים 👍</p>'}</div>`}
     ${weekCard()}
@@ -538,13 +544,32 @@ const linesOf = (opts, a) => opts.map((o, j) => (j === a ? '*' : '') + o).join('
 const parseOpts = t => { const ls = t.split('\n').map(x => x.trim()).filter(Boolean), a = ls.findIndex(x => x.startsWith('*')); return { opts: ls.map(x => x.replace(/^\*/, '').trim()), a }; };
 async function saveOv(cid, ov) {
   const clean = Object.fromEntries(['pages', 'checks', 'qs', 'pr'].map(k => [k, ov[k] || {}]));
-  await setDoc(doc(db, 'keys', 'co_' + cid), clean); S.keys['co_' + cid] = clean; applyOv(cid, clean);
+  await setDoc(doc(db, 'keys', coKey(cid)), clean); S.keys[coKey(cid)] = clean; applyOv(cid, clean);
   const co = COURSES.find(c => c.id === cid), ls = S.lessons.filter(l => l.course === cid);
   let qs = null; if (ls.length) { qs = []; for (const src of co.qs) { const r = await buildQ({ opts: '', code: '', out: '', explain: '', ...src }); if (r?.error) throw new Error(r.error); qs.push(r.q); } }
   const batch = writeBatch(db);
   for (const l of ls) { batch.update(doc(db, 'lessons', l.id), { pages: co.pages, qs, ov: lessonOv(clean) }); batch.set(doc(db, 'keys', 'ls_' + l.id), { qs: co.qs }); }
   if (ls.length) await batch.commit();
 }
+
+/* ---------- מורים: המתנה לאישור, ודף המורים של המנהל ---------- */
+function vTWait() {
+  const rej = myT.status === 'rejected' || myT.status === 'removed';
+  band([], rej ? 'החשבון לא אושר' : 'ממתינים לאישור', myT.name);
+  return `<div class="auth"><div class="card"><h2>${rej ? 'מנהל האפליקציה לא אישר את החשבון' : 'הבקשה נשלחה ✓'}</h2><p>${rej ? 'אם זו טעות, פנו למנהל האפליקציה.' : 'מנהל האפליקציה צריך לאשר את החשבון שלך כמורה. ברגע שיאשר, הדף ייפתח לבד.'}</p>
+    <div class="acts"><button class="btn ghost" data-act="logout">יציאה</button></div></div></div>`;
+}
+function vTTeachers() {
+  const ts = [...S.teachers].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)), pend = ts.filter(t => t.status === 'pending'), ok = ts.filter(t => t.status === 'approved'), other = ts.filter(t => !['pending', 'approved'].includes(t.status));
+  heroBand('מורים', `${ok.length} מורים מאושרים${pend.length ? ` · ${pend.length} ממתינים` : ''}`, null, COURSES.find(x => x.id === 'io'));
+  const row = (t, btns) => `<div class="row"><div class="grow"><b>${esc(t.name)}</b><br><small dir="ltr" style="display:inline-block">@${esc(t.username)}</small> <small class="mute">· ${date(t.at)}</small></div>${btns}</div>`;
+  return `<div class="tbody"><div class="card"><p style="margin:0">כל מורה שנרשם מחכה לאישור שלך. מורה מאושר פותח כיתות משלו, מעלה חומר ושולח לתלמידים שלו. הוא לא רואה את הכיתות, התלמידים והחומר שלך, ואתה לא רואה את שלו.</p><p class="mute" style="margin:8px 0 0">מורים נרשמים בדף הכניסה, בכפתור "הרשמה כמורה".</p></div>
+    <section class="sec"><h2>ממתינים לאישור</h2><div class="card">${pend.map(t => row(t, `<div class="btns2"><button class="btn or sm" data-act="tApprove" data-id="${esc(t.id)}">אישור</button><button class="btn ghost sm" data-act="tReject" data-id="${esc(t.id)}">דחייה</button></div>`)).join('') || '<div class="empty">אין בקשות חדשות.</div>'}</div></section>
+    <section class="sec"><h2>מורים מאושרים</h2><div class="card">${ok.map(t => row(t, `<button class="btn ghost sm" data-act="tRemove" data-id="${esc(t.id)}">חסימה</button>`)).join('') || '<div class="empty">אין עדיין מורים נוספים.</div>'}</div></section>
+    ${other.length ? `<section class="sec"><h2>נדחו או נחסמו</h2><div class="card">${other.map(t => row(t, `<div class="btns2"><button class="btn sm" data-act="tApprove" data-id="${esc(t.id)}">אישור</button><button class="btn danger sm" data-act="tDelete" data-id="${esc(t.id)}">מחיקה</button></div>`)).join('')}</div></section>` : ''}</div>`;
+}
+const teachersCard = () => { if (!isAdmin) return ''; const p = S.teachers.filter(t => t.status === 'pending').length, n = S.teachers.filter(t => t.status === 'approved').length;
+  return `<a class="card row tcard${p ? ' hot' : ''}" href="#k-teachers"><div class="grow"><b>👩‍🏫 מורים</b><br><small>${p ? `<b>${p} ממתינים לאישור שלך</b>` : n ? `${n} מורים מאושרים` : 'אפשר לצרף מורים נוספים'}</small></div><span aria-hidden="true">‹</span></a>`; };
 function vTGrades() {
   const cls = [...S.classes].sort(byOrder);
   heroBand('ציונים', 'מבחנים, תרגול וייצוא לאקסל', null, COURSES.find(x => x.id === 'arr'));
@@ -639,11 +664,12 @@ function render() {
   let html;
   if (!configured && !EMU) html = vNotConfigured();
   else if (!ready) { app.innerHTML = '<div class="card empty">טוען…</div>'; return; }
-  else if (!auth.currentUser) html = k === 'signup' ? vSignup(false) : k === 'setup' && teacherInfo === null ? vSignup(true) : vLogin();
+  else if (!auth.currentUser) html = k === 'signup' ? vSignup(false) : k === 'tsignup' && teacherInfo ? vSignup(true, true) : k === 'setup' && teacherInfo === null ? vSignup(true) : vLogin();
+  else if (myT && !teacher) html = vTWait();
   else if (teacher) {
     const m = { c: ['classes', vClass], e: ['exercises', vExercise], s: ['users', vStudentCard], r: ['subs', u => vFeedback(u, true)], n: ['lessons', vLessonT], t: ['exams', vExamT] }[k], item = m && find(m[0], id);
     const mco = k === 'm' && COURSES.find(c => c.id === id);
-    html = item ? m[1](item) : mco ? vTMaterial(mco) : k === 'k' && id === 'cls' ? vTClasses() : k === 'k' && id === 'lib' ? vTLibrary() : k === 'k' && id === 'grades' ? vTGrades() : k === 'k' && /^week\d*$/.test(id) ? vTWeek(+id.slice(4) || 0) : vTeacherHome();
+    html = item ? m[1](item) : mco ? vTMaterial(mco) : k === 'k' && id === 'teachers' && isAdmin ? vTTeachers() : k === 'k' && id === 'cls' ? vTClasses() : k === 'k' && id === 'lib' ? vTLibrary() : k === 'k' && id === 'grades' ? vTGrades() : k === 'k' && /^week\d*$/.test(id) ? vTWeek(+id.slice(4) || 0) : vTeacherHome();
   } else if (S.profile === undefined) { app.innerHTML = '<div class="card empty">טוען…</div>'; return; }
   else if (!S.profile || S.profile.status === 'rejected') html = vJoin();
   else if (S.profile.status === 'pending') html = vWaiting();
@@ -670,7 +696,7 @@ function authErr(e) { const c = e?.code || ''; return c.includes('email-already-
 async function findClass(code) { const r = await getDocs(query(collection(db, 'classes'), where('code', '==', code.trim().toUpperCase()))); return r.docs[0] ? { id: r.docs[0].id, ...r.docs[0].data() } : null; }
 async function requestJoin(code, name, username) {
   const c = await findClass(code); if (!c) throw new Error('nocode');
-  await setDoc(doc(db, 'users', auth.currentUser.uid), { name, username, classId: c.id, status: 'pending', points: 0, at: Date.now() });
+  await stuWrite(d => setDoc(doc(db, 'users', auth.currentUser.uid), d), { name, username, classId: c.id, status: 'pending', points: 0, at: Date.now() }, c.owner);
 }
 const FORMS = {
   async login() { const u = normUser(val('l-user')); if (!u) return; try { await signInWithEmailAndPassword(auth, u + DOMAIN, val('l-pass')); location.hash = 'home'; } catch (e) { setStatus(authErr(e)); } },
@@ -681,6 +707,18 @@ const FORMS = {
     f.querySelector('button').disabled = true; setStatus('נרשמים…');
     try { await createUserWithEmailAndPassword(auth, u + DOMAIN, val('s-pass')); } catch (e) { f.querySelector('button').disabled = false; return setStatus(authErr(e)); }
     try { await requestJoin(code, name, u); location.hash = 'home'; } catch (e) { pendingName = { name, username: u }; location.hash = 'home'; toast(e.message === 'nocode' ? 'החשבון נפתח, אבל קוד הכיתה לא נמצא. נסו שוב.' : 'החשבון נפתח. נסו לשלוח את קוד הכיתה שוב.'); }
+  },
+  async tsignup(f) {
+    const name = val('s-name'), u = normUser(val('s-user'));
+    if (!userOk(u)) return setStatus('שם משתמש: 3 עד 24 תווים, באנגלית, מספרים, נקודה, מקף או קו תחתון.');
+    if (!name) return setStatus('צריך שם מלא');
+    f.querySelector('button').disabled = true;
+    try { const cred = await createUserWithEmailAndPassword(auth, u + DOMAIN, val('s-pass'));
+      try { await setDoc(doc(db, 'teachers', cred.user.uid), { name, username: u, status: 'pending', at: Date.now() }); }
+      catch (e) { await cred.user.delete().catch(() => {}); f.querySelector('button').disabled = false; return setStatus(isDenied(e) ? 'ההרשמה למורים עוד לא פתוחה: מנהל האפליקציה צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'ההרשמה נכשלה.'); }
+      getDoc(doc(db, 'config', 'notify')).then(d => d.exists() && ntfy(d.data().topic, 'מורה חדש מבקש להצטרף', `${name} (@${u}) נרשם כמורה וממתין לאישור שלך.`)).catch(() => {});
+      location.hash = 'home'; location.reload(); }
+    catch (e) { f.querySelector('button').disabled = false; setStatus(authErr(e)); }
   },
   async setup(f) {
     const name = val('s-name'), u = normUser(val('s-user'));
@@ -708,7 +746,7 @@ async function ntfy(topic, title, message) {
 }
 async function notifyTeacher(e) {
   try {
-    if (notifyTopic === undefined) { const d = await getDoc(doc(db, 'config', 'notify')); notifyTopic = d.exists() ? d.data().topic : null; }
+    if (notifyTopic === undefined) { const ow = S.myClass?.owner, d = await getDoc(doc(db, 'config', !ow || ow === teacherInfo?.uid ? 'notify' : 'notify_' + ow)); notifyTopic = d.exists() ? d.data().topic : null; }
     if (notifyTopic) await ntfy(notifyTopic, 'הגשה חדשה', `${S.profile?.name?.split(' ')[0] || 'תלמיד'} הגיש/ה: ${e.title} (${S.myClass?.name || ''})`);
   } catch (err) { console.warn('notify', err); }
 }
@@ -782,7 +820,7 @@ async function weeklyPush() {
   if (!S.notify?.topic || !S.got.runs || !S.got.lessons || !S.got.subs || !S.got.users || weeklyPush.done) return;
   const ws = sunOf(now()), prev = ws - 7 * DAY; if ((S.notify.weekSent || 0) >= prev) return;
   weeklyPush.done = true; const txt = weekText(prev); if (!txt) return;
-  try { await setDoc(doc(db, 'config', 'notify'), { weekSent: prev }, { merge: true }); S.notify.weekSent = prev; await ntfy(S.notify.topic, 'סיכום שבועי – מסלול למידה', txt); } catch (err) { console.warn('weekly', err); }
+  try { await setDoc(doc(db, 'config', notifyId()), { weekSent: prev }, { merge: true }); S.notify.weekSent = prev; await ntfy(S.notify.topic, 'סיכום שבועי – מסלול למידה', txt); } catch (err) { console.warn('weekly', err); }
 }
 
 async function teacherWork() {
@@ -1063,6 +1101,10 @@ const A = {
         batch.set(er, { ...base, type: x.type, tag: '', items: [], code: '', ...r.pub, ...(x.type === 'num' ? { unit: x.unit } : {}) }); batch.set(doc(db, 'keys', 'ex_' + er.id), { solution: x.solution, answer: r.answer, src }); }
       await batch.commit(); closeSheet(); UP = null; toast('השלב נוצר והוא נעול. בדקו אותו ופתחו לתלמידים');
     } catch (err) { b.disabled = false; setStatus('השמירה נכשלה: ' + (err.code || err.message)); } },
+  async tApprove(id) { await updateDoc(doc(db, 'teachers', id), { status: 'approved', approvedAt: Date.now() }); toast('המורה אושר'); },
+  async tReject(id) { if (!confirm('לדחות את הבקשה?')) return; await updateDoc(doc(db, 'teachers', id), { status: 'rejected' }); toast('נדחה'); },
+  async tRemove(id) { if (!confirm('לחסום את המורה? הוא לא יוכל להיכנס כמורה. הכיתות והחומר שלו נשמרים, ואפשר לאשר אותו שוב.')) return; await updateDoc(doc(db, 'teachers', id), { status: 'removed' }); toast('המורה נחסם'); },
+  async tDelete(id) { if (!confirm('למחוק את הבקשה?')) return; await deleteDoc(doc(db, 'teachers', id)); },
   stageForm(cid, b) { const sid = b.dataset.s, s = sid && find('stages', sid); openSheet(s ? 'עריכת שלב' : 'שלב חדש', `<label for="f-name">שם השלב</label><input id="f-name" value="${esc(s?.title || '')}" placeholder="למשל לולאת for"><label for="f-desc">תיאור קצר <small>(לא חובה)</small></label><input id="f-desc" value="${esc(s?.desc || '')}">
       <label for="f-lvl">רמת קושי</label><select id="f-lvl">${[0, 1, 2, 3].map(n => `<option value="${n}"${(s?.level || 0) === n ? ' selected' : ''}>${n ? LEVELS[n] : 'ללא'}</option>`).join('')}</select>
       ${whoBox(cid, s?.assigned)}<div class="acts"><button class="btn or" data-act="saveStage" data-id="${esc(cid)}" data-s="${esc(sid || '')}">שמירה</button>${s ? `<button class="btn danger" data-act="delStage" data-id="${esc(sid)}">מחיקה</button>` : ''}</div><div class="status"></div>`); },
@@ -1117,7 +1159,7 @@ const A = {
     A.submitAns = async (_, b) => { save(); if (!ans.code) return setStatus('כתבו את הקוד לפני השליחה.'); b.disabled = true;
       const attempt = S.subs.filter(u => u.exerciseId === eid).length + 1;
       const base = { uid: auth.currentUser.uid, exerciseId: eid, classId: e.classId, ...ans, status: 'pending', attempt, at: Date.now() };
-      try { let r; try { r = await addDoc(collection(db, 'subs'), { ...base, type: 'open', secs: Math.round((Date.now() - t0) / 1000), pasted: sig.pasted, typed: sig.typed }); } catch (err) { if (!isDenied(err)) throw err; r = await addDoc(collection(db, 'subs'), base); }
+      try { let r; try { r = await stuWrite(d => addDoc(collection(db, 'subs'), d), { ...base, type: 'open', secs: Math.round((Date.now() - t0) / 1000), pasted: sig.pasted, typed: sig.typed }); } catch (err) { if (!isDenied(err)) throw err; r = await stuWrite(d => addDoc(collection(db, 'subs'), d), base); }
         sbody.onpaste = sbody.oninput = null; sheet.hidden = true; sbody.innerHTML = ''; location.hash = 'f-' + r.id; toast('נשלח למורה');
         studentAI(r.id, e, ans); notifyTeacher(e); }
       catch (err) { b.disabled = false; setStatus('השליחה נכשלה. בדקו את החיבור ונסו שוב.'); } };
@@ -1138,8 +1180,8 @@ const A = {
     catch (err) { const r = aiOffReason(err); if (r === 'off') aiState = 'off'; st.textContent = r === 'off' ? '⛔ ה-AI עוד לא מופעל בפרויקט. הפעל אותו לפי ההוראות למעלה.' : r === 'busy' ? 'יותר מדי בקשות כרגע. נסה שוב בעוד דקה.' : 'שגיאה: ' + String(err?.message || err).slice(0, 160); } },
   copyTopic() { copy(S.notify?.topic || ''); },
   async newTopic() { const topic = 'maslul-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), x => x.toString(36).padStart(2, '0')).join('').slice(0, 18);
-    try { await setDoc(doc(db, 'config', 'notify'), { topic, at: Date.now() }); S.notify = { topic }; A.settings(); } catch (err) { if (isDenied(err)) { rulesOld = true; document.getElementById('n-status').textContent = 'צריך קודם לעדכן את חוקי האבטחה (למטה).'; } else throw err; } },
-  async stopNotify(_, b) { if (!sure(b)) return; await deleteDoc(doc(db, 'config', 'notify')); S.notify = null; A.settings(); },
+    try { await setDoc(doc(db, 'config', notifyId()), { topic, at: Date.now() }); S.notify = { topic }; A.settings(); } catch (err) { if (isDenied(err)) { rulesOld = true; document.getElementById('n-status').textContent = 'צריך קודם לעדכן את חוקי האבטחה (למטה).'; } else throw err; } },
+  async stopNotify(_, b) { if (!sure(b)) return; await deleteDoc(doc(db, 'config', notifyId())); S.notify = null; A.settings(); },
   async testNotify() { const st = document.getElementById('n-status'); try { await ntfy(S.notify.topic, 'בדיקה ממסלול למידה', 'אם אתה רואה את זה, ההתראות עובדות.'); st.textContent = 'נשלח. ההתראה אמורה להגיע לטלפון תוך כמה שניות.'; } catch { st.textContent = 'השליחה נכשלה. בדוק את החיבור.'; } },
   copyRules() { if (rulesText) copy(rulesText); else toast('רגע, טוען… נסה שוב'); },
   review(id) {
@@ -1204,7 +1246,7 @@ function solveAuto(e, opt = {}) {
     if (answer == null || (e.type === 'output' && !st.out.trim()) || (e.type === 'order' && st.order.length < n) || (e.type === 'blank' && answer.some(x => !x))) return setStatus(e.type === 'order' ? 'סדרו את כל השורות לפני הבדיקה.' : e.type === 'blank' ? 'מלאו את כל החסרים.' : 'בחרו או כתבו תשובה.');
     b.disabled = true; const r = await checkLocal(e, answer), attempt = myTries() + 1;
     if (opt.onSave) { try { await opt.onSave(answer, r); } catch (err) { console.warn(err); } st.res = { ...r, attempt }; return draw(); }
-    try { await addDoc(collection(db, 'subs'), { uid: auth.currentUser.uid, exerciseId: e.id, classId: e.classId, type: e.type, answer, selfScore: r.score, status: 'pending', attempt, at: Date.now(), secs: Math.round((Date.now() - st.t0) / 1000) }); }
+    try { await stuWrite(d => addDoc(collection(db, 'subs'), d), { uid: auth.currentUser.uid, exerciseId: e.id, classId: e.classId, type: e.type, answer, selfScore: r.score, status: 'pending', attempt, at: Date.now(), secs: Math.round((Date.now() - st.t0) / 1000) }); }
     catch (err) { b.disabled = false; return setStatus(isDenied(err) ? 'המורה צריך לעדכן הגדרות באפליקציה. נסו שוב מאוחר יותר.' : 'השליחה נכשלה. בדקו את החיבור ונסו שוב.'); }
     st.res = { ...r, attempt }; draw();
   };
@@ -1679,9 +1721,29 @@ async function saveRun(l, i, ok, extra = {}) {
   res.days = [...new Set([...(res.days || []), dayKey(now())])].slice(-200);
   const data = { uid, lessonId: l.id, classId: l.classId, read: true, res, at: now() };
   if (run) Object.assign(run, data); else S.runs.push({ id, ...data });
-  await setDoc(doc(db, 'lessonRuns', id), data);
+  await stuWrite(d => setDoc(doc(db, 'lessonRuns', id), d), data);
+}
+
+/* ---------- כמה מורים ----------
+   תלמיד כותב (הרשמה, הגשה, התקדמות) בשם המורה של הכיתה שלו. אם חוקי האבטחה עוד ישנים, כותבים בלי. */
+async function stuWrite(write, data, owner = S.myClass?.owner) {
+  if (owner) { try { return await write({ ...data, owner }); } catch (err) { if (!isDenied(err)) throw err; } }
+  return write(data);
+}
+// פעם אחת: כל מה שנוצר לפני שהיו כמה מורים שייך למנהל
+async function migrateOwner(U) {
+  let ok = true;
+  for (const k of [...OWNED, 'users', 'subs', 'lessonRuns']) try { const snap = await getDocs(collection(db, k)), todo = snap.docs.filter(d => !d.data().owner);
+      for (let i = 0; i < todo.length; i += 400) { const b = fsWriteBatch(db); todo.slice(i, i + 400).forEach(d => b.update(d.ref, { owner: U })); await b.commit(); } } catch (err) { ok = false; console.info('migrate', k, err.code); }
+  try { if (!ok) return;
+    // כשהחוקים החדשים כבר פעילים, אין יותר רשומות בלי מורה ואפשר להפסיק לבדוק
+    const v2 = await getDocs(collection(db, 'teachers')).then(() => true, () => false);
+    if (v2) { await fsSetDoc(doc(db, 'config', 'teacher'), { v2: Date.now() }, { merge: true }); teacherInfo.v2 = Date.now(); }
+  } catch (err) { console.warn('migrate', err); }
 }
 const markedRead = new Set();
+const notifyId = () => isAdmin ? 'notify' : 'notify_' + auth.currentUser.uid;
+const coKey = cid => 'co_' + cid + (isAdmin ? '' : '__' + auth.currentUser.uid);
 function markRead(l) { if (!S.got.runs || runOf(l.id, auth.currentUser.uid) || markedRead.has(l.id)) return; markedRead.add(l.id); saveRun(l, null).catch(err => console.warn('mark read', err)); }
 
 const QG = { '': [], choice: ['p', 'opts', 'ex'], output: ['p', 'code', 'out', 'ex'], blank: ['p', 'code', 'ex'], order: ['p', 'code', 'ex'], bug: ['p', 'code', 'ex'], code: ['p', 'code', 'ex'], num: ['p', 'out', 'ex'], text: ['p', 'code', 'ex'] };
@@ -1902,25 +1964,36 @@ else onAuthStateChanged(auth, async user => {
   stopAll(); ready = false; teacher = false;
   try { const t = await getDoc(doc(db, 'config', 'teacher')); teacherInfo = t.exists() ? t.data() : null; } catch { teacherInfo = undefined; }
   if (!user) { try { localStorage.removeItem('maslul-uid'); } catch {} ready = true; render(); return; }
-  teacher = teacherInfo?.uid === user.uid;
+  teacher = isAdmin = teacherInfo?.uid === user.uid; myT = null;
+  if (!teacher) { try { const t = await getDoc(doc(db, 'teachers', user.uid)); myT = t.exists() ? t.data() : null; } catch { myT = null; } teacher = myT?.status === 'approved'; }
   try { if (teacher) localStorage.removeItem('maslul-uid'); else localStorage.setItem('maslul-uid', user.uid); } catch {}
-  ready = true;
+  if (myT && !teacher) { ready = true; render(); subsc.push(onSnapshot(doc(db, 'teachers', user.uid), d => { if (d.data()?.status !== myT.status) location.reload(); }, () => {})); return; }
   if (teacher) {
-    for (const k of ['classes', 'users', 'stages', 'exercises']) listen(collection(db, k), k);
-    listen(collection(db, 'subs'), 'subs', rows => {
+    const U = user.uid, mineQ = k => isAdmin && !teacherInfo.v2 ? collection(db, k) : query(collection(db, k), where('owner', '==', U)); // עד שהחוקים החדשים פעילים, המנהל רואה הכל כמו קודם
+    if (isAdmin && !teacherInfo.v2) await migrateOwner(U);
+    if (!isAdmin) subsc.push(onSnapshot(doc(db, 'teachers', U), d => { if (d.data()?.status !== 'approved') location.reload(); }, () => location.reload()));
+    ready = true;
+    for (const k of ['classes', 'users', 'stages', 'exercises']) listen(mineQ(k), k);
+    listen(mineQ('subs'), 'subs', rows => {
       if (S.got.subs) for (const r of rows) if (!S.subs.some(x => x.id === r.id) && !isAuto(r.type)) { toast(`הגשה חדשה: ${find('users', r.uid)?.name || 'תלמיד'} · ${find('exercises', r.exerciseId)?.title || ''}`); navigator.vibrate?.(150); }
       S.subs = rows; });
-    listen(collection(db, 'keys'), 'keys', rows => { S.keys = Object.fromEntries(rows.map(r => [r.id, r]));
+    subsc.push(onSnapshot(mineQ('lessonRuns'), snap => { S.runs = snap.docs.map(d => ({ ...d.data(), id: d.id })); S.got.runs = true; render(); setTimeout(teacherWork, 200); },
+      err => { console.warn('runs', err); if (isDenied(err)) { rulesOld = true; render(); } }));
+    listen(mineQ('keys'), 'keys', rows => { S.keys = Object.fromEntries(rows.map(r => [r.id, r]));
       for (let i = COURSES.length - 1; i >= 0; i--) if (COURSES[i].mine && !S.keys['my_' + COURSES[i].id]) COURSES.splice(i, 1);
       for (const r of rows) if (r.id.startsWith('my_')) registerMine({ ...r, id: r.id.slice(3) });
       for (const co of COURSES) applyOv(co.id, ovOf(co.id)); });
-    for (const k of ['lessons', 'lessonRuns']) subsc.push(onSnapshot(collection(db, k), snap => { const key = k === 'lessons' ? 'lessons' : 'runs', rows = snap.docs.map(d => ({ ...d.data(), id: d.id })); if (key === 'lessons') setLessons(rows); else S.runs = rows; S.got[key] = true; render(); setTimeout(teacherWork, 200); },
-      err => { console.warn(k, err); if (isDenied(err)) { rulesOld = true; render(); } }));
-    subsc.push(onSnapshot(collection(db, 'notes'), snap => { S.notes = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); S.got.notes = true; render(); setTimeout(teacherWork, 200); },
+    subsc.push(onSnapshot(mineQ('lessons'), snap => { setLessons(snap.docs.map(d => ({ ...d.data(), id: d.id }))); S.got.lessons = true; render(); setTimeout(teacherWork, 200); },
+      err => { console.warn('lessons', err); if (isDenied(err)) { rulesOld = true; render(); } }));
+    subsc.push(onSnapshot(mineQ('notes'), snap => { S.notes = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); S.got.notes = true; render(); setTimeout(teacherWork, 200); },
       err => { console.warn('notes', err); if (isDenied(err)) { rulesOld = true; render(); } }));
-    getDoc(doc(db, 'config', 'notify')).then(d => { S.notify = d.exists() ? d.data() : null; render(); }).catch(() => {});
+    if (isAdmin) subsc.push(onSnapshot(collection(db, 'teachers'), snap => { const rows = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+      if (S.got.teachers) for (const r of rows) if (r.status === 'pending' && !S.teachers.some(x => x.id === r.id)) toast('מורה חדש מבקש להצטרף: ' + r.name);
+      S.teachers = rows; S.got.teachers = true; render(); }, err => { console.warn('teachers', err); if (isDenied(err)) { rulesOld = true; render(); } }));
+    getDoc(doc(db, 'config', notifyId())).then(d => { S.notify = d.exists() ? d.data() : null; render(); }).catch(() => {});
     return;
   }
+  ready = true;
   let classKey = null;
   subsc.push(onSnapshot(doc(db, 'users', user.uid), async snap => {
     S.profile = snap.exists() ? { id: snap.id, ...snap.data() } : null;

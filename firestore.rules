@@ -3,80 +3,122 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signed() { return request.auth != null; }
     function teacherDoc() { return /databases/$(database)/documents/config/teacher; }
-    function isTeacher() { return signed() && exists(teacherDoc()) && get(teacherDoc()).data.uid == request.auth.uid; }
+    // המנהל: המורה הראשון שנרשם. הוא מאשר מורים חדשים.
+    function isAdmin() { return signed() && exists(teacherDoc()) && get(teacherDoc()).data.uid == request.auth.uid; }
+    function tDoc() { return /databases/$(database)/documents/teachers/$(request.auth.uid); }
+    // מורה: המנהל, או מורה שהמנהל אישר.
+    function isTeacher() { return isAdmin() || (signed() && exists(tDoc()) && get(tDoc()).data.status == 'approved'); }
+    // כל מורה רואה ומשנה רק את מה ששלו (השדה owner).
+    function mine(d) { return isAdmin() || (isTeacher() && d.owner == request.auth.uid); }
+    function classDoc(c) { return /databases/$(database)/documents/classes/$(c); }
+    function ownsClass(c) { return isAdmin() || (isTeacher() && exists(classDoc(c)) && get(classDoc(c)).data.owner == request.auth.uid); }
     function myDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
     function approvedIn(c) { return signed() && exists(myDoc()) && get(myDoc()).data.status == 'approved' && get(myDoc()).data.classId == c; }
+    // התלמיד כותב בשם המורה של הכיתה שלו
+    function classOwnerOk(d) { return d.get('owner', '') == get(classDoc(d.classId)).data.get('owner', ''); }
+    function newMine() { return mine(request.resource.data); }
+    function keepMine() { return mine(resource.data) && mine(request.resource.data); }
 
-    // מי המורה. הראשון שנרשם כמורה נקבע, ואי אפשר לשנות אחר כך.
+    // מי המנהל. הראשון שנרשם כמורה נקבע, ואי אפשר לשנות אחר כך.
     match /config/teacher {
       allow read: if true;
       allow create: if signed() && !exists(teacherDoc()) && request.resource.data.uid == request.auth.uid;
-      allow update: if isTeacher() && request.resource.data.uid == resource.data.uid;
+      allow update: if isAdmin() && request.resource.data.uid == resource.data.uid;
     }
-    // נושא ההתראות לטלפון של המורה (ntfy). התלמידים צריכים אותו כדי לשלוח התראה כשהם מגישים.
+    // נושא ההתראות לטלפון (ntfy). התלמידים צריכים אותו כדי לשלוח התראה כשהם מגישים.
     match /config/notify {
       allow read: if signed();
-      allow write: if isTeacher();
+      allow write: if isAdmin();
     }
-    // כיתות: כל מי שמחובר יכול לחפש כיתה לפי קוד, רק המורה משנה.
+    match /config/{id} {
+      allow read: if signed() && id.matches('notify_.+');
+      allow write: if isTeacher() && id == 'notify_' + request.auth.uid;
+    }
+    // מורים חדשים: נרשמים כ"ממתין", ורק המנהל מאשר.
+    match /teachers/{uid} {
+      allow read: if isAdmin() || (signed() && request.auth.uid == uid);
+      allow create: if signed() && request.auth.uid == uid && !isAdmin()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['name', 'username', 'status', 'at']);
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (signed() && request.auth.uid == uid && resource.data.status != 'approved');
+    }
+    // כיתות: כל מי שמחובר יכול לחפש כיתה לפי קוד. רק המורה של הכיתה משנה.
     match /classes/{id} {
       allow read: if signed();
-      allow write: if isTeacher();
+      allow create: if newMine();
+      allow update: if keepMine();
+      allow delete: if mine(resource.data);
     }
-    // תלמידים: נרשמים כ"ממתין", רק המורה מאשר ומעדכן ניקוד.
+    // תלמידים: נרשמים כ"ממתין", רק המורה של הכיתה מאשר ומעדכן ניקוד.
     match /users/{uid} {
-      allow read: if isTeacher()
+      allow read: if mine(resource.data)
         || (signed() && request.auth.uid == uid)
         || (resource.data.status == 'approved' && approvedIn(resource.data.classId));
       allow create: if signed() && request.auth.uid == uid
         && request.resource.data.status == 'pending'
         && request.resource.data.points == 0
-        && request.resource.data.keys().hasOnly(['name', 'username', 'classId', 'status', 'points', 'at']);
-      allow update: if isTeacher();
-      allow delete: if isTeacher() || (signed() && request.auth.uid == uid && resource.data.status != 'approved');
+        && classOwnerOk(request.resource.data)
+        && request.resource.data.keys().hasOnly(['name', 'username', 'classId', 'status', 'points', 'at', 'owner']);
+      allow update: if keepMine() && ownsClass(request.resource.data.classId);
+      allow delete: if mine(resource.data) || (signed() && request.auth.uid == uid && resource.data.status != 'approved');
     }
     // שלבים ותרגולים: התלמיד רואה רק מה שהמורה פתח לכיתה שלו.
     match /stages/{id} {
-      allow read: if isTeacher() || (resource.data.open == true && approvedIn(resource.data.classId));
-      allow write: if isTeacher();
+      allow read: if mine(resource.data) || (resource.data.open == true && approvedIn(resource.data.classId));
+      allow create: if newMine() && ownsClass(request.resource.data.classId);
+      allow update: if keepMine() && ownsClass(request.resource.data.classId);
+      allow delete: if mine(resource.data);
     }
     match /exercises/{id} {
-      allow read: if isTeacher() || (resource.data.open == true && approvedIn(resource.data.classId));
-      allow write: if isTeacher();
+      allow read: if mine(resource.data) || (resource.data.open == true && approvedIn(resource.data.classId));
+      allow create: if newMine() && ownsClass(request.resource.data.classId);
+      allow update: if keepMine() && ownsClass(request.resource.data.classId);
+      allow delete: if mine(resource.data);
     }
-    // פתרונות לדוגמה: רק המורה.
+    // פתרונות, תשובות, והחומר של המורה: רק המורה עצמו.
     match /keys/{id} {
-      allow read, write: if isTeacher();
+      allow read, delete: if mine(resource.data);
+      allow create: if newMine();
+      allow update: if keepMine();
     }
-    // הגשות: התלמיד מגיש ורואה רק את שלו. רק המורה נותן ציון ומשוב.
+    // הגשות: התלמיד מגיש ורואה רק את שלו. רק המורה של הכיתה נותן ציון ומשוב.
     match /subs/{id} {
-      allow read: if isTeacher() || (signed() && resource.data.uid == request.auth.uid);
+      allow read: if mine(resource.data) || (signed() && resource.data.uid == request.auth.uid);
       allow create: if signed() && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
+        && classOwnerOk(request.resource.data)
         && approvedIn(request.resource.data.classId)
-        && request.resource.data.keys().hasOnly(['uid', 'exerciseId', 'classId', 'understanding', 'plan', 'code', 'status', 'attempt', 'at', 'type', 'answer', 'selfScore', 'secs', 'pasted', 'typed']);
+        && request.resource.data.keys().hasOnly(['uid', 'exerciseId', 'classId', 'understanding', 'plan', 'code', 'status', 'attempt', 'at', 'type', 'answer', 'selfScore', 'secs', 'pasted', 'typed', 'owner']);
       // התלמיד יכול רק להוסיף להגשה שלו את המשוב המיידי של ה-AI, לפני שהמורה בדק.
-      allow update: if isTeacher()
+      allow update: if keepMine()
         || (signed() && resource.data.uid == request.auth.uid && resource.data.status == 'pending'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aiFeedback']));
-      allow delete: if isTeacher();
+      allow delete: if mine(resource.data);
     }
-    // נושאים ללמידה אישית: התלמיד רואה רק נושא שהמורה שלח אליו.
+    // נושאים וקורסים: התלמיד רואה רק מה שהמורה שלח אליו.
     match /lessons/{id} {
-      allow read: if isTeacher() || (signed() && request.auth.uid in resource.data.assigned);
-      allow write: if isTeacher();
+      allow read: if mine(resource.data) || (signed() && request.auth.uid in resource.data.assigned);
+      allow create: if newMine() && ownsClass(request.resource.data.classId);
+      allow update: if keepMine() && ownsClass(request.resource.data.classId);
+      allow delete: if mine(resource.data);
     }
     // ההתקדמות של תלמיד בנושא: התלמיד כותב רק את שלו.
     match /lessonRuns/{id} {
-      allow read: if isTeacher() || (signed() && resource.data.uid == request.auth.uid);
+      allow read: if mine(resource.data) || (signed() && resource.data.uid == request.auth.uid);
       allow create, update: if signed() && request.resource.data.uid == request.auth.uid
         && id == request.resource.data.lessonId + '_' + request.auth.uid
-        && request.resource.data.keys().hasOnly(['uid', 'lessonId', 'classId', 'read', 'res', 'at']);
-      allow delete: if isTeacher();
+        && classOwnerOk(request.resource.data)
+        && request.resource.data.keys().hasOnly(['uid', 'lessonId', 'classId', 'read', 'res', 'at', 'owner']);
+      // המנהל משייך התקדמות ישנה למורה (פעם אחת)
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owner']);
+      allow delete: if mine(resource.data);
     }
     // הערות ה-AI למורה (ציון מוצע וחשד לשימוש ב-AI): רק המורה.
     match /notes/{id} {
-      allow read, write: if isTeacher();
+      allow read, delete: if mine(resource.data);
+      allow create: if newMine();
+      allow update: if keepMine();
     }
   }
 }

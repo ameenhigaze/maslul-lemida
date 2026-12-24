@@ -358,3 +358,5 @@ b.up{color:var(--ok)}b.dn{color:var(--bad)}
 .pill.aip{background:#fff1d6;color:#8a5a00}.pill.mine{background:#e8e2ff;color:#4b2fb0}
 figure.upimg{margin:12px 0;text-align:center}figure.upimg img{max-width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
 .check.exp{align-items:flex-start}.check.exp input{margin-top:4px}
+/* מורים */
+a.card.tcard{text-decoration:none;color:inherit}a.card.tcard.hot{border:2px solid var(--or,#f07c1b);background:#fff6ec}
