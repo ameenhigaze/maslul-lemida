@@ -1,15 +1,15 @@
 import { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator,
   getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, connectFirestoreEmulator, getDocs } from './vendor/firebase.js';
-import * as CFG from './firebase-config.js?v=202612240408';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240408';
-import { COURSES } from './courses.js?v=202612240408';
-import { FIGS } from './figs.js?v=202612240408';
-import { mountSims } from './sims.js?v=202612240408';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202612240408';
-import { PRACTICE } from './practice.js?v=202612240408';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240408';
-import { PREDICT } from './pneu/predict.js?v=202612240408';
-import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt } from './ai.js?v=202612240408';
+import * as CFG from './firebase-config.js?v=202612240436';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612240436';
+import { COURSES } from './courses.js?v=202612240436';
+import { FIGS } from './figs.js?v=202612240436';
+import { mountSims } from './sims.js?v=202612240436';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202612240436';
+import { PRACTICE } from './practice.js?v=202612240436';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612240436';
+import { PREDICT } from './pneu/predict.js?v=202612240436';
+import { initAI, askJSON, aiOffReason, studentPrompt, teacherPrompt, snap, lessonPrompt, codeCheckPrompt, textCheckPrompt } from './ai.js?v=202612240436';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -90,7 +90,20 @@ let aiState = 'unknown', rulesOld = false, notifyTopic, rulesText = '';
 const aiPending = new Set(), aiLocal = {};
 function blank() { return { classes: [], users: [], stages: [], exercises: [], subs: [], lessons: [], exams: [], runs: [], keys: {}, notes: {}, notify: null, got: {}, profile: undefined, myClass: null }; }
 const find = (k, id) => S[k].find(x => x.id === id);
-const setLessons = rows => { S.lessons = rows.filter(l => l.kind !== 'exam'); S.exams = rows.filter(l => l.kind === 'exam'); };
+const setLessons = rows => { S.lessons = rows.filter(l => l.kind !== 'exam'); S.exams = rows.filter(l => l.kind === 'exam'); if (!teacher) for (const l of S.lessons) if (l.course && l.ov) applyOv(l.course, l.ov); };
+/* ---------- עריכת החומר: שינויים של המורה מעל החומר המקורי ----------
+   אצל המורה: keys/co_{id} = { pages:{i}, checks:{i}, qs:{i}, pr:{i} }. אצל התלמיד: נשמר בתוך מסמך הקורס (pages, qs, ov). */
+const ORIG = Object.fromEntries(COURSES.map(co => [co.id, JSON.parse(JSON.stringify({ pages: co.pages, checks: co.checks || [], qs: co.qs, pr: PRACTICE[co.id] || [] }))]));
+const ovOf = cid => S.keys?.['co_' + cid] || {};
+const nEdits = ov => ['pages', 'checks', 'qs', 'pr'].reduce((a, k) => a + Object.keys(ov[k] || {}).length, 0);
+function applyOv(cid, ov) {
+  const co = COURSES.find(c => c.id === cid), o = ORIG[cid]; if (!co || !o) return;
+  const pick = (k, i, base) => ov[k]?.[i] ?? base;
+  co.pages = o.pages.map((p, i) => pick('pages', i, p)); co.qs = o.qs.map((q, i) => pick('qs', i, q));
+  co.checks = o.checks.map((c, i) => pick('checks', i, c));
+  if (PRACTICE[cid]) o.pr.forEach((q, i) => { PRACTICE[cid][i] = pick('pr', i, q); });
+}
+const lessonOv = ov => ({ checks: ov.checks || {}, pr: ov.pr || {} });
 const classStages = cid => S.stages.filter(s => s.classId === cid).sort(byOrder);
 const LEVELS = ['', 'בסיסית', 'בינונית', 'גבוהה'], LVL_CLS = ['', 'ok', 'mid', 'bad'];
 const lvlPill = n => n ? `<span class="pill lv${n}">רמה ${LEVELS[n]}</span>` : '';
@@ -428,7 +441,42 @@ function vTLibrary() {
   const subs = [...new Set(COURSES.map(co => co.subject || 'C#'))];
   return `<div class="tbody">${subs.map(sb => `<div class="subjban">${subjectBanner(sb, COURSES)}<h3>${esc(sb === 'C#' ? 'תכנות ב-C#' : sb)}</h3><small>${COURSES.filter(co => (co.subject || 'C#') === sb).length} קורסים</small></div><div class="card">${COURSES.filter(co => (co.subject || 'C#') === sb).map(co => {
     const sent = S.lessons.filter(l => l.course === co.id), n = sent.reduce((a, l) => a + (l.assigned || []).length, 0);
-    return `<div class="row">${courseArt(co, 'art thumb')}<div class="grow"><b>${esc(co.title)}</b><br><small>${esc(co.desc)} · ${co.pages.length} עמודים${PRACTICE[co.id] ? ' · תרגול 10 שאלות' : ''}${n ? ` · אצל ${n} תלמידים` : ''}</small></div><button class="btn ${n ? 'ghost' : 'or'} sm" data-act="libSend" data-co="${esc(co.id)}">שליחה</button></div>`; }).join('')}</div>`).join('')}</div>`;
+    return `<div class="row">${courseArt(co, 'art thumb')}<div class="grow"><b>${esc(co.title)}</b><br><small>${esc(co.desc)} · ${co.pages.length} עמודים${PRACTICE[co.id] ? ' · תרגול 10 שאלות' : ''}${n ? ` · אצל ${n} תלמידים` : ''}${nEdits(ovOf(co.id)) ? ` · <b>✏️ ${nEdits(ovOf(co.id))} שינויים שלך</b>` : ''}</small></div><div class="btns2"><a class="btn ghost sm" href="#m-${esc(co.id)}">החומר</a><button class="btn ${n ? 'ghost' : 'or'} sm" data-act="libSend" data-co="${esc(co.id)}">שליחה</button></div></div>`; }).join('')}</div>`).join('')}</div>`;
+}
+
+/* ---------- המורה: כל החומר של קורס, עם עריכה ---------- */
+const KQ = { choice: 'אמריקאית', output: 'מה יודפס', code: 'כתיבת קוד', blank: 'השלמה', num: 'חישוב', text: 'תשובה פתוחה' }, KP = { ch: 'אמריקאית', num: 'חישוב', out: 'מה יודפס' };
+const edMark = (ov, k, i) => ov[k]?.[i] != null ? ' <span class="pill edp">✏️ נערך</span>' : '';
+const edBtns = (cid, k, i, ov) => `<div class="acts" style="margin:8px 0 0"><button class="btn ghost sm" data-act="matEdit" data-id="${esc(cid)}" data-k="${k}" data-i="${i}">✏️ עריכה</button>${ov[k]?.[i] != null ? `<button class="btn ghost sm" data-act="matReset" data-id="${esc(cid)}" data-k="${k}" data-i="${i}">חזרה למקור</button>` : ''}</div>`;
+const optList = (opts, a) => `<ol class="mopts">${opts.map((o, j) => `<li class="${j === a ? 'ok' : ''}">${md(o).replace(/^<p>|<\/p>$/g, '')}${j === a ? ' ✓' : ''}</li>`).join('')}</ol>`;
+function vTMaterial(co) {
+  const ov = ovOf(co.id), pr = PRACTICE[co.id] || [], sent = S.lessons.filter(l => l.course === co.id), n = nEdits(ov);
+  band([['k-lib', 'ספרייה']], co.title, `${co.pages.length} עמודים · ${co.qs.length} שאלות סיום${pr.length ? ` · ${pr.length} שאלות תרגול` : ''}`, null, '', 1, co);
+  const pages = co.pages.map((pg, i) => { const ck = co.checks?.[i];
+    return `<details class="card mat"><summary><b>עמוד ${i + 1}: ${esc((pg.match(/^##\s+(.*)/m) || [])[1] || '')}</b>${edMark(ov, 'pages', i)}${edMark(ov, 'checks', i)}</summary><div class="lesson">${md(pg)}</div>${edBtns(co.id, 'pages', i, ov)}
+      ${ck ? `<div class="mq"><b>בדיקה עצמית:</b> ${md(ck.q).replace(/^<p>|<\/p>$/g, '')}${optList(ck.opts, ck.a)}<small class="mute">הסבר: ${esc(unmd(ck.why))}</small>${edBtns(co.id, 'checks', i, ov)}</div>` : ''}</details>`; }).join('');
+  const qs = co.qs.map((q, i) => `<div class="mq"><b>${i + 1}.</b> <span class="kind">${KQ[q.type] || q.type}</span>${edMark(ov, 'qs', i)}<div>${md(q.prompt)}</div>${q.code ? `<pre class="code">${esc(q.code)}</pre>` : ''}
+      ${q.type === 'choice' ? optList(q.opts.split('\n').map(o => o.replace(/^\*/, '')), q.opts.split('\n').findIndex(o => o.startsWith('*'))) : ''}${q.type === 'output' ? `<small>הפלט הנכון:</small><pre class="code">${esc(q.out)}</pre>` : ''}${q.type === 'num' ? `<p><b>תשובה: ${esc(q.num)} ${esc(q.unit || '')}</b></p>` : ''}
+      ${q.explain ? `<small class="mute">הסבר: ${esc(unmd(q.explain))}</small>` : ''}${edBtns(co.id, 'qs', i, ov)}</div>`).join('');
+  const prs = pr.map((q, i) => `<div class="mq"><b>${i + 1}.</b> <span class="kind">${KP[q.k] || q.k}</span> <span class="pill lv${q.lvl}">${LEVELS[q.lvl]}</span>${edMark(ov, 'pr', i)}${q.vs?.length ? ` <small class="mute">· ${q.vs.length} גרסאות עם מספרים אחרים</small>` : ''}<div>${md(q.q)}</div>${q.code ? `<pre class="code">${esc(q.code)}</pre>` : ''}
+      ${q.k === 'ch' ? optList(q.opts, q.a) : `<p><b>תשובה:</b> ${q.k === 'out' ? `<pre class="code">${esc(q.a)}</pre>` : esc(q.a) + ' ' + esc(q.unit || '')}</p>`}${q.sol ? `<small class="mute">פתרון: ${esc(unmd(q.sol))}</small>` : ''}${edBtns(co.id, 'pr', i, ov)}</div>`).join('');
+  return `<div class="tbody"><div class="card"><p style="margin:0">כאן כל החומר של הקורס, כולל התשובות. אפשר לערוך כל עמוד, שאלה ותרגול. השינוי נשמר מעל החומר המקורי, ותמיד אפשר לחזור למקור.</p>
+      <p class="mute" style="margin:8px 0 0">${sent.length ? `השינויים יגיעו גם לתלמידים שכבר קיבלו את הקורס (${sent.reduce((a, l) => a + (l.assigned || []).length, 0)} תלמידים).` : 'הקורס עוד לא נשלח. מי שיקבל אותו יראה את הגרסה הערוכה.'}</p>
+      <div class="acts"><button class="btn or sm" data-act="libSend" data-co="${esc(co.id)}">שליחה לתלמידים</button>${n ? `<button class="btn danger sm" data-act="matResetAll" data-id="${esc(co.id)}">ביטול כל ${n} השינויים</button>` : ''}</div></div>
+    <section class="sec"><h2>עמודי ההסבר</h2>${pages}</section>
+    <section class="sec"><h2>שאלות הסיום</h2><div class="card">${qs}</div></section>
+    ${prs ? `<section class="sec"><h2>תרגול</h2><div class="card">${prs}</div></section>` : ''}</div>`;
+}
+const linesOf = (opts, a) => opts.map((o, j) => (j === a ? '*' : '') + o).join('\n');
+const parseOpts = t => { const ls = t.split('\n').map(x => x.trim()).filter(Boolean), a = ls.findIndex(x => x.startsWith('*')); return { opts: ls.map(x => x.replace(/^\*/, '').trim()), a }; };
+async function saveOv(cid, ov) {
+  const clean = Object.fromEntries(['pages', 'checks', 'qs', 'pr'].map(k => [k, ov[k] || {}]));
+  await setDoc(doc(db, 'keys', 'co_' + cid), clean); S.keys['co_' + cid] = clean; applyOv(cid, clean);
+  const co = COURSES.find(c => c.id === cid), ls = S.lessons.filter(l => l.course === cid);
+  let qs = null; if (ls.length) { qs = []; for (const src of co.qs) { const r = await buildQ({ opts: '', code: '', out: '', explain: '', ...src }); if (r?.error) throw new Error(r.error); qs.push(r.q); } }
+  const batch = writeBatch(db);
+  for (const l of ls) { batch.update(doc(db, 'lessons', l.id), { pages: co.pages, qs, ov: lessonOv(clean) }); batch.set(doc(db, 'keys', 'ls_' + l.id), { qs: co.qs }); }
+  if (ls.length) await batch.commit();
 }
 function vTGrades() {
   const cls = [...S.classes].sort(byOrder);
@@ -527,7 +575,8 @@ function render() {
   else if (!auth.currentUser) html = k === 'signup' ? vSignup(false) : k === 'setup' && teacherInfo === null ? vSignup(true) : vLogin();
   else if (teacher) {
     const m = { c: ['classes', vClass], e: ['exercises', vExercise], s: ['users', vStudentCard], r: ['subs', u => vFeedback(u, true)], n: ['lessons', vLessonT], t: ['exams', vExamT] }[k], item = m && find(m[0], id);
-    html = item ? m[1](item) : k === 'k' && id === 'cls' ? vTClasses() : k === 'k' && id === 'lib' ? vTLibrary() : k === 'k' && id === 'grades' ? vTGrades() : k === 'k' && /^week\d*$/.test(id) ? vTWeek(+id.slice(4) || 0) : vTeacherHome();
+    const mco = k === 'm' && COURSES.find(c => c.id === id);
+    html = item ? m[1](item) : mco ? vTMaterial(mco) : k === 'k' && id === 'cls' ? vTClasses() : k === 'k' && id === 'lib' ? vTLibrary() : k === 'k' && id === 'grades' ? vTGrades() : k === 'k' && /^week\d*$/.test(id) ? vTWeek(+id.slice(4) || 0) : vTeacherHome();
   } else if (S.profile === undefined) { app.innerHTML = '<div class="card empty">טוען…</div>'; return; }
   else if (!S.profile || S.profile.status === 'rejected') html = vJoin();
   else if (S.profile.status === 'pending') html = vWaiting();
@@ -824,6 +873,32 @@ const A = {
   async saveLevels(cid, b) { const batch = writeBatch(db); let n = 0;
     sbody.querySelectorAll('.seg[data-u]').forEach(g => { const s = find('users', g.dataset.u), v = +g.dataset.v; if ((s.level || 0) !== v) { batch.update(doc(db, 'users', s.id), { level: v }); n++; } });
     b.disabled = true; try { await batch.commit(); closeSheet(); toast(n ? `עודכנו ${n} תלמידים` : 'לא היה שינוי'); } catch (err) { b.disabled = false; setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השמירה נכשלה.'); } },
+  matEdit(cid, b) { const k = b.dataset.k, i = +b.dataset.i, co = COURSES.find(c => c.id === cid), ta = (id, v, rows = 4, code) => `<textarea id="${id}" rows="${rows}"${code ? ' class="code" dir="ltr" spellcheck="false"' : ''}>${esc(v ?? '')}</textarea>`;
+    let f = '';
+    if (k === 'pages') f = `<p class="mute" style="margin-top:0">כותבים בטקסט רגיל. <b>**מודגש**</b>, \`קוד\`, כותרת בשורה שמתחילה ב-##, ושורה שמתחילה ב-"- " היא רשימה. איורים וסימולציות מופיעים כ-[[...]], עדיף לא לגעת בהם.</p>${ta('m-t', co.pages[i], 16)}`;
+    if (k === 'checks') { const c = co.checks[i]; f = `<label for="m-q">השאלה</label>${ta('m-q', c.q, 2)}<label for="m-o">התשובות <small>(כל תשובה בשורה, כוכבית * לפני הנכונה)</small></label>${ta('m-o', linesOf(c.opts, c.a), 4)}<label for="m-w">הסבר אחרי התשובה</label>${ta('m-w', c.why, 3)}`; }
+    if (k === 'qs') { const q = co.qs[i]; f = `<p class="mute" style="margin-top:0">סוג: ${KQ[q.type] || q.type}</p><label for="m-q">השאלה</label>${ta('m-q', q.prompt, 3)}${q.type === 'choice' ? `<label for="m-o">התשובות <small>(כוכבית * לפני הנכונה)</small></label>${ta('m-o', q.opts, 4)}` : ''}${q.code != null ? `<label for="m-c">קוד</label>${ta('m-c', q.code, 6, 1)}` : ''}${q.type === 'output' ? `<label for="m-a">הפלט הנכון</label>${ta('m-a', q.out, 3, 1)}` : ''}${q.type === 'num' ? `<label for="m-a">התשובה (מספר)</label><div class="grid2"><input id="m-a" dir="ltr" inputmode="decimal" value="${esc(q.num)}"><input id="m-u" value="${esc(q.unit || '')}" placeholder="יחידה"></div>` : ''}<label for="m-w">הסבר <small>(לתלמיד אחרי התשובה, ול-AI בבדיקה)</small></label>${ta('m-w', q.explain, 3)}`; }
+    if (k === 'pr') { const q = PRACTICE[cid][i]; f = `<label for="m-l">רמה</label><select id="m-l">${[1, 2, 3].map(n => `<option value="${n}"${q.lvl === n ? ' selected' : ''}>${LEVELS[n]}</option>`).join('')}</select><label for="m-q">השאלה</label>${ta('m-q', q.q, 3)}${q.code != null || q.k === 'out' ? `<label for="m-c">קוד</label>${ta('m-c', q.code, 6, 1)}` : ''}${q.k === 'ch' ? `<label for="m-o">התשובות <small>(כוכבית * לפני הנכונה)</small></label>${ta('m-o', linesOf(q.opts, q.a), 4)}` : q.k === 'out' ? `<label for="m-a">הפלט הנכון</label>${ta('m-a', q.a, 3, 1)}` : `<label for="m-a">התשובה (מספר)</label><div class="grid2"><input id="m-a" dir="ltr" inputmode="decimal" value="${esc(q.a)}"><input id="m-u" value="${esc(q.unit || '')}" placeholder="יחידה"></div>`}<label for="m-w">פתרון מלא</label>${ta('m-w', q.sol, 4)}${q.vs?.length ? '<p class="mute">אחרי עריכה כל התלמידים יקבלו את הגרסה שלך, בלי הגרסאות עם המספרים האחרים.</p>' : ''}`; }
+    openSheet('עריכה · ' + { pages: 'עמוד ' + (i + 1), checks: 'בדיקה עצמית', qs: 'שאלת סיום ' + (i + 1), pr: 'תרגול ' + (i + 1) }[k], f + `<div class="acts"><button class="btn or" data-act="matSave" data-id="${esc(cid)}" data-k="${k}" data-i="${i}">שמירה</button></div><div class="status" role="alert"></div>`); },
+  async matSave(cid, b) { const k = b.dataset.k, i = +b.dataset.i, co = COURSES.find(c => c.id === cid), v = id => document.getElementById(id)?.value ?? '', ov = JSON.parse(JSON.stringify(ovOf(cid)));
+    let item;
+    if (k === 'pages') { item = v('m-t').trim(); if (!item) return setStatus('העמוד ריק'); }
+    if (k === 'checks') { const o = parseOpts(v('m-o')); if (!v('m-q').trim() || o.opts.length < 2 || o.a < 0) return setStatus('צריך שאלה, לפחות 2 תשובות, וכוכבית * לפני הנכונה'); item = { q: v('m-q').trim(), opts: o.opts, a: o.a, why: v('m-w').trim() }; }
+    if (k === 'qs') { const q = co.qs[i]; item = { ...q, prompt: v('m-q').trim(), explain: v('m-w').trim() };
+      if (q.type === 'choice') { const o = parseOpts(v('m-o')); if (o.opts.length < 2 || o.a < 0) return setStatus('צריך לפחות 2 תשובות וכוכבית * לפני הנכונה'); item.opts = v('m-o').trim(); }
+      if (q.code != null) item.code = v('m-c'); if (q.type === 'output') item.out = v('m-a');
+      if (q.type === 'num') { const x = parseNum(v('m-a')); if (!isFinite(x)) return setStatus('התשובה צריכה להיות מספר'); item.num = x; item.unit = v('m-u').trim(); }
+      const r = await buildQ({ opts: '', code: '', out: '', explain: '', ...item }); if (r?.error) return setStatus(r.error); }
+    if (k === 'pr') { const q = PRACTICE[cid][i]; item = { ...q, lvl: +v('m-l'), q: v('m-q').trim(), sol: v('m-w').trim(), vs: [], miss: q.k === 'num' ? [] : {} };
+      if (document.getElementById('m-c')) item.code = v('m-c');
+      if (q.k === 'ch') { const o = parseOpts(v('m-o')); if (o.opts.length < 2 || o.a < 0) return setStatus('צריך לפחות 2 תשובות וכוכבית * לפני הנכונה'); item.opts = o.opts; item.a = o.a; }
+      else if (q.k === 'out') item.a = v('m-a').replace(/\s+$/, '');
+      else { const x = parseNum(v('m-a')); if (!isFinite(x)) return setStatus('התשובה צריכה להיות מספר'); item.a = x; item.unit = v('m-u').trim(); } }
+    (ov[k] || (ov[k] = {}))[i] = item;
+    b.disabled = true; setStatus('שומר…');
+    try { await saveOv(cid, ov); closeSheet(); toast('נשמר'); render(); } catch (err) { b.disabled = false; setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השמירה נכשלה: ' + (err.code || err.message)); } },
+  async matReset(cid, b) { if (!confirm('לחזור לגרסה המקורית?')) return; const ov = JSON.parse(JSON.stringify(ovOf(cid))); delete ov[b.dataset.k]?.[b.dataset.i]; await saveOv(cid, ov); toast('חזר למקור'); render(); },
+  async matResetAll(cid) { if (!confirm('לבטל את כל השינויים שלך בקורס הזה?')) return; await saveOv(cid, {}); toast('כל הקורס חזר למקור'); render(); },
   stageForm(cid, b) { const sid = b.dataset.s, s = sid && find('stages', sid); openSheet(s ? 'עריכת שלב' : 'שלב חדש', `<label for="f-name">שם השלב</label><input id="f-name" value="${esc(s?.title || '')}" placeholder="למשל לולאת for"><label for="f-desc">תיאור קצר <small>(לא חובה)</small></label><input id="f-desc" value="${esc(s?.desc || '')}">
       <label for="f-lvl">רמת קושי</label><select id="f-lvl">${[0, 1, 2, 3].map(n => `<option value="${n}"${(s?.level || 0) === n ? ' selected' : ''}>${n ? LEVELS[n] : 'ללא'}</option>`).join('')}</select>
       ${whoBox(cid, s?.assigned)}<div class="acts"><button class="btn or" data-act="saveStage" data-id="${esc(cid)}" data-s="${esc(sid || '')}">שמירה</button>${s ? `<button class="btn danger" data-act="delStage" data-id="${esc(sid)}">מחיקה</button>` : ''}</div><div class="status"></div>`); },
@@ -1488,7 +1563,7 @@ function studentPicker(cid, chosen) {
 }
 async function newCourseLesson(cid, co, us) {
   const qs = []; for (const src of co.qs) { const r = await buildQ({ opts: '', code: '', out: '', explain: '', ...src }); if (r?.error) throw new Error(r.error); qs.push(r.q); }
-  const r = await addDoc(collection(db, 'lessons'), { title: co.title, course: co.id, subject: co.subject || 'C#', pages: co.pages, body: '', qs, assigned: us, sentAt: sentFor(null, us), classId: cid, at: Date.now() });
+  const r = await addDoc(collection(db, 'lessons'), { title: co.title, course: co.id, subject: co.subject || 'C#', pages: co.pages, body: '', qs, ov: lessonOv(ovOf(co.id)), assigned: us, sentAt: sentFor(null, us), classId: cid, at: Date.now() });
   await setDoc(doc(db, 'keys', 'ls_' + r.id), { qs: co.qs }); return r.id;
 }
 const pickedStudents = () => [...sbody.querySelectorAll('input[name=as]:checked')].map(i => i.value);
@@ -1671,7 +1746,7 @@ else onAuthStateChanged(auth, async user => {
     listen(collection(db, 'subs'), 'subs', rows => {
       if (S.got.subs) for (const r of rows) if (!S.subs.some(x => x.id === r.id) && !isAuto(r.type)) { toast(`הגשה חדשה: ${find('users', r.uid)?.name || 'תלמיד'} · ${find('exercises', r.exerciseId)?.title || ''}`); navigator.vibrate?.(150); }
       S.subs = rows; });
-    listen(collection(db, 'keys'), 'keys', rows => { S.keys = Object.fromEntries(rows.map(r => [r.id, r])); });
+    listen(collection(db, 'keys'), 'keys', rows => { S.keys = Object.fromEntries(rows.map(r => [r.id, r])); for (const co of COURSES) applyOv(co.id, ovOf(co.id)); });
     for (const k of ['lessons', 'lessonRuns']) subsc.push(onSnapshot(collection(db, k), snap => { const key = k === 'lessons' ? 'lessons' : 'runs', rows = snap.docs.map(d => ({ ...d.data(), id: d.id })); if (key === 'lessons') setLessons(rows); else S.runs = rows; S.got[key] = true; render(); setTimeout(teacherWork, 200); },
       err => { console.warn(k, err); if (isDenied(err)) { rulesOld = true; render(); } }));
     subsc.push(onSnapshot(collection(db, 'notes'), snap => { S.notes = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); S.got.notes = true; render(); setTimeout(teacherWork, 200); },
