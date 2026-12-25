@@ -420,3 +420,10 @@ body:has(.fab) #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .eq.eqc{font:500 15px/1.5 ui-monospace,Consolas,monospace}
 .eq code,.eq b{all:unset}
 .lrv{border-inline-start:4px solid var(--or,#f08a24);padding-inline-start:10px}
+/* מה עכשיו: אחרי סיום קורס או תרגול */
+.nextbox{border:2px solid #b9dcf5;background:linear-gradient(160deg,#f2f9ff,#fff)}
+.nextbox h3{margin:0 0 2px;font-size:19px}
+.nextbox .row .btn{flex:none}
+.btn.backc{margin-top:12px}
+.reqb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#mycourses{scroll-margin-top:12px}
