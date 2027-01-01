@@ -18,6 +18,9 @@ service cloud.firestore {
     function classOwnerOk(d) { return d.get('owner', '') == get(classDoc(d.classId)).data.get('owner', ''); }
     function newMine() { return mine(request.resource.data); }
     function keepMine() { return mine(resource.data) && mine(request.resource.data); }
+    // הגבלת גודל לשדות טקסט שתלמידים כותבים, כדי שאי אפשר יהיה למלא את מסד הנתונים בזבל
+    function short(d, f, n) { return !(f in d) || (d[f] is string && d[f].size() <= n); }
+    function userOk(d) { return short(d, 'name', 60) && short(d, 'username', 60); }
 
     // מי המנהל. הראשון שנרשם כמורה נקבע, ואי אפשר לשנות אחר כך.
     match /config/teacher {
@@ -39,7 +42,8 @@ service cloud.firestore {
       allow read: if isAdmin() || (signed() && request.auth.uid == uid);
       allow create: if signed() && request.auth.uid == uid && !isAdmin()
         && request.resource.data.status == 'pending'
-        && request.resource.data.keys().hasOnly(['name', 'username', 'status', 'at']);
+        && request.resource.data.keys().hasOnly(['name', 'username', 'status', 'at'])
+        && userOk(request.resource.data);
       allow update: if isAdmin();
       allow delete: if isAdmin() || (signed() && request.auth.uid == uid && resource.data.status != 'approved');
     }
@@ -59,7 +63,8 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.points == 0
         && classOwnerOk(request.resource.data)
-        && request.resource.data.keys().hasOnly(['name', 'username', 'classId', 'status', 'points', 'at', 'owner']);
+        && request.resource.data.keys().hasOnly(['name', 'username', 'classId', 'status', 'points', 'at', 'owner'])
+        && userOk(request.resource.data);
       allow update: if keepMine() && ownsClass(request.resource.data.classId);
       allow delete: if mine(resource.data) || (signed() && request.auth.uid == uid && resource.data.status != 'approved');
     }
@@ -89,11 +94,11 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && classOwnerOk(request.resource.data)
         && approvedIn(request.resource.data.classId)
-        && request.resource.data.keys().hasOnly(['uid', 'exerciseId', 'classId', 'understanding', 'plan', 'code', 'status', 'attempt', 'at', 'type', 'answer', 'selfScore', 'secs', 'pasted', 'typed', 'owner']);
-      // התלמיד יכול רק להוסיף להגשה שלו את המשוב המיידי של ה-AI, לפני שהמורה בדק.
-      allow update: if keepMine()
-        || (signed() && resource.data.uid == request.auth.uid && resource.data.status == 'pending'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aiFeedback']));
+        && request.resource.data.keys().hasOnly(['uid', 'exerciseId', 'classId', 'understanding', 'plan', 'code', 'status', 'attempt', 'at', 'type', 'answer', 'selfScore', 'secs', 'pasted', 'typed', 'owner'])
+        && short(request.resource.data, 'code', 30000) && short(request.resource.data, 'answer', 30000)
+        && short(request.resource.data, 'understanding', 5000) && short(request.resource.data, 'plan', 5000);
+      // רק המורה של הכיתה נותן ציון ומשוב
+      allow update: if keepMine();
       allow delete: if mine(resource.data);
     }
     // נושאים וקורסים: התלמיד רואה רק מה שהמורה שלח אליו.
@@ -109,7 +114,8 @@ service cloud.firestore {
       allow create, update: if signed() && request.resource.data.uid == request.auth.uid
         && id == request.resource.data.lessonId + '_' + request.auth.uid
         && classOwnerOk(request.resource.data)
-        && request.resource.data.keys().hasOnly(['uid', 'lessonId', 'classId', 'read', 'res', 'at', 'owner']);
+        && request.resource.data.keys().hasOnly(['uid', 'lessonId', 'classId', 'read', 'res', 'at', 'owner'])
+        && (!('res' in request.resource.data) || request.resource.data.res.size() <= 300);
       // המנהל משייך התקדמות ישנה למורה (פעם אחת)
       allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owner']);
       allow delete: if mine(resource.data);
@@ -130,18 +136,20 @@ service cloud.firestore {
         || (mine(request.resource.data) && ownsClass(request.resource.data.classId) && (resource == null || mine(resource.data)));
       match /strokes/{id} {
         allow read, delete: if inSession(sid);
-        allow create: if inSession(sid) && request.resource.data.by == request.auth.uid;
+        allow create: if inSession(sid) && request.resource.data.by == request.auth.uid
+          && request.resource.data.pts is list && request.resource.data.pts.size() <= 4000;
       }
       match /msgs/{id} {
         allow read: if inSession(sid);
-        allow create: if inSession(sid) && request.resource.data.by == request.auth.uid;
+        allow create: if inSession(sid) && request.resource.data.by == request.auth.uid && short(request.resource.data, 't', 500);
       }
     }
-    // הערות ה-AI למורה (ציון מוצע וחשד לשימוש ב-AI): רק המורה.
     // המורה בודק תשובה בכתב מקורס: משוב ופתרון נכון לתלמיד
     match /lrev/{id} {
       allow read: if mine(resource.data) || (signed() && resource.data.uid == request.auth.uid);
-      allow create, update: if newMine() && ownsClass(request.resource.data.classId);
+      // המשוב הולך רק לתלמיד שבאמת לומד בכיתה של המורה
+      allow create, update: if newMine() && ownsClass(request.resource.data.classId)
+        && get(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.classId == request.resource.data.classId;
       allow delete: if mine(resource.data);
     }
     match /notes/{id} {

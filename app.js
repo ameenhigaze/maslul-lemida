@@ -5,18 +5,18 @@ const OWNED = new Set(['classes', 'stages', 'exercises', 'lessons', 'keys', 'not
 const stamp = (r, d) => teacher && d && typeof d === 'object' && OWNED.has(r.type === 'collection' ? r.id : r.parent?.id) ? { ...d, owner: auth.currentUser.uid } : d;
 const setDoc = (r, d, o) => fsSetDoc(r, stamp(r, d), o), addDoc = (r, d) => fsAddDoc(r, stamp(r, d));
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); return b; };
-import * as CFG from './firebase-config.js?v=202612251205';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202612251205';
-import { COURSES } from './courses.js?v=202612251205';
-import { FIGS } from './figs.js?v=202612251205';
-import { mountSims } from './sims.js?v=202612251205';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202612251205';
-import { PRACTICE } from './practice.js?v=202612251205';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202612251205';
-import { PREDICT } from './pneu/predict.js?v=202612251205';
-import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202612251205';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202612251205';
-import { openBoard, closeBoard, boardOpen } from './board.js?v=202612251205';
+import * as CFG from './firebase-config.js?v=202701010755';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701010755';
+import { COURSES } from './courses.js?v=202701010755';
+import { FIGS } from './figs.js?v=202701010755';
+import { mountSims } from './sims.js?v=202701010755';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202701010755';
+import { PRACTICE } from './practice.js?v=202701010755';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701010755';
+import { PREDICT } from './pneu/predict.js?v=202701010755';
+import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701010755';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701010755';
+import { openBoard, closeBoard, boardOpen } from './board.js?v=202701010755';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -218,9 +218,9 @@ function vLogin() {
 function vSignup(isTeacher, more) {
   band([['login', 'כניסה']], more ? 'הרשמה כמורה' : isTeacher ? 'פתיחת חשבון מורה' : 'הרשמה', more ? 'מנהל האפליקציה יאשר את החשבון, ואז תוכלו לפתוח כיתות ולהעלות חומר.' : isTeacher ? 'פעם אחת בלבד. החשבון הזה ינהל את כל הכיתות.' : 'נרשמים פעם אחת, והמורה מאשר אתכם לכיתה.');
   return `<div class="auth"><form class="card" data-form="${more ? 'tsignup' : isTeacher ? 'setup' : 'signup'}">
-    <label for="s-name">שם מלא</label><input id="s-name" autocomplete="name" required>
+    <label for="s-name">שם מלא</label><input id="s-name" autocomplete="name" maxlength="60" required>
     <label for="s-user">שם משתמש <small>(אותיות באנגלית, מספרים, נקודה)</small></label><input id="s-user" class="code" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
-    <label for="s-pass">סיסמה <small>(לפחות 6 תווים)</small></label><input id="s-pass" type="password" autocomplete="new-password" minlength="6" required>
+    <label for="s-pass">סיסמה <small>(לפחות 8 תווים, עם אות ומספר)</small></label><input id="s-pass" type="password" autocomplete="new-password" minlength="8" required>
     ${isTeacher ? '' : `<label for="s-code">קוד הכיתה <small>(מהמורה)</small></label><input id="s-code" class="code" autocapitalize="characters" autocorrect="off" spellcheck="false" required>`}
     <div class="acts"><button class="btn or wide">${more ? 'שליחת בקשה' : isTeacher ? 'פתיחת חשבון מורה' : 'הרשמה'}</button></div><div class="status" role="alert"></div></form>
     <p class="mute">שמרו את שם המשתמש והסיסמה. ${isTeacher ? '' : 'אם שכחתם, המורה יכול למחוק את החשבון ותירשמו מחדש.'}</p></div>`;
@@ -731,7 +731,9 @@ function closeSheet() { sheet.hidden = true; sbody.innerHTML = ''; render(); }
 /* ---------- auth flows ---------- */
 const normUser = u => u.trim().toLowerCase();
 const userOk = u => /^[a-z0-9._-]{3,24}$/.test(u);
-function authErr(e) { const c = e?.code || ''; return c.includes('email-already-in-use') ? 'שם המשתמש הזה תפוס. בחרו שם אחר.' : c.includes('weak-password') ? 'הסיסמה קצרה מדי (לפחות 6 תווים).' : c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') ? 'שם המשתמש או הסיסמה לא נכונים.' : c.includes('too-many-requests') ? 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.' : c.includes('network') ? 'אין חיבור לאינטרנט.' : 'משהו השתבש: ' + (c || e?.message); }
+const PASS_MSG = 'סיסמה: לפחות 8 תווים, ובהם לפחות אות אחת ומספר אחד.';
+const passOk = p => p.length >= 8 && /[A-Za-z\u0590-\u05FF]/.test(p) && /\d/.test(p);
+function authErr(e) { const c = e?.code || ''; return c.includes('email-already-in-use') ? 'שם המשתמש הזה תפוס. בחרו שם אחר.' : c.includes('weak-password') ? PASS_MSG : c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') ? 'שם המשתמש או הסיסמה לא נכונים.' : c.includes('too-many-requests') ? 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.' : c.includes('network') ? 'אין חיבור לאינטרנט.' : 'משהו השתבש: ' + (c || e?.message); }
 async function findClass(code) { const r = await getDocs(query(collection(db, 'classes'), where('code', '==', code.trim().toUpperCase()))); return r.docs[0] ? { id: r.docs[0].id, ...r.docs[0].data() } : null; }
 async function requestJoin(code, name, username) {
   const c = await findClass(code); if (!c) throw new Error('nocode');
@@ -746,6 +748,7 @@ const FORMS = {
     const name = val('s-name'), u = normUser(val('s-user')), code = val('s-code');
     if (!userOk(u)) return setStatus('שם משתמש: 3 עד 24 תווים, באנגלית, מספרים, נקודה, מקף או קו תחתון.');
     if (!name) return setStatus('צריך שם מלא');
+    if (!passOk(val('s-pass'))) return setStatus(PASS_MSG);
     f.querySelector('button').disabled = true; setStatus('נרשמים…');
     try { await createUserWithEmailAndPassword(auth, u + DOMAIN, val('s-pass')); } catch (e) { f.querySelector('button').disabled = false; return setStatus(authErr(e)); }
     try { await requestJoin(code, name, u); location.hash = 'home'; } catch (e) { pendingName = { name, username: u }; location.hash = 'home'; toast(e.message === 'nocode' ? 'החשבון נפתח, אבל קוד הכיתה לא נמצא. נסו שוב.' : 'החשבון נפתח. נסו לשלוח את קוד הכיתה שוב.'); }
@@ -754,6 +757,7 @@ const FORMS = {
     const name = val('s-name'), u = normUser(val('s-user'));
     if (!userOk(u)) return setStatus('שם משתמש: 3 עד 24 תווים, באנגלית, מספרים, נקודה, מקף או קו תחתון.');
     if (!name) return setStatus('צריך שם מלא');
+    if (!passOk(val('s-pass'))) return setStatus(PASS_MSG);
     f.querySelector('button').disabled = true;
     try { const cred = await createUserWithEmailAndPassword(auth, u + DOMAIN, val('s-pass'));
       try { await setDoc(doc(db, 'teachers', cred.user.uid), { name, username: u, status: 'pending', at: Date.now() }); }
@@ -766,6 +770,7 @@ const FORMS = {
     const name = val('s-name'), u = normUser(val('s-user'));
     if (!userOk(u)) return setStatus('שם משתמש: 3 עד 24 תווים, באנגלית, מספרים, נקודה, מקף או קו תחתון.');
     if (!name) return setStatus('צריך שם מלא');
+    if (!passOk(val('s-pass'))) return setStatus(PASS_MSG);
     f.querySelector('button').disabled = true;
     try { const cred = await createUserWithEmailAndPassword(auth, u + DOMAIN, val('s-pass')); await setDoc(doc(db, 'config', 'teacher'), { uid: cred.user.uid, name, username: u }); location.hash = 'home'; location.reload(); }
     catch (e) { f.querySelector('button').disabled = false; setStatus(authErr(e)); }

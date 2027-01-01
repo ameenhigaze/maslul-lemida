@@ -1,0 +1,113 @@
+// בדיקות "ניסיון פריצה" לחוקי האבטחה: כל שורה בודקת שמישהו שלא אמור לראות או לשנות משהו - באמת נחסם,
+// ושמי שאמור - מצליח. רץ מול אמולטור Firestore (פורט 8080) עם הקובץ firestore.rules של המאגר.
+const fs = require('fs'), path = require('path');
+const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
+const { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, setLogLevel } = require('firebase/firestore');
+setLogLevel('silent');
+
+const results = []; let env;
+async function t(name, fn) { try { await fn(); results.push(['OK', name]); } catch (e) { results.push(['FAIL', name + ' :: ' + (e.message || e).split('\n')[0]]); } }
+const db = uid => (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
+const big = n => 'x'.repeat(n);
+
+(async () => {
+  env = await initializeTestEnvironment({ projectId: 'demo-maslul', firestore: { host: '127.0.0.1', port: 8080, rules: fs.readFileSync(path.join(__dirname, '..', '..', 'firestore.rules'), 'utf8') } });
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async c => { const d = c.firestore(), w = (p, v) => setDoc(doc(d, p), v);
+    await w('config/teacher', { uid: 'admin' });
+    await w('config/notify_admin', { topic: 'x' });
+    await w('teachers/t2', { name: 'T2', status: 'approved' });
+    await w('teachers/t3', { name: 'T3', status: 'pending' });
+    await w('classes/c1', { owner: 'admin', name: 'A', code: 'AAA' });
+    await w('classes/c2', { owner: 't2', name: 'B', code: 'BBB' });
+    for (const [u, c, o, st] of [['s1', 'c1', 'admin', 'approved'], ['s2', 'c1', 'admin', 'approved'], ['s3', 'c2', 't2', 'approved'], ['p1', 'c1', 'admin', 'pending']])
+      await w('users/' + u, { name: u, username: u, classId: c, owner: o, status: st, points: 0 });
+    await w('keys/k1', { owner: 'admin', sol: 'secret' });
+    await w('notes/n1', { owner: 'admin', x: 1 });
+    await w('stages/st1', { owner: 'admin', classId: 'c1', open: true });
+    await w('stages/st2', { owner: 'admin', classId: 'c1', open: false });
+    await w('exercises/e1', { owner: 'admin', classId: 'c1', open: true });
+    await w('lessons/L1', { owner: 'admin', classId: 'c1', assigned: ['s1'] });
+    await w('subs/sub1', { uid: 's1', classId: 'c1', owner: 'admin', status: 'pending', code: 'x' });
+    await w('lessonRuns/L1_s1', { uid: 's1', lessonId: 'L1', classId: 'c1', owner: 'admin', res: {} });
+    await w('lrev/L1_s1_q1', { uid: 's1', classId: 'c1', owner: 'admin', runId: 'L1_s1', q: 1 });
+    await w('live/s1', { uid: 's1', classId: 'c1', owner: 'admin' });
+    await w('sessions/s1', { uid: 's1', classId: 'c1', owner: 'admin' });
+    await w('sessions/s1/msgs/m1', { by: 's1', t: 'hi' });
+  });
+  const sub = (uid, extra = {}) => ({ uid, exerciseId: 'e1', classId: 'c1', owner: 'admin', status: 'pending', code: 'x', at: 1, ...extra });
+
+  // --- מי שלא מחובר
+  await t('guest cannot read a student', () => assertFails(getDoc(doc(db(), 'users/s1'))));
+  await t('guest cannot list classes', () => assertFails(getDocs(collection(db(), 'classes'))));
+  await t('guest cannot read submissions', () => assertFails(getDoc(doc(db(), 'subs/sub1'))));
+  // --- תלמיד מול תלמידים אחרים
+  await t('student reads own profile', () => assertSucceeds(getDoc(doc(db('s1'), 'users/s1'))));
+  await t('classmate can see classmate (leaderboard)', () => assertSucceeds(getDoc(doc(db('s2'), 'users/s1'))));
+  await t('other class cannot see student', () => assertFails(getDoc(doc(db('s3'), 'users/s1'))));
+  await t('pending student cannot see class members', () => assertFails(getDoc(doc(db('p1'), 'users/s1'))));
+  await t('student cannot read another student submission', () => assertFails(getDoc(doc(db('s2'), 'subs/sub1'))));
+  await t('student cannot list all submissions', () => assertFails(getDocs(collection(db('s2'), 'subs'))));
+  await t('student reads own submission', () => assertSucceeds(getDoc(doc(db('s1'), 'subs/sub1'))));
+  await t('student cannot read another student progress', () => assertFails(getDoc(doc(db('s2'), 'lessonRuns/L1_s1'))));
+  await t('student cannot read another student review', () => assertFails(getDoc(doc(db('s2'), 'lrev/L1_s1_q1'))));
+  await t('student reads own review', () => assertSucceeds(getDoc(doc(db('s1'), 'lrev/L1_s1_q1'))));
+  await t('student cannot see another student live status', () => assertFails(getDoc(doc(db('s2'), 'live/s1'))));
+  await t('student cannot read another student chat', () => assertFails(getDocs(collection(db('s2'), 'sessions/s1/msgs'))));
+  await t('student cannot write into another student chat', () => assertFails(setDoc(doc(db('s2'), 'sessions/s1/msgs/m2'), { by: 's2', t: 'x' })));
+  await t('student writes own chat', () => assertSucceeds(setDoc(doc(db('s1'), 'sessions/s1/msgs/m3'), { by: 's1', t: 'hi' })));
+  await t('chat message over 500 chars blocked', () => assertFails(setDoc(doc(db('s1'), 'sessions/s1/msgs/m4'), { by: 's1', t: big(600) })));
+  await t('board stroke with huge point list blocked', () => assertFails(setDoc(doc(db('s1'), 'sessions/s1/strokes/x'), { by: 's1', pts: Array(5000).fill(1) })));
+  // --- תלמיד מול סודות המורה
+  await t('student cannot read answer keys', () => assertFails(getDoc(doc(db('s1'), 'keys/k1'))));
+  await t('student cannot read teacher notes', () => assertFails(getDoc(doc(db('s1'), 'notes/n1'))));
+  await t('student cannot read closed stage', () => assertFails(getDoc(doc(db('s1'), 'stages/st2'))));
+  await t('student reads open stage', () => assertSucceeds(getDoc(doc(db('s1'), 'stages/st1'))));
+  await t('student of other class cannot read open stage', () => assertFails(getDoc(doc(db('s3'), 'stages/st1'))));
+  await t('unassigned student cannot read lesson', () => assertFails(getDoc(doc(db('s2'), 'lessons/L1'))));
+  await t('assigned student reads lesson', () => assertSucceeds(getDoc(doc(db('s1'), 'lessons/L1'))));
+  // --- תלמיד שמנסה לרמות
+  await t('student cannot give self points', () => assertFails(updateDoc(doc(db('s1'), 'users/s1'), { points: 999 })));
+  await t('student cannot approve self', () => assertFails(updateDoc(doc(db('p1'), 'users/p1'), { status: 'approved' })));
+  await t('signup with points blocked', () => assertFails(setDoc(doc(db('n1'), 'users/n1'), { name: 'n', username: 'n', classId: 'c1', owner: 'admin', status: 'pending', points: 50 })));
+  await t('signup as approved blocked', () => assertFails(setDoc(doc(db('n1'), 'users/n1'), { name: 'n', username: 'n', classId: 'c1', owner: 'admin', status: 'approved', points: 0 })));
+  await t('signup with wrong teacher blocked', () => assertFails(setDoc(doc(db('n1'), 'users/n1'), { name: 'n', username: 'n', classId: 'c1', owner: 't2', status: 'pending', points: 0 })));
+  await t('signup with 200-char name blocked', () => assertFails(setDoc(doc(db('n1'), 'users/n1'), { name: big(200), username: 'n', classId: 'c1', owner: 'admin', status: 'pending', points: 0 })));
+  await t('normal signup works', () => assertSucceeds(setDoc(doc(db('n1'), 'users/n1'), { name: 'נועה', username: 'noa', classId: 'c1', owner: 'admin', status: 'pending', points: 0, at: 1 })));
+  await t('student cannot grade own submission', () => assertFails(updateDoc(doc(db('s1'), 'subs/sub1'), { status: 'reviewed', score: 100 })));
+  await t('student cannot write AI feedback into submission anymore', () => assertFails(updateDoc(doc(db('s1'), 'subs/sub1'), { aiFeedback: 'fake' })));
+  await t('student cannot submit as another student', () => assertFails(setDoc(doc(db('s1'), 'subs/x1'), sub('s2'))));
+  await t('student cannot submit reviewed', () => assertFails(setDoc(doc(db('s1'), 'subs/x2'), sub('s1', { status: 'reviewed' }))));
+  await t('submission over 30000 chars blocked', () => assertFails(setDoc(doc(db('s1'), 'subs/x3'), sub('s1', { code: big(31000) }))));
+  await t('pending student cannot submit', () => assertFails(setDoc(doc(db('p1'), 'subs/x4'), sub('p1'))));
+  await t('student submits normally', () => assertSucceeds(setDoc(doc(db('s1'), 'subs/x5'), sub('s1'))));
+  await t('student cannot write another student progress', () => assertFails(setDoc(doc(db('s2'), 'lessonRuns/L1_s1'), { uid: 's1', lessonId: 'L1', classId: 'c1', owner: 'admin', res: {} })));
+  await t('student writes own progress', () => assertSucceeds(setDoc(doc(db('s1'), 'lessonRuns/L1_s1'), { uid: 's1', lessonId: 'L1', classId: 'c1', owner: 'admin', res: { q1: { ok: true } }, at: 1 })));
+  await t('student cannot write a review (teacher only)', () => assertFails(setDoc(doc(db('s1'), 'lrev/L1_s1_q2'), { uid: 's1', classId: 'c1', owner: 'admin', ok: true })));
+  await t('student cannot create classes', () => assertFails(setDoc(doc(db('s1'), 'classes/cx'), { owner: 's1', name: 'x' })));
+  await t('student cannot become teacher', () => assertFails(setDoc(doc(db('s1'), 'teachers/s1'), { name: 'x', status: 'approved' })));
+  await t('student cannot take over admin', () => assertFails(setDoc(doc(db('s1'), 'config/teacher'), { uid: 's1' })));
+  await t('student cannot change notification topic', () => assertFails(setDoc(doc(db('s1'), 'config/notify_admin'), { topic: 'evil' })));
+  // --- מורים
+  await t('pending teacher cannot read students', () => assertFails(getDoc(doc(db('t3'), 'users/s1'))));
+  await t('pending teacher cannot create class', () => assertFails(setDoc(doc(db('t3'), 'classes/c3'), { owner: 't3', name: 'x' })));
+  await t('pending teacher cannot approve self', () => assertFails(updateDoc(doc(db('t3'), 'teachers/t3'), { status: 'approved' })));
+  await t('teacher cannot read another teacher student', () => assertFails(getDoc(doc(db('t2'), 'users/s1'))));
+  await t('teacher cannot read another teacher keys', () => assertFails(getDoc(doc(db('t2'), 'keys/k1'))));
+  await t('teacher cannot read another teacher submissions', () => assertFails(getDoc(doc(db('t2'), 'subs/sub1'))));
+  await t('teacher cannot change another teacher class', () => assertFails(updateDoc(doc(db('t2'), 'classes/c1'), { name: 'hacked' })));
+  await t('teacher cannot steal class ownership', () => assertFails(updateDoc(doc(db('t2'), 'classes/c1'), { owner: 't2' })));
+  await t('teacher cannot open another teacher board', () => assertFails(getDocs(collection(db('t2'), 'sessions/s1/msgs'))));
+  await t('teacher cannot send review to another teacher student', () => assertFails(setDoc(doc(db('t2'), 'lrev/x'), { uid: 's1', classId: 'c2', owner: 't2', ok: true })));
+  await t('teacher reads own student', () => assertSucceeds(getDoc(doc(db('t2'), 'users/s3'))));
+  await t('teacher lists own students', () => assertSucceeds(getDocs(query(collection(db('t2'), 'users'), where('owner', '==', 't2')))));
+  await t('teacher cannot list all students', () => assertFails(getDocs(collection(db('t2'), 'users'))));
+  await t('admin reviews own student answer', () => assertSucceeds(setDoc(doc(db('admin'), 'lrev/L1_s1_q3'), { uid: 's1', classId: 'c1', owner: 'admin', ok: true, runId: 'L1_s1', q: 3 })));
+  await t('admin approves teacher', () => assertSucceeds(updateDoc(doc(db('admin'), 'teachers/t3'), { status: 'approved' })));
+
+  await env.cleanup();
+  for (const [s, n] of results) console.log(s, n);
+  const bad = results.filter(r => r[0] !== 'OK').length;
+  console.log(bad ? `FAIL ${bad} of ${results.length}` : `ALL ${results.length} RULE CHECKS PASSED`);
+  process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('ABORT', e); process.exit(1); });
