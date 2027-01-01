@@ -5,18 +5,18 @@ const OWNED = new Set(['classes', 'stages', 'exercises', 'lessons', 'keys', 'not
 const stamp = (r, d) => teacher && d && typeof d === 'object' && OWNED.has(r.type === 'collection' ? r.id : r.parent?.id) ? { ...d, owner: auth.currentUser.uid } : d;
 const setDoc = (r, d, o) => fsSetDoc(r, stamp(r, d), o), addDoc = (r, d) => fsAddDoc(r, stamp(r, d));
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); return b; };
-import * as CFG from './firebase-config.js?v=202701010953';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701010953';
-import { COURSES } from './courses.js?v=202701010953';
-import { FIGS } from './figs.js?v=202701010953';
-import { mountSims } from './sims.js?v=202701010953';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202701010953';
-import { PRACTICE } from './practice.js?v=202701010953';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701010953';
-import { PREDICT } from './pneu/predict.js?v=202701010953';
-import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701010953';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701010953';
-import { openBoard, closeBoard, boardOpen } from './board.js?v=202701010953';
+import * as CFG from './firebase-config.js?v=202701011022';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011022';
+import { COURSES } from './courses.js?v=202701011022';
+import { FIGS } from './figs.js?v=202701011022';
+import { mountSims } from './sims.js?v=202701011022';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202701011022';
+import { PRACTICE } from './practice.js?v=202701011022';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011022';
+import { PREDICT } from './pneu/predict.js?v=202701011022';
+import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011022';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011022';
+import { openBoard, closeBoard, boardOpen } from './board.js?v=202701011022';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -1273,7 +1273,7 @@ const A = {
       openSheet(e.title, `<details class="card"><summary><b>השאלה</b></summary><div class="q" style="margin-top:8px">${qh(e.question)}</div></details>
         <div class="steps">${guide.map((g, i) => `<span class="${i < step ? 'done' : i === step ? 'on' : ''}">${i + 1}. ${g[0]}</span>`).join('')}</div>
         <label for="a-txt">${t}</label><p class="mute" style="margin:0 0 6px">${help}</p>
-        <textarea id="a-txt"${k === 'code' ? ' class="code" spellcheck="false" autocapitalize="off" autocorrect="off"' : ''} placeholder="${esc(ph)}">${esc(ans[k])}</textarea>
+        <textarea id="a-txt"${k === 'code' ? ' class="code" spellcheck="false" autocapitalize="off" autocorrect="off"' : ''} placeholder="${esc(ph)}">${esc(ans[k])}</textarea>${k === 'code' && isCs(find('classes', e.classId)?.subject, e.question) ? runBox('a-txt') : ''}
         <div class="acts">${step ? '<button class="btn ghost" data-act="stepBack">הקודם</button>' : ''}<button class="btn or" data-act="${step < 2 ? 'stepNext' : 'submitAns'}" data-id="${esc(eid)}">${step < 2 ? 'הבא' : 'שליחה למורה'}</button></div><div class="status" role="alert"></div>`); };
     const save = () => { ans[guide[step][1]] = document.getElementById('a-txt')?.value.trim() ?? ''; };
     A.stepNext = () => { save(); if (!ans[guide[step][1]]) return setStatus('כתבו משהו בשלב הזה לפני שממשיכים.'); step++; draw(); };
@@ -1315,11 +1315,11 @@ const A = {
     const st = { parts: { ...(u.parts || sug?.parts || {}) }, errors: new Set(u.errors || sug?.errors || []) };
     const scoreBtns = k => `<div class="scores" data-part="${k}">${[0, 40, 60, 80, 100].map(v => `<button type="button" data-act="pickScore" data-id="${k}" data-v="${v}" aria-pressed="${st.parts[k] === v}">${v}</button>`).join('')}</div>`;
     openSheet('בדיקה ומשוב', `${sug ? '<div class="note" style="margin-bottom:12px"><b>מולא מראש לפי הצעת ה-AI.</b> בדוק, שנה מה שצריך ושמור.</div>' : ''}${aiUseHtml(u)}<details class="card"><summary><b>השאלה${sol ? ' והפתרון לדוגמה' : ''}</b></summary><div class="q" style="margin-top:8px">${qh(e?.question || '')}</div>${sol ? `<pre class="code">${esc(sol)}</pre>` : ''}</details>
-      ${PARTS.map(([k, l]) => `<section class="card"><b>${l}</b>${k === 'code' ? `<pre class="code">${esc(u[k] || '(ריק)')}</pre>` : `<div class="q" style="margin:6px 0">${esc(u[k] || '(ריק)')}</div>`}<label for="fb-${k}">ציון</label>${scoreBtns(k)}<label for="fb-${k}">משוב על ה${l === 'קוד' ? 'קוד' : l}</label><textarea id="fb-${k}" style="min-height:70px">${esc(u.feedback?.[k] || sug?.feedback?.[k] || '')}</textarea></section>`).join('')}
+      ${PARTS.map(([k, l]) => `<section class="card"><b>${l}</b>${k === 'code' ? `<pre class="code" dir="ltr" id="rv-code">${esc(u[k] || '(ריק)')}</pre>${u[k] && isCs(find('classes', u.classId)?.subject, u[k]) ? runBox('rv-code') : ''}` : `<div class="q" style="margin:6px 0">${esc(u[k] || '(ריק)')}</div>`}<label for="fb-${k}">ציון</label>${scoreBtns(k)}<label for="fb-${k}">משוב על ה${l === 'קוד' ? 'קוד' : l}</label><textarea id="fb-${k}" style="min-height:70px">${esc(u.feedback?.[k] || sug?.feedback?.[k] || '')}</textarea></section>`).join('')}
       <label>סוג הטעות <small>(בחר כמה שצריך)</small></label><div class="tagpick">${TAGS.map(t => `<button type="button" data-act="pickTag" data-id="${esc(t)}" aria-pressed="${st.errors.has(t)}">${esc(t)}</button>`).join('')}</div>
       <label for="fb-sum">משפט מסכם לתלמיד</label><input id="fb-sum" value="${esc(pre('summary') || '')}">
       <label for="fb-hint">רמז להמשך</label>${qcChips('fb-hint')}<textarea id="fb-hint" style="min-height:60px">${esc(pre('hint') || '')}</textarea>
-      <label for="fb-sol">הפתרון הנכון <small>(התלמיד יראה אותו אחרי הבדיקה)</small></label><textarea id="fb-sol" class="code" spellcheck="false" autocapitalize="off" autocorrect="off" style="min-height:120px">${esc(u.solution ?? sol ?? '')}</textarea>
+      <label for="fb-sol">הפתרון הנכון <small>(התלמיד יראה אותו אחרי הבדיקה)</small></label><textarea id="fb-sol" class="code" spellcheck="false" autocapitalize="off" autocorrect="off" style="min-height:120px">${esc(u.solution ?? sol ?? '')}</textarea>${isCs(find('classes', u.classId)?.subject, u.code) ? runBox('fb-sol') : ''}
       <div class="acts"><button class="btn or" data-act="saveReview" data-id="${esc(id)}">שמירה ושליחה לתלמיד</button></div><div class="status" role="alert"></div>`);
     A.pickScore = (k, b) => { st.parts[k] = Number(b.dataset.v); b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
     A.pickTag = (t, b) => { if (st.errors.has(t)) st.errors.delete(t); else { st.errors.add(t); const h = document.getElementById('fb-hint'); if (h && !h.value.trim() && TIPS[t]) h.value = TIPS[t]; } b.setAttribute('aria-pressed', st.errors.has(t)); };
@@ -2146,11 +2146,32 @@ function revHtml(x, q, isText) {
   return `<div class="res ${v.ok ? 'good' : 'wrong'}"><b>${v.ok ? '✓ המורה אישר: נכון!' : '✗ המורה בדק: עוד לא.'}</b>${v.fb ? `<div style="margin-top:6px;white-space:pre-wrap">${esc(v.fb)}</div>` : ''}</div>${v.sol ? `<div class="card"><b>✅ הפתרון הנכון</b>${isText ? `<div class="q" style="margin-top:6px">${esc(v.sol)}</div>` : `<pre class="code" dir="ltr">${esc(v.sol)}</pre>`}</div>` : ''}`;
 }
 let lcRedraw = null;
+/* ---------- הרצת C# בטלפון (csharp.js נטען רק בלחיצה הראשונה) ---------- */
+let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011022');
+const isCs = (subject, code = '') => (subject || 'C#') === 'C#' || /Console\.\w+\s*\(/.test(code);
+// src: ה-id של תיבת הקוד (textarea) או של ה-pre שמציג קוד
+const runBox = src => `<div class="csrun" id="csr-${src}"><button type="button" class="btn ghost csbtn" data-act="csRun" data-id="${src}">▶ הרצה</button><div class="csin" hidden><label for="csi-${src}">קלט לתוכנית <small>(כל שורה היא Console.ReadLine אחד)</small></label><textarea id="csi-${src}" class="code" dir="ltr" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea></div><div class="csout" aria-live="polite"></div></div>`;
+function csResult(r, code) {
+  const o = r.out ? `<pre class="code" dir="ltr">${esc(r.out)}</pre>` : '';
+  if (r.ok) return `<b class="cslbl">✓ הפלט:</b>${o || '<p class="mute" style="margin:4px 0">(התוכנית לא הדפיסה כלום)</p>'}${r.inputLeft > 0 ? `<small class="mute">${r.inputLeft === 1 ? 'שורת קלט אחת לא נקראה' : `${r.inputLeft} שורות קלט לא נקראו`}.</small>` : ''}`;
+  const ln = r.line, line = ln ? (code.split('\n')[ln - 1] || '').trim() : '';
+  return `${o ? `<b class="cslbl">הפלט עד השגיאה:</b>${o}` : ''}<div class="res wrong"><b>${r.kind === 'compile' ? '✗ שגיאה בקוד: התוכנית לא רצה' : '✗ שגיאה בזמן הריצה'}${ln ? ` · שורה ${ln}` : ''}</b><div style="margin-top:6px">${esc(r.error)}</div>${line ? `<pre class="code" dir="ltr" style="margin:8px 0 0">${esc(line)}</pre>` : ''}</div>`;
+}
+A.csRun = async (src, b) => {
+  const el = document.getElementById(src), box = document.getElementById('csr-' + src); if (!el || !box) return;
+  const code = el.value ?? el.textContent, inBox = box.querySelector('.csin'), inp = inBox.querySelector('textarea'), out = box.querySelector('.csout');
+  if (!code.trim() || code === '(ריק)') { out.innerHTML = '<p class="mute" style="margin:4px 0">אין קוד להרצה.</p>'; return; }
+  if (/Console\.Read(Line)?\s*\(/.test(code) && inBox.hidden) { inBox.hidden = false; out.innerHTML = '<p class="mute" style="margin:4px 0">התוכנית קוראת קלט. כתבו אותו כאן, שורה לכל ReadLine, ולחצו שוב ▶ הרצה.</p>'; inp.focus(); return; }
+  b.disabled = true; out.innerHTML = '<p class="mute" style="margin:4px 0">מריץ…</p>';
+  try { const { runCs } = await csLib(); await new Promise(r => setTimeout(r, 20)); out.innerHTML = csResult(runCs(code, { input: inp.value }), code); }
+  catch (err) { console.warn(err); CS = null; out.innerHTML = '<div class="res wrong">לא הצלחנו להריץ. בדקו את החיבור ונסו שוב.</div>'; }
+  b.disabled = false;
+};
 function solveLessonCode(l, i) {
   const q = l.qs[i], isText = q.type === 'text', x0 = runOf(l.id, auth.currentUser.uid)?.res?.['q' + i]; let code = x0?.ans || '';
   const draw = () => { const x = runOf(l.id, auth.currentUser.uid)?.res?.['q' + i];
     openSheet(`${l.title} · שאלה ${i + 1}`, `<div class="q">${qh(q.prompt)}</div>${qfig(q)}${revHtml(x, q, isText)}<label for="lc-code">${isText ? 'התשובה שלך' : 'הקוד שלך'}</label>${isText ? `<textarea id="lc-code" style="min-height:150px" placeholder="כתבו במילים שלכם">${esc(code)}</textarea>` : `<textarea id="lc-code" class="code" spellcheck="false" autocapitalize="off" autocorrect="off" style="min-height:170px">${esc(code)}</textarea>`}
-    <p class="mute" style="margin:6px 0 0">התשובה נשלחת למורה. המורה בודק ומחזיר לכם משוב ואת הפתרון הנכון.</p>
+    ${!isText && isCs(l.subject, q.code) ? runBox('lc-code') : ''}<p class="mute" style="margin:6px 0 0">התשובה נשלחת למורה. המורה בודק ומחזיר לכם משוב ואת הפתרון הנכון.</p>
     <div class="acts"><button class="btn or" data-act="lessonCodeSend">${x?.pending ? 'שליחה מחדש' : x ? 'שליחת תשובה חדשה' : 'שליחה למורה'}</button></div><div class="status" role="alert"></div>`); };
   lcRedraw = () => { const t = document.getElementById('lc-code'); if (t) code = t.value; draw(); };
   A.lessonCodeSend = async (_, b) => {
@@ -2329,11 +2350,11 @@ Object.assign(A, {
     const same = x.pending ? pendingAnswers().filter(a => a.r.id !== runId && ansKey(a) === ansKey({ l, i, x })) : [];
     openSheet(`${stu?.name || 'תלמיד'} · שאלה ${i + 1}`, `<p class="mute" style="margin-top:0">${esc(l.title)}${x.tries > 1 ? ` · ניסיון ${x.tries}` : ''} · ${date(x.at)}</p>
       <div class="q">${qh(q.prompt)}</div>${qfig(q)}
-      <label>התשובה של התלמיד</label>${isText ? `<div class="q">${esc(x.ans || '(ריק)')}</div>` : `<pre class="code" dir="ltr">${esc(x.ans || '(ריק)')}</pre>`}
+      <label>התשובה של התלמיד</label>${isText ? `<div class="q">${esc(x.ans || '(ריק)')}</div>` : `<pre class="code" dir="ltr" id="lr-ans">${esc(x.ans || '(ריק)')}</pre>${x.ans && isCs(l.subject, q.code) ? runBox('lr-ans') : ''}`}
       <label>התשובה נכונה?</label><div class="scores" data-part="ok"><button type="button" data-act="lrevOk" data-id="1" aria-pressed="${st.ok === true}">✓ נכון</button><button type="button" data-act="lrevOk" data-id="0" aria-pressed="${st.ok === false}">✗ לא נכון</button></div>
       ${same.length ? `<label class="check grp"><input type="checkbox" id="lr-all" checked><span>👥 ${same.length === 1 ? 'עוד תלמיד אחד כתב' : `עוד ${same.length} תלמידים כתבו`} בדיוק את אותה תשובה (${esc(same.map(a => find('users', a.r.uid)?.name || 'תלמיד').join(', '))}). לשלוח את אותו משוב לכולם</span></label>` : ''}
       <label for="lr-fb">משוב לתלמיד</label>${qcChips('lr-fb')}<textarea id="lr-fb" style="min-height:80px" placeholder="מה טוב, מה לתקן">${esc(x.rev?.fb || '')}</textarea>
-      <label for="lr-sol">הפתרון הנכון <small>(התלמיד יראה אותו)</small></label><textarea id="lr-sol"${isText ? '' : ' class="code" spellcheck="false" autocapitalize="off" autocorrect="off"'} style="min-height:130px">${esc(x.rev?.sol ?? q.sol ?? '')}</textarea>
+      <label for="lr-sol">הפתרון הנכון <small>(התלמיד יראה אותו)</small></label><textarea id="lr-sol"${isText ? '' : ' class="code" spellcheck="false" autocapitalize="off" autocorrect="off"'} style="min-height:130px">${esc(x.rev?.sol ?? q.sol ?? '')}</textarea>${!isText && isCs(l.subject, q.code) ? runBox('lr-sol') : ''}
       ${q.explain ? `<details class="card"><summary><b>דרך הפתרון מהקורס</b></summary><div class="lesson">${md(q.explain)}</div></details>` : ''}
       <div class="acts"><button class="btn or" data-act="lrevSave" data-id="${esc(runId)}" data-q="${i}">שליחה לתלמיד</button></div><div class="status" role="alert"></div>`);
     A.lrevOk = (v, bb) => { st.ok = v === '1'; bb.parentElement.querySelectorAll('button').forEach(y => y.setAttribute('aria-pressed', y === bb)); };

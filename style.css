@@ -434,3 +434,11 @@ body:has(.fab) #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .qcb.mine{background:#fff7e6;border-color:#f5c16c}.qcb.save{background:none;border-style:dashed;color:#5b6b7e}
 .duecard{border-inline-start:4px solid #f59e0b}.anncard{border-inline-start:4px solid #4fb3e8;background:#f0f8ff}
 .check.grp{background:#eef6ff;border-radius:12px;padding:10px;margin:10px 0 0}
+/* הרצת C# */
+.csrun{margin:8px 0 4px}
+.csrun .csbtn{min-height:40px;padding:6px 16px;font-size:15px}
+.csrun .csin{margin-top:6px}
+.csrun .csout pre{margin:6px 0;max-height:260px;overflow:auto;background:#10202b;color:#e8f4ee}
+.csrun .cslbl{display:block;margin-top:8px;font-size:15px}
+.csrun .res{margin:8px 0}
+.csrun .csin textarea{min-height:0;height:80px}
