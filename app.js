@@ -6,6 +6,8 @@ const THEMES = [['auto', '📱 אוטומטי'], ['light', '☀️ בהיר'], [
 const themeCard = () => { let t = 'auto'; try { t = localStorage.getItem('theme') || 'auto'; } catch {}
   return `<section class="card"><b>מראה</b><div class="seg" role="group" aria-label="מראה">${THEMES.map(([k, l]) => `<button type="button" data-act="setTheme" data-id="${k}" class="${t === k ? 'on' : ''}" aria-pressed="${t === k}">${l}</button>`).join('')}</div></section>`; };
 const OWNED = new Set(['classes', 'stages', 'exercises', 'lessons', 'keys', 'notes', 'lrev']);
+const NATIVE = !!window.Capacitor?.isNativePlatform?.();
+const siteUrl = () => NATIVE ? 'https://ameenhigaze.github.io/maslul-lemida/' : location.origin + location.pathname;
 const stamp = (r, d) => teacher && d && typeof d === 'object' && OWNED.has(r.type === 'collection' ? r.id : r.parent?.id) ? { ...d, owner: auth.currentUser.uid } : d;
 // בלי אינטרנט: כל כתיבה נשמרת מיד בטלפון ונשלחת לבד כשהחיבור חוזר (גם אחרי סגירת האפליקציה).
 // השרת לא עונה כשאין חיבור, ולכן לא מחכים לו: אחרת המסך נתקע על "שולח…".
@@ -16,18 +18,18 @@ const soft = p => { pend++; netUI(); let fin = false; const done = p.finally(() 
 const setDoc = (r, d, o) => soft(fsSetDoc(r, stamp(r, d), o)), updateDoc = (r, d) => soft(fsUpdateDoc(r, d)), deleteDoc = r => soft(fsDeleteDoc(r));
 const addDoc = (c, d) => { const r = doc(c); return setDoc(r, d).then(() => r); };
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b), commit = b.commit.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); b.commit = () => soft(commit()); return b; };
-import * as CFG from './firebase-config.js?v=202701011315';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011315';
-import { COURSES } from './courses.js?v=202701011315';
-import { FIGS } from './figs.js?v=202701011315';
-import { mountSims } from './sims.js?v=202701011315';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202701011315';
-import { PRACTICE } from './practice.js?v=202701011315';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011315';
-import { PREDICT } from './pneu/predict.js?v=202701011315';
-import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011315';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011315';
-import { openBoard, closeBoard, boardOpen, openSaved } from './board.js?v=202701011315';
+import * as CFG from './firebase-config.js?v=202701011345';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011345';
+import { COURSES } from './courses.js?v=202701011345';
+import { FIGS } from './figs.js?v=202701011345';
+import { mountSims } from './sims.js?v=202701011345';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202701011345';
+import { PRACTICE } from './practice.js?v=202701011345';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011345';
+import { PREDICT } from './pneu/predict.js?v=202701011345';
+import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011345';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011345';
+import { openBoard, closeBoard, boardOpen, openSaved } from './board.js?v=202701011345';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -251,7 +253,7 @@ function vSignup(isTeacher, more) {
     <p class="mute">שמרו את שם המשתמש והסיסמה. ${isTeacher ? '' : 'אם שכחתם, המורה יכול למחוק את החשבון ותירשמו מחדש.'}</p></div>`;
 }
 function installTip() {
-  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return '';
+  if (NATIVE || matchMedia('(display-mode: standalone)').matches || navigator.standalone) return '';
   return `<div class="card install"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7" fill="none" stroke="#c2410c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>להוסיף למסך הבית</b><p class="mute" style="margin:2px 0 0">באייפון: לחצו על כפתור השיתוף ב-Safari ובחרו "הוסף למסך הבית". באנדרואיד: בתפריט של Chrome בחרו "הוספה למסך הבית".</p></div></div>`;
 }
 function vNotConfigured() {
@@ -716,7 +718,7 @@ function vClass(c) {
   }
   return `<div class="tabs">${tabs.map(([k, l]) => `<button aria-pressed="${tab === k}" data-act="tab" data-id="${k}">${esc(l)}</button>`).join('')}</div>${body}`;
 }
-function inviteText(c) { return `הצטרפו לכיתה ${c.name} באפליקציה "מסלול למידה":\n${location.origin + location.pathname}\n\nקוד הכיתה: ${c.code}\n\nבאייפון: אחרי שנכנסים, לוחצים על כפתור השיתוף ב-Safari ובוחרים "הוסף למסך הבית".`; }
+function inviteText(c) { return `הצטרפו לכיתה ${c.name} באפליקציה "מסלול למידה":\n${siteUrl()}\n\nקוד הכיתה: ${c.code}\n\nבאייפון: אחרי שנכנסים, לוחצים על כפתור השיתוף ב-Safari ובוחרים "הוסף למסך הבית".`; }
 
 function vExercise(e) {
   const c = find('classes', e.classId), st = find('stages', e.stageId), studs = classStudents(e.classId), sol = S.keys['ex_' + e.id]?.solution;
@@ -864,7 +866,6 @@ let pendingName = null;
 
 /* ---------- AI, auto-grading, notifications ---------- */
 const isDenied = e => /permission/i.test(e?.code || e?.message || '');
-const siteUrl = () => location.origin + location.pathname;
 async function ntfy(topic, title, message) {
   await fetch('https://ntfy.sh/', { method: 'POST', body: JSON.stringify({ topic, title, message, tags: ['memo'], click: siteUrl() }) });
 }
@@ -2311,7 +2312,7 @@ function revHtml(x, q, isText) {
 }
 let lcRedraw = null;
 /* ---------- הרצת C# בטלפון (csharp.js נטען רק בלחיצה הראשונה) ---------- */
-let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011315');
+let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011345');
 const isCs = (subject, code = '') => (subject || 'C#') === 'C#' || /Console\.\w+\s*\(/.test(code);
 // src: ה-id של תיבת הקוד (textarea) או של ה-pre שמציג קוד
 const runBox = src => `<div class="csrun" id="csr-${src}"><button type="button" class="btn ghost csbtn" data-act="csRun" data-id="${src}">▶ הרצה</button><div class="csin" hidden><label for="csi-${src}">קלט לתוכנית <small>(כל שורה היא Console.ReadLine אחד)</small></label><textarea id="csi-${src}" class="code" dir="ltr" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea></div><div class="csout" aria-live="polite"></div></div>`;
@@ -2558,6 +2559,11 @@ document.addEventListener('change', async ev => {
 });
 sheet.addEventListener('click', ev => { if (ev.target === sheet) closeSheet(); });
 addEventListener('keydown', ev => { if (ev.key === 'Escape' && !sheet.hidden) closeSheet(); });
+// באפליקציה מהחנות (Capacitor): כפתור "חזור" של אנדרואיד סוגר חלון פתוח, חוזר עמוד אחורה, או יוצא מהמסך הראשי
+if (NATIVE) { const P = window.Capacitor.Plugins || {};
+  P.App?.addListener('backButton', () => { if (!sheet.hidden) return closeSheet(); if (location.hash && location.hash !== '#home' && history.length > 1) return history.back(); P.App.exitApp(); });
+  const bar = () => P.StatusBar?.setBackgroundColor?.({ color: document.documentElement.dataset.theme === 'dark' ? '#0c1622' : '#10223a' }).catch(() => {});
+  P.StatusBar?.setStyle?.({ style: 'DARK' }).catch(() => {}); bar(); new MutationObserver(bar).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); }
 
 /* ---------- boot ---------- */
 netUI();

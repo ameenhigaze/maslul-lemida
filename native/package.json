@@ -1,0 +1,24 @@
+{
+  "name": "maslul-native",
+  "private": true,
+  "description": "עטיפת האפליקציה לחנויות (App Store ו-Google Play) עם Capacitor",
+  "scripts": {
+    "www": "node copy-www.mjs",
+    "sync": "node copy-www.mjs && cap sync",
+    "assets": "capacitor-assets generate --iconBackgroundColor '#10223a' --iconBackgroundColorDark '#10223a' --splashBackgroundColor '#10223a' --splashBackgroundColorDark '#10223a'",
+    "android:debug": "node copy-www.mjs && cap sync android && cd android && ./gradlew assembleDebug",
+    "android:release": "node copy-www.mjs && cap sync android && cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/splash-screen": "^9.0.3",
+    "@capacitor/status-bar": "^9.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.1"
+  }
+}

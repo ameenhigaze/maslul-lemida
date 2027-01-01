@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">מסלול למידה</string>
+    <string name="title_activity_main">מסלול למידה</string>
+    <string name="package_name">io.github.ameenhigaze.maslul</string>
+    <string name="custom_url_scheme">io.github.ameenhigaze.maslul</string>
+</resources>

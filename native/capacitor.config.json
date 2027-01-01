@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.ameenhigaze.maslul",
+  "appName": "מסלול למידה",
+  "webDir": "www",
+  "backgroundColor": "#10223a",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never", "scheme": "Maslul" },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#10223a", "showSpinner": false, "launchFadeOutDuration": 200 }
+  }
+}
