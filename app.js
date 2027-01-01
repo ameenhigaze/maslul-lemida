@@ -16,18 +16,18 @@ const soft = p => { pend++; netUI(); let fin = false; const done = p.finally(() 
 const setDoc = (r, d, o) => soft(fsSetDoc(r, stamp(r, d), o)), updateDoc = (r, d) => soft(fsUpdateDoc(r, d)), deleteDoc = r => soft(fsDeleteDoc(r));
 const addDoc = (c, d) => { const r = doc(c); return setDoc(r, d).then(() => r); };
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b), commit = b.commit.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); b.commit = () => soft(commit()); return b; };
-import * as CFG from './firebase-config.js?v=202701011301';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011301';
-import { COURSES } from './courses.js?v=202701011301';
-import { FIGS } from './figs.js?v=202701011301';
-import { mountSims } from './sims.js?v=202701011301';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202701011301';
-import { PRACTICE } from './practice.js?v=202701011301';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011301';
-import { PREDICT } from './pneu/predict.js?v=202701011301';
-import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011301';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011301';
-import { openBoard, closeBoard, boardOpen, openSaved } from './board.js?v=202701011301';
+import * as CFG from './firebase-config.js?v=202701011315';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011315';
+import { COURSES } from './courses.js?v=202701011315';
+import { FIGS } from './figs.js?v=202701011315';
+import { mountSims } from './sims.js?v=202701011315';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202701011315';
+import { PRACTICE } from './practice.js?v=202701011315';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011315';
+import { PREDICT } from './pneu/predict.js?v=202701011315';
+import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011315';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011315';
+import { openBoard, closeBoard, boardOpen, openSaved } from './board.js?v=202701011315';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -223,7 +223,7 @@ function stopAll() { subsc.forEach(f => f()); subsc = []; S = blank(); }
 function band(crumbs, title, sub, figs, actions, dark, art) {
   const bp = head.parentElement, bg = art ? artBg(art) : '';
   bp.classList.remove('hero'); bp.classList.toggle('dark', !!dark || !!bg); bp.classList.toggle('art', !!bg); bp.style.cssText = bg;
-  head.innerHTML = `${crumbs.length ? `<nav class="crumb">${crumbs.map(([h, t]) => `<a href="#${h}">${esc(t)}</a>`).join('<span aria-hidden="true">›</span>')}</nav>` : ''}<h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}${figs?.length ? `<div class="figs">${figs.map(([v, l, hot]) => `<div class="fig${hot ? ' hot' : ''}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>` : ''}${actions ? `<div class="bar-actions">${actions}</div>` : ''}`;
+  head.innerHTML = `${crumbs.length ? `<nav class="crumb">${crumbs.map(([h, t]) => `<a href="#${h}">${esc(t)}</a>`).join('<span aria-hidden="true">›</span>')}</nav>` : ''}<h1 tabindex="-1">${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}${figs?.length ? `<div class="figs">${figs.map(([v, l, hot]) => `<div class="fig${hot ? ' hot' : ''}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>` : ''}${actions ? `<div class="bar-actions">${actions}</div>` : ''}`;
 }
 
 /* ---------- logged-out views ---------- */
@@ -504,7 +504,7 @@ function goalCard(c) {
   const w = classWeek(c), g = c.goal, d = 6 - new Date(now()).getDay();
   if (!g) return '';
   const p = Math.min(100, Math.round(w.n / g * 100));
-  return `<div class="card goalc" data-act="setGoal" data-id="${esc(c.id)}" role="button"><h3>🎯 יעד שבועי של ${esc(c.name)}${p >= 100 ? ' · הושג! 🎉' : ''}</h3><small>${w.n} מתוך ${g} שאלות נפתרו השבוע</small><div class="goal"><i style="width:${p}%"></i></div><small class="mute">${d ? `עוד ${d} ימים` : 'היום אחרון בשבוע'}</small></div>`;
+  return `<div class="card goalc" data-act="setGoal" data-id="${esc(c.id)}" role="button" tabindex="0"><h3>🎯 יעד שבועי של ${esc(c.name)}${p >= 100 ? ' · הושג! 🎉' : ''}</h3><small>${w.n} מתוך ${g} שאלות נפתרו השבוע</small><div class="goal"><i style="width:${p}%"></i></div><small class="mute">${d ? `עוד ${d} ימים` : 'היום אחרון בשבוע'}</small></div>`;
 }
 function vTeacherHome() {
   const pend = S.users.filter(u => u.status === 'pending'), toReview = subsOf(u => u.status !== 'reviewed'), nAns = pendingAnswers().length, h = helpList(), cls = [...S.classes].sort(byOrder);
@@ -779,11 +779,25 @@ function render() {
   if (!teacher) liveTick();
 }
 function sheetBusy() { return !sheet.hidden && sheet.contains(document.activeElement) && document.activeElement.matches('input,textarea,select'); }
-addEventListener('hashchange', () => { scrollTo(0, 0); render(); toCourses(); });
+addEventListener('hashchange', () => { scrollTo(0, 0); render(); toCourses();
+  // קורא מסך: אחרי מעבר עמוד, הפוקוס עובר לכותרת העמוד החדש (כדי שיוקרא שם העמוד)
+  if (sheet.hidden) setTimeout(() => { const h = document.querySelector('#head h1'); if (h && !document.activeElement?.closest?.('#app input,#app textarea')) h.focus({ preventScroll: true }); }, 0); });
+// Enter ורווח מפעילים גם אלמנטים שמתנהגים ככפתור (role=button)
+document.addEventListener('keydown', ev => { const t = ev.target; if ((ev.key === 'Enter' || ev.key === ' ') && t?.matches?.('[role=button][data-act]')) { ev.preventDefault(); t.click(); } });
 
 /* ---------- sheet ---------- */
-function openSheet(title, html) { setTimeout(() => liveTick(), 50); $('#stitle').textContent = title; sbody.innerHTML = html; mountSims(sbody); sheet.hidden = false; sbody.querySelector('input:not([type=password]),textarea,select')?.focus({ preventScroll: true }); }
-function closeSheet() { sheet.hidden = true; sbody.innerHTML = ''; render(); }
+// נגישות: זוכרים מאיזה כפתור נפתח החלון, ומחזירים אליו את הפוקוס כשהוא נסגר (גם אם המסך צויר מחדש).
+let sheetFrom = null;
+const actSel = el => el?.dataset?.act ? `[data-act="${CSS.escape(el.dataset.act)}"]${el.dataset.id != null ? `[data-id="${CSS.escape(el.dataset.id)}"]` : ''}` : null;
+function openSheet(title, html) { if (sheet.hidden) { const a = document.activeElement; sheetFrom = a && a !== document.body && !sheet.contains(a) ? { el: a, sel: actSel(a) } : null; }
+  setTimeout(() => { if (!sheet.hidden && !sheet.contains(document.activeElement)) $('#sheet .x')?.focus({ preventScroll: true }); }, 0);
+  setTimeout(() => liveTick(), 50); $('#stitle').textContent = title; sbody.innerHTML = html; mountSims(sbody); sheet.hidden = false; sbody.querySelector('input:not([type=password]),textarea,select')?.focus({ preventScroll: true }); }
+function closeSheet() { sheet.hidden = true; sbody.innerHTML = ''; render();
+  const f = sheetFrom; sheetFrom = null; if (!f) return; const el = f.el.isConnected ? f.el : f.sel && document.querySelector(f.sel); el?.focus({ preventScroll: true }); }
+// Tab נשאר בתוך החלון כשהוא פתוח
+document.addEventListener('keydown', ev => { if (ev.key !== 'Tab' || sheet.hidden) return; const f = [...sheet.querySelectorAll('button,a[href],input,textarea,select,[tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.offsetParent);
+  if (!f.length) return; const first = f[0], last = f[f.length - 1];
+  if (!sheet.contains(document.activeElement)) { ev.preventDefault(); first.focus(); } else if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); } else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); } });
 
 /* ---------- auth flows ---------- */
 const normUser = u => u.trim().toLowerCase();
@@ -1871,7 +1885,7 @@ function vExamS(ex) {
     const s = exState[ex.id] || (exState[ex.id] = { k: 0 }), k = Math.min(s.k, plan.length - 1), [c, i, vi] = plan[k], q = qInst(c, i, vi), left = plan.filter((_, j) => ans[j] == null || String(ans[j]).trim() === '').length;
     band([], ex.title, coTitle(c), [[`${k + 1}/${plan.length}`, 'שאלה'], [plan.length - left, 'נענו']], '', 1);
     return `<div class="extimer"><span>⏱️ נשאר</span><b id="exTimer" data-end="${exEnd(ex, r)}" data-id="${esc(ex.id)}">${mmss(exEnd(ex, r) - now())}</b></div>
-      <div class="prdots">${plan.map((p, j) => `<span class="${ans[j] != null && String(ans[j]).trim() !== '' ? 'ans' : ''}${j === k ? ' cur' : ''} l${PRACTICE[p[0]][p[1]].lvl}" data-act="exGo" data-id="${esc(ex.id)}" data-k="${j}" role="button">${j + 1}</span>`).join('')}</div>
+      <div class="prdots">${plan.map((p, j) => `<span class="${ans[j] != null && String(ans[j]).trim() !== '' ? 'ans' : ''}${j === k ? ' cur' : ''} l${PRACTICE[p[0]][p[1]].lvl}" data-act="exGo" data-id="${esc(ex.id)}" data-k="${j}" role="button" tabindex="0" aria-label="שאלה ${j + 1}${ans[j] != null && String(ans[j]).trim() !== '' ? ', נענתה' : ', לא נענתה'}"${j === k ? ' aria-current="step"' : ''}>${j + 1}</span>`).join('')}</div>
       <section class="card prq" data-q="${esc(c)}:${i}:${vi}"><div class="prhead"><span class="pill ${LVL[q.lvl][1]}">רמה: ${LVL[q.lvl][0]}</span><small class="mute">${esc(coTitle(c))} · ${EX_W[q.lvl]} נק'</small></div>
       <div class="q">${qh(q.q)}</div>${qfig(q)}${q.code ? `<pre class="code" dir="ltr">${esc(q.code)}</pre>` : ''}${exInput(q, k, ans[k], ex.id)}
       <div class="acts exnav">${k > 0 ? `<button class="btn ghost" data-act="exGo" data-id="${esc(ex.id)}" data-k="${k - 1}">→ הקודמת</button>` : ''}<span class="grow"></span>${k < plan.length - 1 ? `<button class="btn or" data-act="exGo" data-id="${esc(ex.id)}" data-k="${k + 1}">הבאה ←</button>` : ''}</div></section>
@@ -2297,7 +2311,7 @@ function revHtml(x, q, isText) {
 }
 let lcRedraw = null;
 /* ---------- הרצת C# בטלפון (csharp.js נטען רק בלחיצה הראשונה) ---------- */
-let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011301');
+let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011315');
 const isCs = (subject, code = '') => (subject || 'C#') === 'C#' || /Console\.\w+\s*\(/.test(code);
 // src: ה-id של תיבת הקוד (textarea) או של ה-pre שמציג קוד
 const runBox = src => `<div class="csrun" id="csr-${src}"><button type="button" class="btn ghost csbtn" data-act="csRun" data-id="${src}">▶ הרצה</button><div class="csin" hidden><label for="csi-${src}">קלט לתוכנית <small>(כל שורה היא Console.ReadLine אחד)</small></label><textarea id="csi-${src}" class="code" dir="ltr" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea></div><div class="csout" aria-live="polite"></div></div>`;
