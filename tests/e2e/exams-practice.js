@@ -25,7 +25,10 @@ const pass = async (P, co, p) => { await P.click(`[data-act=selfCheck][data-o="$
   });
 
   const qOf = dq => { const [c, i, vi] = dq.split(':'); const b = PR[c][+i], v = +vi ? b.vs[+vi - 1] : null; return { ...b, ...(v || {}), c, i: +i, vi: +vi }; };
-  const fillAns = async (P, q, ans, act) => { if (q.k === 'ch') await P.click(`.prq .opt >> nth=${ans}`); else { await P.fill('#prIn', String(ans)); if (act) await P.click(`.prq [data-act=${act}]`); } };
+  // אם המסך התרענן בדיוק בזמן ההקלדה, הטקסט נכנס לתיבה הישנה. מקלידים שוב עד שהתיבה שעל המסך מחזיקה את התשובה.
+  const fillAns = async (P, q, ans, act) => { if (q.k === 'ch') await P.click(`.prq .opt >> nth=${ans}`); else {
+    for (let t = 0; t < 6; t++) { await P.fill('#prIn', String(ans)); await P.waitForTimeout(120); if (await P.inputValue('#prIn') === String(ans)) break; }
+    if (act) await P.click(`.prq [data-act=${act}]`); } };
   await step('send "לולאת for" to both', async () => {
     await T.click('[data-act=tab][data-id=lessons]'); await T.click('[data-act=sendCourse][data-co=for]'); await T.click('[data-act=pickAll][data-id="1"]'); await T.click('[data-act=saveCourse]'); await T.waitForTimeout(800);
   });

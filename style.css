@@ -526,3 +526,22 @@ html[data-theme=dark]{color-scheme:dark;--deep:#2b4560;--bg:#0c1622;--card:#1422
 [data-theme=dark] pre.code,[data-theme=dark] textarea.code,[data-theme=dark] .tr-out{border:1px solid #2a4560}
 /* שרטוטים וסימולציות נשארים על רקע לבן, כמו דף, כדי שהקווים והצבעים שלהם ייראו נכון */
 [data-theme=dark] .lesson .cfig svg,[data-theme=dark] .cfig.qfig svg,[data-theme=dark] .sim svg{border-color:#2a4560}
+/* דוח חודשי */
+.mrep .mhead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-bottom:2px solid var(--or);padding-bottom:8px;margin-bottom:8px}
+.mrep .mhead h3{font-size:20px}.mrep .mlogo{font-size:12px;font-weight:700;color:var(--ord);white-space:nowrap}
+.mrep .mline{font-size:16px;margin:6px 0 10px}
+.mrep .mtiles{justify-content:flex-start;margin:4px 0 10px}
+.mrep .mtiles div{background:var(--soft)}
+.mrep .mnote{min-height:70px}
+.printonly{display:none}
+@media print{
+  html,html[data-theme=dark]{color-scheme:light;--deep:#10223a;--bg:#fff;--card:#fff;--ink:#10223a;--mute:#566a80;--line:#dbe6ee;--soft:#eef4f9;--ord:#c2410c;--ok:#16946a;--bad:#d9423a}
+  body{background:#fff}
+  .band,#tnav,.fab,#net,#toast,#sheet,.noprint,.tabbar,header.band{display:none!important}
+  main{padding:0!important}.wrap{max-width:none}
+  .tbody{margin-top:0!important}
+  .card{box-shadow:none}
+  .mrep{break-after:page;border:0;padding:0;margin:0 0 20px}
+  .mrep:last-child{break-after:auto}
+  .printonly{display:block}
+}

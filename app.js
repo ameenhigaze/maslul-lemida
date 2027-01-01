@@ -16,18 +16,18 @@ const soft = p => { pend++; netUI(); let fin = false; const done = p.finally(() 
 const setDoc = (r, d, o) => soft(fsSetDoc(r, stamp(r, d), o)), updateDoc = (r, d) => soft(fsUpdateDoc(r, d)), deleteDoc = r => soft(fsDeleteDoc(r));
 const addDoc = (c, d) => { const r = doc(c); return setDoc(r, d).then(() => r); };
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b), commit = b.commit.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); b.commit = () => soft(commit()); return b; };
-import * as CFG from './firebase-config.js?v=202701011233';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011233';
-import { COURSES } from './courses.js?v=202701011233';
-import { FIGS } from './figs.js?v=202701011233';
-import { mountSims } from './sims.js?v=202701011233';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202701011233';
-import { PRACTICE } from './practice.js?v=202701011233';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011233';
-import { PREDICT } from './pneu/predict.js?v=202701011233';
-import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011233';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011233';
-import { openBoard, closeBoard, boardOpen, openSaved } from './board.js?v=202701011233';
+import * as CFG from './firebase-config.js?v=202701011301';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011301';
+import { COURSES } from './courses.js?v=202701011301';
+import { FIGS } from './figs.js?v=202701011301';
+import { mountSims } from './sims.js?v=202701011301';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202701011301';
+import { PRACTICE } from './practice.js?v=202701011301';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011301';
+import { PREDICT } from './pneu/predict.js?v=202701011301';
+import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011301';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011301';
+import { openBoard, closeBoard, boardOpen, openSaved } from './board.js?v=202701011301';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -395,7 +395,7 @@ function vStudentHome() {
   }).join('');
   const max = Math.max(1, ...mates.map(x => x.points || 0));
   const myLs = [...S.lessons].sort((a, b) => (lessonStatus(a, uid).done - lessonStatus(b, uid).done) || (b.at ?? 0) - (a.at ?? 0));
-  return `${annCard()}${dueCard(uid)}${examCard(uid)}${reviewCard(uid)}${contCard(uid)}${homeNext(uid)}${improveCard(uid)}${streakCard(uid)}${myLs.length ? `<section class="sec" id="mycourses"><h2>הקורסים שלי</h2><div class="card">${myLs.map(l => { const x = lessonStatus(l, uid); return `<a class="row" href="#l-${esc(l.id)}">${courseArt(courseOf(l), 'art thumb')}<div class="grow"><b>${esc(l.title)}</b><br><small>${l.pages ? `קורס · ${l.pages.length} עמודים ו-${(l.qs || []).length} שאלות` : `הסבר${(l.qs || []).length ? ` ו-${l.qs.length} שאלות תרגול` : ''}`}</small></div><span class="pill ${x.cls}">${x.txt}</span></a>`; }).join('')}</div></section>` : ''}
+  return `${annCard()}${dueCard(uid)}${examCard(uid)}${reviewCard(uid)}${contCard(uid)}${homeNext(uid)}${improveCard(uid)}${streakCard(uid)}${myMonthCard(uid)}${myLs.length ? `<section class="sec" id="mycourses"><h2>הקורסים שלי</h2><div class="card">${myLs.map(l => { const x = lessonStatus(l, uid); return `<a class="row" href="#l-${esc(l.id)}">${courseArt(courseOf(l), 'art thumb')}<div class="grow"><b>${esc(l.title)}</b><br><small>${l.pages ? `קורס · ${l.pages.length} עמודים ו-${(l.qs || []).length} שאלות` : `הסבר${(l.qs || []).length ? ` ו-${l.qs.length} שאלות תרגול` : ''}`}</small></div><span class="pill ${x.cls}">${x.txt}</span></a>`; }).join('')}</div></section>` : ''}
     ${myExamsList(uid)}
     ${fresh.length ? `<section class="sec"><h2>משוב חדש</h2><div class="card">${fresh.map(subRowStudent).join('')}</div></section>` : ''}
     ${pend ? `<p class="note">${pend} הגשות ממתינות לבדיקת המורה. הנקודות יתעדכנו אחרי הבדיקה.</p>` : ''}
@@ -656,7 +656,7 @@ const teachersCard = () => { if (!isAdmin) return ''; const p = S.teachers.filte
 function vTGrades() {
   const cls = [...S.classes].sort(byOrder);
   heroBand('ציונים', 'מבחנים, תרגול וייצוא לאקסל', null, COURSES.find(x => x.id === 'arr'));
-  return `<div class="tbody">${cls.map(c => { const studs = classStudents(c.id), xs = classExams(c.id), sc = xs.flatMap(x => examRows(x).filter(w => w.sub).map(w => w.sub.score));
+  return `<div class="tbody"><a class="card wkc" href="#k-month"><div class="grow"><h3>📅 דוח חודשי</h3><small>סיכום החודש לכל כיתה, ודוח לכל תלמיד להדפסה או לשליחה להורים</small></div><span class="go">←</span></a>${cls.map(c => { const studs = classStudents(c.id), xs = classExams(c.id), sc = xs.flatMap(x => examRows(x).filter(w => w.sub).map(w => w.sub.score));
     let pok = 0, pn = 0; for (const l of S.lessons.filter(l => l.classId === c.id && PRACTICE[l.course])) for (const s of studs) { const r = runOf(l.id, s.id); PRACTICE[l.course].forEach((_, i) => { const x = r?.res?.['x' + i]; if (x) { pn++; if (x.ok) pok++; } }); }
     const sm = studs.map(s => simSum(simOf(s.id))).reduce((a, x) => ({ n: a.n + x.n, ok: a.ok + x.ok, all: a.all + x.all }), { n: 0, ok: 0, all: 0 });
     return `<div class="card"><h3>${esc(c.name)} <small class="mute">· ${studs.length} תלמידים</small></h3>
@@ -729,7 +729,7 @@ function vExercise(e) {
 }
 function vStudentCard(s) {
   const c = find('classes', s.classId), subs = subsOf(u => u.uid === s.id), studs = classStudents(s.classId), rank = studs.findIndex(x => x.id === s.id) + 1;
-  band([['home', 'ראשי'], ['c-' + s.classId, c?.name || 'כיתה']], s.name, '@' + s.username, [[s.points || 0, 'נקודות', 1], [(rank || '–') + '/' + studs.length, 'מקום'], [subs.length, 'הגשות'], ['🔥' + streakOf(s.id), 'ימים ברצף']], `<a class="btn ghost" href="#b-${esc(s.id)}">✍️ לוח משותף</a>${(S.sessions || []).some(x => x.id === s.id) ? `<button class="btn ghost" data-act="boardsSaved" data-id="${esc(s.id)}">🗂️ לוחות שמורים</button>` : ''}<button class="btn ghost" data-act="studentForm" data-id="${esc(s.id)}">עריכה</button>`);
+  band([['home', 'ראשי'], ['c-' + s.classId, c?.name || 'כיתה']], s.name, '@' + s.username, [[s.points || 0, 'נקודות', 1], [(rank || '–') + '/' + studs.length, 'מקום'], [subs.length, 'הגשות'], ['🔥' + streakOf(s.id), 'ימים ברצף']], `<a class="btn ghost" href="#b-${esc(s.id)}">✍️ לוח משותף</a><a class="btn ghost" href="#k-mrep-${esc(s.id)}-0">📅 דוח חודשי</a>${(S.sessions || []).some(x => x.id === s.id) ? `<button class="btn ghost" data-act="boardsSaved" data-id="${esc(s.id)}">🗂️ לוחות שמורים</button>` : ''}<button class="btn ghost" data-act="studentForm" data-id="${esc(s.id)}">עריכה</button>`);
   const pa = partAvg(subs), tags = {}; for (const u of subs) for (const g of u.errors || []) tags[g] = (tags[g] || 0) + 1;
   const tr = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 8), weak = pa.filter(x => x[1] != null).sort((a, b) => a[1] - b[1])[0];
   const st = classStages(s.classId).map(g => { const ex = stageEx(g.id), d = ex.filter(e => (bestScore(s.id, e.id) ?? 0) >= 60).length; return [g.title, ex.length ? d / ex.length * 100 : 0, `${d}/${ex.length}`]; });
@@ -742,8 +742,16 @@ function vStudentCard(s) {
 }
 
 /* ---------- router ---------- */
+// רענון מסך שמגיע באמצע לחיצה מחליף את הכפתור מתחת לאצבע, והלחיצה הולכת לאיבוד. מחכים שהלחיצה תסתיים.
+let pDown = 0, renderLater = false;
+addEventListener('pointerdown', () => { pDown = performance.now(); }, true);
+const pUp = () => { if (!pDown) return; pDown = 0; if (renderLater) setTimeout(() => { if (!pDown && renderLater) { renderLater = false; render(); } }, 80); };
+addEventListener('pointerup', pUp, true); addEventListener('pointercancel', pUp, true);
+document.addEventListener('focusout', ev => { if (ev.target.matches?.('textarea.mnote') && renderLater) setTimeout(() => { if (renderLater && !document.activeElement?.matches?.('textarea.mnote')) { renderLater = false; render(); } }, 0); });
 function render() {
   if (sheetBusy()) return;
+  if ((pDown && performance.now() - pDown < 3000) || document.activeElement?.matches?.('textarea.mnote')) { renderLater = true; return; }
+  renderLater = false;
   const h = decodeURIComponent(location.hash.slice(1)) || 'home', [k, ...rest] = h.split('-'), id = rest.join('-');
   let html;
   if (ready) syncBoard(k, id);
@@ -754,7 +762,7 @@ function render() {
   else if (teacher) {
     const m = { c: ['classes', vClass], e: ['exercises', vExercise], s: ['users', vStudentCard], r: ['subs', u => vFeedback(u, true)], n: ['lessons', vLessonT], t: ['exams', vExamT] }[k], item = m && find(m[0], id);
     const mco = k === 'm' && COURSES.find(c => c.id === id);
-    html = item ? m[1](item) : mco ? vTMaterial(mco) : k === 'k' && id === 'teachers' && isAdmin ? vTTeachers() : k === 'k' && id === 'cls' ? vTClasses() : k === 'k' && id === 'lib' ? vTLibrary() : k === 'k' && id === 'grades' ? vTGrades() : k === 'k' && id === 'live' ? vTLive() : k === 'k' && /^week\d*$/.test(id) ? vTWeek(+id.slice(4) || 0) : vTeacherHome();
+    html = item ? m[1](item) : mco ? vTMaterial(mco) : k === 'k' && id === 'teachers' && isAdmin ? vTTeachers() : k === 'k' && id === 'cls' ? vTClasses() : k === 'k' && id === 'lib' ? vTLibrary() : k === 'k' && id === 'grades' ? vTGrades() : k === 'k' && id === 'live' ? vTLive() : k === 'k' && /^week\d*$/.test(id) ? vTWeek(+id.slice(4) || 0) : k === 'k' && /^month\d*$/.test(id) ? vTMonth(+id.slice(5) || 0) : k === 'k' && /^mrep-[^-]+-\d+$/.test(id) ? vTMonthRep(id.split('-')[1], +id.split('-')[2]) : k === 'k' && /^mcls-[^-]+-\d+$/.test(id) ? vTMonthClass(id.split('-')[1], +id.split('-')[2]) : vTeacherHome();
   } else if (S.profile === undefined) { app.innerHTML = '<div class="card empty">טוען…</div>'; return; }
   else if (!S.profile || S.profile.status === 'rejected') html = vJoin();
   else if (S.profile.status === 'pending') html = vWaiting();
@@ -762,6 +770,7 @@ function render() {
   else if (k === 'f' && find('subs', id)) html = vFeedback(find('subs', id), false);
   else if (k === 't' && find('exams', id)) html = vExamS(find('exams', id));
   else if (k === 'l' && find('lessons', id)) { html = vLessonS(find('lessons', id)); markRead(find('lessons', id)); }
+  else if (k === 'm') html = vMyMonth(+id || 0);
   else html = vStudentHome();
   if (!teacher && S.profile?.status === 'approved' && k !== 't') html = (S.ses?.status === 'open' && k !== 'b' ? '<a class="bnr" href="#b">👩‍🏫 המורה פתח איתך לוח משותף. לחצו כדי להצטרף</a>' : '') + html + (k !== 'b' ? '<div class="fabsp"></div><button class="fab" data-act="needHelp">✋ צריך עזרה</button>' : '');
   const keep = app.querySelector('#prIn'), kv = keep && !keep.disabled ? keep.value : null, kf = keep && document.activeElement === keep;
@@ -861,8 +870,8 @@ let working = false; const tried = new Set();
 
 /* ---------- סיכום שבועי למורה ---------- */
 const dShort = t => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
-function weekRep(c, ws) {
-  const we = ws + 7 * DAY, pw = ws - 7 * DAY, inW = t => t >= ws && t < we, studs = classStudents(c.id);
+function weekRep(c, ws, we = ws + 7 * DAY, pw = ws - 7 * DAY) {
+  const inW = t => t >= ws && t < we, studs = classStudents(c.id);
   const rows = studs.map(s => {
     const ts = okTimes(s.id), cur = ts.filter(inW).length, last = ts.filter(t => t >= pw && t < ws).length;
     const days = [...activeDays(s.id)].filter(k => inW(new Date(k + 'T12:00').getTime())).length;
@@ -913,6 +922,107 @@ function vTWeek(back) {
     <div class="acts">${S.notify?.topic ? `<button class="btn or sm" data-act="weekSend" data-id="${ws}">📲 שליחה לטלפון</button>` : `<button class="btn ghost sm" data-act="settings">להפעלת התראות</button>`}<button class="btn ghost sm" data-act="weekCopy" data-id="${ws}">העתקה (לוואטסאפ)</button></div>
     <p class="mute"><small>בתחילת כל שבוע, בפעם הראשונה שפותחים את האפליקציה כמורה, הסיכום של השבוע שעבר נשלח לטלפון${S.notify?.topic ? '' : ' (אחרי שמפעילים התראות)'}.</small></p></div>`;
 }
+/* ---------- דוח חודשי: לכיתה, ולכל תלמיד (להדפסה, PDF, או שליחה להורים) ---------- */
+const monthOf = back => { const d = new Date(now()); d.setHours(0, 0, 0, 0); d.setDate(1); d.setMonth(d.getMonth() - back); const ms = d.getTime(); d.setMonth(d.getMonth() + 1); const me = d.getTime(); d.setMonth(d.getMonth() - 2); return { ms, me, pms: d.getTime() }; };
+const monthName = t => new Date(t).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
+const ymKey = t => { const d = new Date(t); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0'); };
+function stuMonth(uid, back) {
+  const { ms, me, pms } = monthOf(back), inM = t => t >= ms && t < me, inP = t => t >= pms && t < ms;
+  let ans = 0, ok = 0;
+  for (const r of S.runs) if (r.uid === uid) {
+    if (S.exams.some(x => x.id === r.lessonId)) continue; // במבחן אין משוב, הוא נספר בנפרד
+    for (const [k, v] of Object.entries(r.res || {})) if (/^[qcx]\d+$/.test(k) && v && typeof v === 'object' && inM(v.at || r.at || 0)) { ans++; if (v.ok) ok++; }
+    for (const x of [...(r.res?.rv || []), ...bnAns(r)]) if (inM(x.at || 0)) { ans++; if (x.ok) ok++; }
+  }
+  const ts = okTimes(uid), cur = ts.filter(inM).length, last = ts.filter(inP).length;
+  const dayList = [...activeDays(uid)].filter(k => inM(new Date(k + 'T12:00').getTime())).sort();
+  let best = 0, run = 0, prev = null; for (const k of dayList) { const t = new Date(k + 'T12:00').getTime(); run = prev && Math.round((t - prev) / DAY) <= (new Date(prev).getDay() === 5 ? 2 : 1) ? run + 1 : 1; best = Math.max(best, run); prev = t; }
+  const lastAt = l => Math.max(0, ...(l.qs || []).map((_, i) => runOf(l.id, uid)?.res?.['q' + i]?.at || 0));
+  const fin = S.lessons.filter(l => l.pages && (l.assigned || []).includes(uid) && lessonStatus(l, uid).done && inM(lastAt(l))).map(l => l.title);
+  const exams = S.exams.map(x => ({ t: x.title, u: runOf(x.id, uid)?.res?.sub })).filter(e => e.u && inM(e.u.at || 0)).map(e => ({ t: e.t, sc: e.u.score }));
+  const subs = S.subs.filter(u => u.uid === uid && inM(u.at || 0)), rev = subs.filter(u => u.status === 'reviewed' && typeof u.score === 'number');
+  const tags = {}; for (const u of rev) for (const g of u.errors || []) tags[g] = (tags[g] || 0) + 1;
+  return { ms, me, days: dayList.length, best, ans, ok, acc: ans ? Math.round(ok / ans * 100) : null, cur, last, d: cur - last, fin, exams, subs: subs.length, subAvg: avg(rev.map(u => u.score)), tags: Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 3) };
+}
+// משפט פתיחה חם ומדויק לפי הנתונים
+function monthLine(s, m) {
+  const f = fnm(s);
+  if (!m.days && !m.ans && !m.subs) return `${f} לא למד/ה באפליקציה החודש.`;
+  const parts = [`${f} למד/ה ${m.days} ${m.days === 1 ? 'יום' : 'ימים'} החודש`];
+  if (m.cur) parts.push(m.cur === 1 ? 'ענה/תה נכון על שאלה אחת' : `ענה/תה נכון על ${m.cur} שאלות`);
+  let t = parts.join(' ו') + '.';
+  if (m.last && m.d > 0) t += ` זה שיפור של ${m.d} לעומת החודש הקודם.`; else if (m.d < 0 && m.last) t += ` בחודש הקודם היו ${m.last}.`;
+  if (m.fin.length) t += ` סיים/ה ${m.fin.length === 1 ? 'קורס אחד' : m.fin.length + ' קורסים'}.`;
+  return t;
+}
+function monthText(s, m, note) {
+  const L = [`דוח חודשי · ${s.name} · ${monthName(m.ms)}`, '', monthLine(s, m), '',
+    `📅 ימי למידה: ${m.days}${m.best > 1 ? ` (רצף הכי ארוך: ${m.best})` : ''}`, `✅ תשובות נכונות: ${m.cur} (${sgn(m.d)} מהחודש הקודם)`];
+  if (m.acc != null) L.push(`🎯 דיוק בתרגול: ${m.acc}% (${m.ok} מתוך ${m.ans})`);
+  if (m.fin.length) L.push(`🏁 קורסים שהושלמו: ${m.fin.join(', ')}`);
+  for (const e of m.exams) L.push(`📝 ${e.t}: ${e.sc}`);
+  if (m.subAvg != null) L.push(`📤 תרגילים פתוחים: ${m.subs}, ציון ממוצע ${m.subAvg}`);
+  if (m.tags.length) L.push(`🔎 כדאי לחזק: ${m.tags.map(x => x[0]).join(', ')}`);
+  if (note) L.push('', `הערת המורה: ${note}`);
+  return L.join('\n');
+}
+function monthCardHtml(s, m, note, teacherView, c) {
+  const tiles = [[m.days, 'ימי למידה'], [m.cur, 'תשובות נכונות'], [sgnH(m.d), 'מהחודש הקודם', m.d >= 0 ? 'up' : 'dn'], [m.acc != null ? m.acc + '%' : '–', 'דיוק בתרגול'], [m.best || 0, 'רצף הכי ארוך']];
+  return `<section class="card mrep"><div class="mhead"><div><h3>${esc(s.name)}</h3><small class="mute">${esc(c?.name || '')} · ${esc(monthName(m.ms))}</small></div><span class="mlogo">מסלול למידה</span></div>
+    <p class="mline">${esc(monthLine(s, m))}</p>
+    <div class="celstats mtiles">${tiles.map(([v, l, cl]) => `<div><b class="${cl || ''}">${v}</b><small>${l}</small></div>`).join('')}</div>
+    ${m.fin.length ? `<p class="wl">🏁 <b>קורסים שהושלמו:</b> ${m.fin.map(esc).join(' · ')}</p>` : ''}
+    ${m.exams.length ? `<p class="wl">📝 <b>מבחנים:</b> ${m.exams.map(e => `${esc(e.t)} <b>${e.sc}</b>`).join(' · ')}</p>` : ''}
+    ${m.subAvg != null ? `<p class="wl">📤 <b>תרגילים פתוחים:</b> ${m.subs}, ציון ממוצע <b>${m.subAvg}</b></p>` : m.subs ? `<p class="wl">📤 <b>תרגילים פתוחים:</b> ${m.subs} (ממתינים לבדיקה)</p>` : ''}
+    ${m.tags.length ? `<p class="wl">🔎 <b>כדאי לחזק:</b> ${m.tags.map(x => esc(x[0])).join(' · ')}</p>` : ''}
+    ${teacherView ? `<label for="mn-${esc(s.id)}" class="noprint">הערה של המורה <small>(תופיע בדוח ובהעתקה)</small></label><textarea id="mn-${esc(s.id)}" class="mnote noprint" data-uid="${esc(s.id)}" data-ym="${ymKey(m.ms)}" maxlength="600" placeholder="למשל: התקדמות יפה בלולאות. כדאי לתרגל עוד מערכים.">${esc(note || '')}</textarea>${note ? `<p class="wl printonly"><b>הערת המורה:</b> ${esc(note)}</p>` : ''}` : note ? `<p class="wl"><b>הערת המורה:</b> ${esc(note)}</p>` : ''}
+  </section>`;
+}
+const mNote = (uid, ms) => S.notes['mrep_' + uid + '_' + ymKey(ms)]?.t || '';
+const monthNav = (base, back) => `<div class="acts noprint" style="justify-content:space-between;margin:14px 0 4px"><a class="btn ghost sm" href="#${base}${back + 1}">→ חודש קודם</a>${back ? `<a class="btn ghost sm" href="#${base}${back > 1 ? back - 1 : 0}">חודש הבא ←</a>` : ''}</div>`;
+function vTMonth(back) {
+  const { ms, me, pms } = monthOf(back), reps = [...S.classes].sort(byOrder).map(c => weekRep(c, ms, me, pms)).filter(r => r.all);
+  heroBand('דוח חודשי', `${monthName(ms)}${back ? '' : ' (עד עכשיו)'}`, null, COURSES.find(x => x.id === 'e-power'));
+  const card = r => `<div class="card"><h3>${esc(r.c.name)}</h3>
+    <div class="celstats" style="justify-content:flex-start;margin:4px 0 10px"><div><b>${r.active}/${r.all}</b><small>למדו</small></div><div><b>${r.cur}</b><small>תשובות נכונות</small></div><div><b class="${r.cur >= r.last ? 'up' : 'dn'}">${sgnH(r.cur - r.last)}</b><small>מהחודש הקודם</small></div></div>
+    ${r.top.length ? `<p class="wl">📈 <b>משתפרים:</b> ${r.top.map(x => `${esc(fnm(x.s))} ${sgnH(x.d)}`).join(' · ')}</p>` : ''}
+    ${r.exams.map(e => `<p class="wl">📝 <b>${esc(e.x.title)}:</b> ממוצע ${avg(e.sc)} · ${e.sc.length} הגישו</p>`).join('')}
+    ${r.idle.length ? `<p class="wl">💤 <b>לא למדו כל החודש (${r.idle.length}):</b> ${r.idle.map(x => esc(fnm(x.s))).join(' · ')}</p>` : ''}
+    <div class="acts"><a class="btn or sm" href="#k-mcls-${esc(r.c.id)}-${back}">📄 דוחות התלמידים (להדפסה)</a></div>
+    <details class="more"><summary>דוח לכל תלמיד</summary>${[...r.rows].sort((a, b) => b.cur - a.cur).map(x => `<a class="row" href="#k-mrep-${esc(x.s.id)}-${back}"><div class="grow"><b>${esc(x.s.name)}</b><br><small>${x.days} ימי למידה · ${x.cur} נכונות</small></div><span class="pill ${x.d > 0 ? 'ok' : x.cur ? 'mid' : 'wait'}">${sgnH(x.d)}</span></a>`).join('')}</details></div>`;
+  return `<div class="tbody">${monthNav('k-month', back)}${reps.map(card).join('') || '<div class="card empty">אין עדיין תלמידים.</div>'}
+    <p class="mute"><small>בתחילת כל חודש, בפעם הראשונה שפותחים את האפליקציה כמורה, סיכום החודש שעבר נשלח לטלפון${S.notify?.topic ? '' : ' (אחרי שמפעילים התראות)'}.</small></p></div>`;
+}
+function vTMonthRep(uid, back) {
+  const s = find('users', uid); if (!s) return vTeacherHome(); const c = find('classes', s.classId), m = stuMonth(uid, back);
+  band([['home', 'ראשי'], ['k-month' + (back || ''), 'דוח חודשי'], ['s-' + uid, s.name]], 'דוח חודשי', `${s.name} · ${monthName(m.ms)}`);
+  return `<div class="tbody">${monthNav(`k-mrep-${uid}-`, back)}${monthCardHtml(s, m, mNote(uid, m.ms), true, c)}
+    <div class="acts noprint"><button class="btn or sm" data-act="mPrint">🖨️ הדפסה / PDF</button><button class="btn ghost sm" data-act="mCopy" data-id="${esc(uid)}" data-b="${back}">העתקה (לוואטסאפ להורים)</button></div></div>`;
+}
+function vTMonthClass(cid, back) {
+  const c = find('classes', cid); if (!c) return vTeacherHome(); const { ms } = monthOf(back), studs = classStudents(cid);
+  band([['home', 'ראשי'], ['k-month' + (back || ''), 'דוח חודשי']], 'דוחות חודשיים · ' + c.name, monthName(ms));
+  return `<div class="tbody">${monthNav(`k-mcls-${cid}-`, back)}<div class="acts noprint"><button class="btn or sm" data-act="mPrint">🖨️ הדפסת כל הדוחות / PDF</button></div><p class="mute noprint"><small>כל דוח מודפס בעמוד נפרד. אפשר לכתוב הערה לכל תלמיד, והיא נשמרת.</small></p>
+    ${studs.map(s => monthCardHtml(s, stuMonth(s.id, back), mNote(s.id, ms), true, c)).join('') || '<div class="card empty">אין תלמידים בכיתה.</div>'}</div>`;
+}
+function vMyMonth(back) {
+  const uid = auth.currentUser.uid, p = S.profile, m = stuMonth(uid, back);
+  band([['home', 'המסלול שלי']], 'החודש שלי', monthName(m.ms) + (back ? '' : ' (עד עכשיו)'));
+  return `<div class="tbody">${monthNav('m-', back)}${monthCardHtml({ ...p, id: uid }, m, '', false, S.myClass)}</div>`;
+}
+function myMonthCard(uid) { const m = stuMonth(uid, 0); if (!m.days && !m.ans) return '';
+  return `<a class="card wkc" href="#m-0"><div class="grow"><h3>📅 החודש שלי</h3><small>${m.days} ימי למידה · ${m.cur} תשובות נכונות${m.acc != null ? ` · דיוק ${m.acc}%` : ''}</small></div><span class="go">←</span></a>`; }
+let noteT = null;
+document.addEventListener('input', ev => { const t = ev.target; if (!t.matches?.('textarea.mnote')) return; clearTimeout(noteT); const uid = t.dataset.uid, ym = t.dataset.ym, v = t.value.trim().slice(0, 600);
+  noteT = setTimeout(() => { const id = 'mrep_' + uid + '_' + ym; S.notes[id] = { ...(S.notes[id] || {}), t: v }; setDoc(doc(db, 'notes', id), { t: v, at: now() }, { merge: true }).catch(err => console.warn('month note', err)); }, 600); });
+async function monthlyPush() {
+  if (!S.notify?.topic || !S.got.runs || !S.got.lessons || !S.got.subs || !S.got.users || monthlyPush.done) return;
+  const { ms, me, pms } = monthOf(1); if ((S.notify.monthSent || 0) >= ms) return;
+  monthlyPush.done = true; const reps = [...S.classes].sort(byOrder).map(c => weekRep(c, ms, me, pms)).filter(r => r.all); if (!reps.length) return;
+  const L = [`דוח חודשי · ${monthName(ms)}`]; for (const r of reps) { L.push('', `${r.c.name}: ${r.active}/${r.all} תלמידים למדו · ${r.cur} תשובות נכונות (${sgn(r.cur - r.last)} מהחודש הקודם)`); if (r.top.length) L.push('📈 משתפרים: ' + r.top.map(x => `${fnm(x.s)} ${sgn(x.d)}`).join(', ')); if (r.idle.length) L.push(`💤 לא למדו כל החודש: ${r.idle.length}`); }
+  L.push('', 'הדוחות לכל תלמיד (להדפסה או להורים) נמצאים באפליקציה: ציונים ← דוח חודשי.');
+  try { await setDoc(doc(db, 'config', notifyId()), { monthSent: ms }, { merge: true }); S.notify.monthSent = ms; await ntfy(S.notify.topic, 'דוח חודשי – מסלול למידה', L.join('\n')); } catch (err) { console.warn('monthly', err); }
+}
 async function weeklyPush() {
   if (!S.notify?.topic || !S.got.runs || !S.got.lessons || !S.got.subs || !S.got.users || weeklyPush.done) return;
   const ws = sunOf(now()), prev = ws - 7 * DAY; if ((S.notify.weekSent || 0) >= prev) return;
@@ -935,7 +1045,7 @@ async function teacherWork() {
     for (const uid of touched) await recalcPoints(uid);
     if (S.got.runs && S.got.lessons && S.got.users) for (const s of S.users.filter(u => u.status === 'approved' && (u.cpts || 0) !== lessonPtsOf(u.id))) { try { await recalcPoints(s.id); } catch (err) { console.warn('points', err); } }
   } finally { working = false; }
-  weeklyPush();
+  weeklyPush(); monthlyPush();
 }
 
 /* ---------- actions ---------- */
@@ -963,6 +1073,10 @@ const A = {
     try { await updateDoc(doc(db, 'classes', cid), { star: x ? { uid, name: x.s.name.split(' ')[0], d: x.d, wk: sunOf(now()) } : null }); if (c) c.star = x ? { uid, name: x.s.name.split(' ')[0], d: x.d, wk: sunOf(now()) } : null; render(); toast(x ? `פורסם: ${x.s.name.split(' ')[0]} הכי משתפר השבוע 🎉` : 'הפרסום בוטל'); } catch (err) { toast('השמירה נכשלה: ' + (err.code || err.message)); } },
   async weekSend(ws) { try { await ntfy(S.notify.topic, 'סיכום שבועי – מסלול למידה', weekText(+ws)); toast('נשלח לטלפון'); } catch { toast('השליחה נכשלה'); } },
   weekCopy(ws) { copy(weekText(+ws)); },
+  mPrint() { document.activeElement?.blur();
+    for (const t of document.querySelectorAll('textarea.mnote')) { let p = t.nextElementSibling; if (!p?.classList.contains('printonly')) { p = document.createElement('p'); p.className = 'wl printonly'; t.after(p); } const v = t.value.trim(); p.innerHTML = v ? `<b>הערת המורה:</b> ${esc(v)}` : ''; }
+    setTimeout(() => print(), 50); },
+  mCopy(uid, b) { const s = find('users', uid), back = +b.dataset.b, m = stuMonth(uid, back); copy(monthText(s, m, document.getElementById('mn-' + uid)?.value.trim() || mNote(uid, m.ms))); },
   async saveGoal() { const cid = $('#g-c').value, g = +$('#g-n').value; try { await updateDoc(doc(db, 'classes', cid), { goal: g }); closeSheet(); toast(g ? `היעד נשמר: ${g} שאלות השבוע` : 'היעד בוטל'); } catch (err) { setStatus('השמירה נכשלה: ' + (err.code || err.message)); } },
   libSend(_, b) { const cls = [...S.classes].sort(byOrder), co = b.dataset.co; if (!cls.length) { toast('קודם צריך ליצור כיתה'); return; }
     if (cls.length === 1) return A.sendCourse(cls[0].id, { dataset: { co } });
@@ -2183,7 +2297,7 @@ function revHtml(x, q, isText) {
 }
 let lcRedraw = null;
 /* ---------- הרצת C# בטלפון (csharp.js נטען רק בלחיצה הראשונה) ---------- */
-let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011233');
+let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011301');
 const isCs = (subject, code = '') => (subject || 'C#') === 'C#' || /Console\.\w+\s*\(/.test(code);
 // src: ה-id של תיבת הקוד (textarea) או של ה-pre שמציג קוד
 const runBox = src => `<div class="csrun" id="csr-${src}"><button type="button" class="btn ghost csbtn" data-act="csRun" data-id="${src}">▶ הרצה</button><div class="csin" hidden><label for="csi-${src}">קלט לתוכנית <small>(כל שורה היא Console.ReadLine אחד)</small></label><textarea id="csi-${src}" class="code" dir="ltr" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea></div><div class="csout" aria-live="polite"></div></div>`;
