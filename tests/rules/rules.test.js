@@ -57,6 +57,18 @@ const big = n => 'x'.repeat(n);
   await t('student cannot write into another student chat', () => assertFails(setDoc(doc(db('s2'), 'sessions/s1/msgs/m2'), { by: 's2', t: 'x' })));
   await t('student writes own chat', () => assertSucceeds(setDoc(doc(db('s1'), 'sessions/s1/msgs/m3'), { by: 's1', t: 'hi' })));
   await t('chat message over 500 chars blocked', () => assertFails(setDoc(doc(db('s1'), 'sessions/s1/msgs/m4'), { by: 's1', t: big(600) })));
+  { const jpg = 'data:image/jpeg;base64,' + 'A'.repeat(300000);
+    await t('student saves own board image', () => assertSucceeds(setDoc(doc(db('s1'), 'sessions/s1/saved/b1'), { by: 's1', at: 1, img: jpg, title: 'לוח' })));
+    await t('teacher saves the student board image', () => assertSucceeds(setDoc(doc(db('admin'), 'sessions/s1/saved/b2'), { by: 'admin', at: 2, img: jpg, title: 'לוח' })));
+    await t('teacher reads saved boards of own student', () => assertSucceeds(getDocs(collection(db('admin'), 'sessions/s1/saved'))));
+    await t('other teacher cannot read saved boards', () => assertFails(getDocs(collection(db('t2'), 'sessions/s1/saved'))));
+    await t('classmate cannot read saved boards', () => assertFails(getDocs(collection(db('s2'), 'sessions/s1/saved'))));
+    await t('classmate cannot save into another board', () => assertFails(setDoc(doc(db('s2'), 'sessions/s1/saved/b3'), { by: 's2', at: 1, img: jpg })));
+    await t('saved board must be signed by the writer', () => assertFails(setDoc(doc(db('s1'), 'sessions/s1/saved/b4'), { by: 'admin', at: 1, img: jpg })));
+    await t('saved board image over the size limit blocked', () => assertFails(setDoc(doc(db('s1'), 'sessions/s1/saved/b5'), { by: 's1', at: 1, img: 'data:image/jpeg;base64,' + 'A'.repeat(460000) })));
+    await t('saved board must be a jpeg image', () => assertFails(setDoc(doc(db('s1'), 'sessions/s1/saved/b6'), { by: 's1', at: 1, img: '<script>' + 'A'.repeat(100) })));
+    await t('classmate cannot delete saved board', () => assertFails(deleteDoc(doc(db('s2'), 'sessions/s1/saved/b1'))));
+    await t('student deletes own saved board', () => assertSucceeds(deleteDoc(doc(db('s1'), 'sessions/s1/saved/b1')))); }
   await t('board stroke with huge point list blocked', () => assertFails(setDoc(doc(db('s1'), 'sessions/s1/strokes/x'), { by: 's1', pts: Array(5000).fill(1) })));
   // --- תלמיד מול סודות המורה
   await t('student cannot read answer keys', () => assertFails(getDoc(doc(db('s1'), 'keys/k1'))));

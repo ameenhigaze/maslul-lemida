@@ -446,3 +446,16 @@ body:has(.fab) #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 #net{position:sticky;top:0;z-index:30;padding:9px 14px;font-size:14px;line-height:1.45;text-align:center}
 #net.off{background:#3b3f46;color:#fff}
 #net.sync{background:#fff3cd;color:#5c4300}
+/* לוחות שמורים */
+.b-save{padding-top:0}
+.b-panel{margin:0 12px 12px;background:#fff;border:1px solid #d6e1ec;border-radius:14px;padding:10px 12px}
+.b-ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.b-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.b-card{margin:0;background:#fff;border:1px solid #d6e1ec;border-radius:12px;overflow:hidden}
+.b-open{display:block;width:100%;padding:0;border:0;background:#fff;cursor:pointer}
+.b-card img{display:block;width:100%;aspect-ratio:1000/1300;object-fit:cover}
+.b-card figcaption{padding:6px 8px;font-size:13px;line-height:1.35}.b-card figcaption b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.b-card small{color:#5b6b7b}
+#bsaved,.b-view{position:fixed;inset:0;z-index:25;background:#f2f6fa;overflow:auto;-webkit-overflow-scrolling:touch}
+.b-view{z-index:26}
+#bsaved .b-sbox{padding:12px}
+.b-vimg{padding:12px}.b-vimg img{display:block;width:100%;max-width:700px;margin:0 auto;border-radius:10px;box-shadow:0 2px 10px #0002;background:#fff}

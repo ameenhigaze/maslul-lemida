@@ -12,18 +12,18 @@ const soft = p => { pend++; netUI(); let fin = false; const done = p.finally(() 
 const setDoc = (r, d, o) => soft(fsSetDoc(r, stamp(r, d), o)), updateDoc = (r, d) => soft(fsUpdateDoc(r, d)), deleteDoc = r => soft(fsDeleteDoc(r));
 const addDoc = (c, d) => { const r = doc(c); return setDoc(r, d).then(() => r); };
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b), commit = b.commit.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); b.commit = () => soft(commit()); return b; };
-import * as CFG from './firebase-config.js?v=202701011058';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011058';
-import { COURSES } from './courses.js?v=202701011058';
-import { FIGS } from './figs.js?v=202701011058';
-import { mountSims } from './sims.js?v=202701011058';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202701011058';
-import { PRACTICE } from './practice.js?v=202701011058';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011058';
-import { PREDICT } from './pneu/predict.js?v=202701011058';
-import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011058';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011058';
-import { openBoard, closeBoard, boardOpen } from './board.js?v=202701011058';
+import * as CFG from './firebase-config.js?v=202701011110';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011110';
+import { COURSES } from './courses.js?v=202701011110';
+import { FIGS } from './figs.js?v=202701011110';
+import { mountSims } from './sims.js?v=202701011110';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202701011110';
+import { PRACTICE } from './practice.js?v=202701011110';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011110';
+import { PREDICT } from './pneu/predict.js?v=202701011110';
+import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011110';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011110';
+import { openBoard, closeBoard, boardOpen, openSaved } from './board.js?v=202701011110';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -377,7 +377,7 @@ function contCard(uid) {
 }
 function vStudentHome() {
   const p = S.profile, { uid, mates, rank, solved } = myStats();
-  band([], 'שלום ' + p.name.split(' ')[0], S.myClass?.name || '', [[myPoints(), 'נקודות', 1], [(rank || '–') + '/' + mates.length, 'מקום בכיתה'], [solved, 'תרגולים נפתרו'], ['🔥' + streakOf(uid), 'ימים ברצף']], '<button class="btn ghost sm" data-act="account">⚙️ החשבון</button>', 1, courseOf(nextLesson(uid)[0]));
+  band([], 'שלום ' + p.name.split(' ')[0], S.myClass?.name || '', [[myPoints(), 'נקודות', 1], [(rank || '–') + '/' + mates.length, 'מקום בכיתה'], [solved, 'תרגולים נפתרו'], ['🔥' + streakOf(uid), 'ימים ברצף']], '<button class="btn ghost sm" data-act="account">⚙️ החשבון</button>' + (S.ses ? ' <button class="btn ghost sm" data-act="boardsSaved">🗂️ הלוחות שלי</button>' : ''), 1, courseOf(nextLesson(uid)[0]));
   const stages = S.stages.filter(s => s.classId === p.classId && stageFor(s, uid)).sort(byOrder);
   const fresh = subsOf(u => u.status === 'reviewed' && Date.now() - (u.reviewedAt || 0) < 4 * 864e5).slice(0, 3);
   const pend = subsOf(u => u.status !== 'reviewed').length;
@@ -612,7 +612,7 @@ async function saveOv(cid, ov) {
 async function delAll(refs) { for (let i = 0; i < refs.length; i += 400) { const bt = fsWriteBatch(db); refs.slice(i, i + 400).forEach(r => bt.delete(r)); await bt.commit(); } }
 const refsOf = async q => (await getDocs(q)).docs.map(d => d.ref);
 async function wipeBoard(uid) { const sref = doc(db, 'sessions', uid);
-  for (const sc of ['strokes', 'msgs']) await delAll(await refsOf(collection(sref, sc)).catch(() => []));
+  for (const sc of ['strokes', 'msgs', 'saved']) await delAll(await refsOf(collection(sref, sc)).catch(() => []));
   await deleteDoc(sref).catch(() => {}); }
 // כל מה שקשור לתלמיד. byTeacher: המורה מוחק תלמיד מהכיתה שלו.
 async function wipeStudent(uid, byTeacher) {
@@ -725,7 +725,7 @@ function vExercise(e) {
 }
 function vStudentCard(s) {
   const c = find('classes', s.classId), subs = subsOf(u => u.uid === s.id), studs = classStudents(s.classId), rank = studs.findIndex(x => x.id === s.id) + 1;
-  band([['home', 'ראשי'], ['c-' + s.classId, c?.name || 'כיתה']], s.name, '@' + s.username, [[s.points || 0, 'נקודות', 1], [(rank || '–') + '/' + studs.length, 'מקום'], [subs.length, 'הגשות'], ['🔥' + streakOf(s.id), 'ימים ברצף']], `<a class="btn ghost" href="#b-${esc(s.id)}">✍️ לוח משותף</a><button class="btn ghost" data-act="studentForm" data-id="${esc(s.id)}">עריכה</button>`);
+  band([['home', 'ראשי'], ['c-' + s.classId, c?.name || 'כיתה']], s.name, '@' + s.username, [[s.points || 0, 'נקודות', 1], [(rank || '–') + '/' + studs.length, 'מקום'], [subs.length, 'הגשות'], ['🔥' + streakOf(s.id), 'ימים ברצף']], `<a class="btn ghost" href="#b-${esc(s.id)}">✍️ לוח משותף</a>${(S.sessions || []).some(x => x.id === s.id) ? `<button class="btn ghost" data-act="boardsSaved" data-id="${esc(s.id)}">🗂️ לוחות שמורים</button>` : ''}<button class="btn ghost" data-act="studentForm" data-id="${esc(s.id)}">עריכה</button>`);
   const pa = partAvg(subs), tags = {}; for (const u of subs) for (const g of u.errors || []) tags[g] = (tags[g] || 0) + 1;
   const tr = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 8), weak = pa.filter(x => x[1] != null).sort((a, b) => a[1] - b[1])[0];
   const st = classStages(s.classId).map(g => { const ex = stageEx(g.id), d = ex.filter(e => (bestScore(s.id, e.id) ?? 0) >= 60).length; return [g.title, ex.length ? d / ex.length * 100 : 0, `${d}/${ex.length}`]; });
@@ -1311,6 +1311,8 @@ const A = {
       catch (err) { b.disabled = false; setStatus('השליחה נכשלה. בדקו את החיבור ונסו שוב.'); } };
     draw();
   },
+  boardsSaved(sid) { const st = teacher ? find('users', sid) : null; if (teacher && !st) return;
+    openSaved({ db, sid: teacher ? sid : auth.currentUser.uid, me: auth.currentUser.uid, toast, other: teacher ? st.name.split(' ')[0] : 'המורה', title: teacher ? 'לוחות שמורים · ' + st.name : 'הלוחות השמורים שלי' }); },
   settings() {
     const t = S.notify?.topic; if (!rulesText) fetch('firestore.rules', { cache: 'no-store' }).then(r => r.text()).then(x => { rulesText = x; }).catch(() => {});
     openSheet('הגדרות', `<section class="card"><b>החשבון שלי</b><p class="mute" style="margin:6px 0 8px">${esc((isAdmin ? teacherInfo?.name : myT?.name) || '')} · <span dir="ltr">@${esc(auth.currentUser.email.split('@')[0])}</span></p>
@@ -2176,7 +2178,7 @@ function revHtml(x, q, isText) {
 }
 let lcRedraw = null;
 /* ---------- הרצת C# בטלפון (csharp.js נטען רק בלחיצה הראשונה) ---------- */
-let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011058');
+let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011110');
 const isCs = (subject, code = '') => (subject || 'C#') === 'C#' || /Console\.\w+\s*\(/.test(code);
 // src: ה-id של תיבת הקוד (textarea) או של ה-pre שמציג קוד
 const runBox = src => `<div class="csrun" id="csr-${src}"><button type="button" class="btn ghost csbtn" data-act="csRun" data-id="${src}">▶ הרצה</button><div class="csin" hidden><label for="csi-${src}">קלט לתוכנית <small>(כל שורה היא Console.ReadLine אחד)</small></label><textarea id="csi-${src}" class="code" dir="ltr" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea></div><div class="csout" aria-live="polite"></div></div>`;

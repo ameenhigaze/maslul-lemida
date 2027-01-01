@@ -143,6 +143,13 @@ service cloud.firestore {
         allow create: if inSession(sid) && request.resource.data.by == request.auth.uid
           && request.resource.data.pts is list && request.resource.data.pts.size() <= 4000;
       }
+      // לוחות שמורים: תמונה של הלוח (JPEG), עד ~400KB
+      match /saved/{id} {
+        allow read, delete: if inSession(sid);
+        allow create: if inSession(sid) && request.resource.data.by == request.auth.uid
+          && request.resource.data.img is string && request.resource.data.img.size() <= 450000
+          && request.resource.data.img.matches('data:image/jpeg;base64,.*') && short(request.resource.data, 'title', 100);
+      }
       match /msgs/{id} {
         allow read, delete: if inSession(sid);
         allow create: if inSession(sid) && request.resource.data.by == request.auth.uid && short(request.resource.data, 't', 500);
