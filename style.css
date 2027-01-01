@@ -429,3 +429,8 @@ body:has(.fab) #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 #mycourses{scroll-margin-top:12px}
 .card.danger{border:1.5px solid var(--bad)}
 .consent{display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:14px;margin:12px 0 0;line-height:1.5}.consent input{width:20px;height:20px;flex:none;margin:1px 0 0}
+.qc{display:flex;gap:6px;margin:4px 0 8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}.qc .qcb{flex:none;white-space:nowrap}
+.qcb{border:1px solid #cfdceb;background:#f3f7fb;border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;color:inherit;cursor:pointer;text-align:start}
+.qcb.mine{background:#fff7e6;border-color:#f5c16c}.qcb.save{background:none;border-style:dashed;color:#5b6b7e}
+.duecard{border-inline-start:4px solid #f59e0b}.anncard{border-inline-start:4px solid #4fb3e8;background:#f0f8ff}
+.check.grp{background:#eef6ff;border-radius:12px;padding:10px;margin:10px 0 0}
