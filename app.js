@@ -5,18 +5,18 @@ const OWNED = new Set(['classes', 'stages', 'exercises', 'lessons', 'keys', 'not
 const stamp = (r, d) => teacher && d && typeof d === 'object' && OWNED.has(r.type === 'collection' ? r.id : r.parent?.id) ? { ...d, owner: auth.currentUser.uid } : d;
 const setDoc = (r, d, o) => fsSetDoc(r, stamp(r, d), o), addDoc = (r, d) => fsAddDoc(r, stamp(r, d));
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); return b; };
-import * as CFG from './firebase-config.js?v=202701010823';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701010823';
-import { COURSES } from './courses.js?v=202701010823';
-import { FIGS } from './figs.js?v=202701010823';
-import { mountSims } from './sims.js?v=202701010823';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202701010823';
-import { PRACTICE } from './practice.js?v=202701010823';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701010823';
-import { PREDICT } from './pneu/predict.js?v=202701010823';
-import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701010823';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701010823';
-import { openBoard, closeBoard, boardOpen } from './board.js?v=202701010823';
+import * as CFG from './firebase-config.js?v=202701010934';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701010934';
+import { COURSES } from './courses.js?v=202701010934';
+import { FIGS } from './figs.js?v=202701010934';
+import { mountSims } from './sims.js?v=202701010934';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202701010934';
+import { PRACTICE } from './practice.js?v=202701010934';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701010934';
+import { PREDICT } from './pneu/predict.js?v=202701010934';
+import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701010934';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701010934';
+import { openBoard, closeBoard, boardOpen } from './board.js?v=202701010934';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
