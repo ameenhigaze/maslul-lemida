@@ -1,5 +1,5 @@
 // משוב AI דרך Firebase AI Logic (Gemini). אם ה-AI לא מופעל בפרויקט, הפונקציות זורקות שגיאה והאפליקציה ממשיכה בלעדיו.
-import { getAI, getGenerativeModel, GoogleAIBackend } from './vendor/firebase.js?h=2641440ffe';
+import { getAI, getGenerativeModel, GoogleAIBackend } from './vendor/firebase.js?h=b14443af39';
 
 let ai = null, models = ['gemini-flash-latest', 'gemini-3.5-flash-lite'];
 export function initAI(app, list) { if (list?.length) models = list; try { ai = getAI(app, { backend: new GoogleAIBackend() }); } catch (e) { console.warn('AI init', e); } }

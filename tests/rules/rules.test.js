@@ -57,6 +57,17 @@ const big = n => 'x'.repeat(n);
   await t('student cannot write into another student chat', () => assertFails(setDoc(doc(db('s2'), 'sessions/s1/msgs/m2'), { by: 's2', t: 'x' })));
   await t('student writes own chat', () => assertSucceeds(setDoc(doc(db('s1'), 'sessions/s1/msgs/m3'), { by: 's1', t: 'hi' })));
   await t('chat message over 500 chars blocked', () => assertFails(setDoc(doc(db('s1'), 'sessions/s1/msgs/m4'), { by: 's1', t: big(600) })));
+  // כתובות התראות Push: רק המשתמש עצמו
+  { const tk = { kA: { t: 'fcm-token-a', p: 'web', at: 1 } };
+    await t('student saves own push address', () => assertSucceeds(setDoc(doc(db('s1'), 'push/s1'), { tokens: tk, off: false, at: 1 })));
+    await t('student reads own push address', () => assertSucceeds(getDoc(doc(db('s1'), 'push/s1'))));
+    await t('another student cannot read push addresses', () => assertFails(getDoc(doc(db('s2'), 'push/s1'))));
+    await t('teacher cannot read a student push address', () => assertFails(getDoc(doc(db('admin'), 'push/s1'))));
+    await t('cannot write push address for someone else', () => assertFails(setDoc(doc(db('s2'), 'push/s1'), { tokens: tk })));
+    await t('push doc: extra fields blocked', () => assertFails(setDoc(doc(db('s1'), 'push/s1'), { tokens: tk, evil: 1 })));
+    await t('push doc: at most 10 devices', () => assertFails(setDoc(doc(db('s1'), 'push/s1'), { tokens: Object.fromEntries([...Array(11)].map((_, i) => ['k' + i, { t: 'x' + i }])) })));
+    await t('guest cannot read push addresses', () => assertFails(getDoc(doc(db(), 'push/s1'))));
+  }
   { const jpg = 'data:image/jpeg;base64,' + 'A'.repeat(300000);
     await t('student saves own board image', () => assertSucceeds(setDoc(doc(db('s1'), 'sessions/s1/saved/b1'), { by: 's1', at: 1, img: jpg, title: 'לוח' })));
     await t('teacher saves the student board image', () => assertSucceeds(setDoc(doc(db('admin'), 'sessions/s1/saved/b2'), { by: 'admin', at: 2, img: jpg, title: 'לוח' })));

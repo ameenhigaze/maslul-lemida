@@ -10,12 +10,14 @@
     "android:release": "node copy-www.mjs && cap sync android && cd android && ./gradlew bundleRelease"
   },
   "dependencies": {
+    "@capacitor-firebase/messaging": "^9.0.0",
     "@capacitor/android": "^9.2.1",
     "@capacitor/app": "^9.0.3",
     "@capacitor/core": "^9.2.1",
     "@capacitor/ios": "^9.2.1",
     "@capacitor/splash-screen": "^9.0.3",
-    "@capacitor/status-bar": "^9.0.4"
+    "@capacitor/status-bar": "^9.0.4",
+    "firebase": "^13.5.1"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",

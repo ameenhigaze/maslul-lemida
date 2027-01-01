@@ -1,5 +1,6 @@
 import { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator, deleteUser, EmailAuthProvider, reauthenticateWithCredential,
-  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, waitForPendingWrites, terminate, clearIndexedDbPersistence, collection, doc, getDoc, setDoc as fsSetDoc, updateDoc as fsUpdateDoc, deleteDoc as fsDeleteDoc, onSnapshot, query, where, writeBatch as fsWriteBatch, connectFirestoreEmulator, getDocs } from './vendor/firebase.js?h=2641440ffe';
+  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, waitForPendingWrites, terminate, clearIndexedDbPersistence, collection, doc, getDoc, setDoc as fsSetDoc, updateDoc as fsUpdateDoc, deleteDoc as fsDeleteDoc, onSnapshot, query, where, writeBatch as fsWriteBatch, connectFirestoreEmulator, getDocs,
+  getMessaging, getToken, onMessage, messagingSupported } from './vendor/firebase.js?h=b14443af39';
 // כל מה שמורה יוצר מסומן בשם שלו (owner), כדי שכל מורה יראה רק את שלו.
 // מראה: לפי הטלפון (ברירת מחדל), בהיר או כהה. ההחלה עצמה ב-index.html, לפני שהדף מצויר.
 const THEMES = [['auto', '📱 אוטומטי'], ['light', '☀️ בהיר'], ['dark', '🌙 כהה']];
@@ -18,18 +19,18 @@ const soft = p => { pend++; netUI(); let fin = false; const done = p.finally(() 
 const setDoc = (r, d, o) => soft(fsSetDoc(r, stamp(r, d), o)), updateDoc = (r, d) => soft(fsUpdateDoc(r, d)), deleteDoc = r => soft(fsDeleteDoc(r));
 const addDoc = (c, d) => { const r = doc(c); return setDoc(r, d).then(() => r); };
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b), commit = b.commit.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); b.commit = () => soft(commit()); return b; };
-import * as CFG from './firebase-config.js?v=202701011400';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011400';
-import { COURSES } from './courses.js?v=202701011400';
-import { FIGS } from './figs.js?v=202701011400';
-import { mountSims } from './sims.js?v=202701011400';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202701011400';
-import { PRACTICE } from './practice.js?v=202701011400';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011400';
-import { PREDICT } from './pneu/predict.js?v=202701011400';
-import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011400';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011400';
-import { openBoard, closeBoard, boardOpen, openSaved } from './board.js?v=202701011400';
+import * as CFG from './firebase-config.js?v=202701011514';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011514';
+import { COURSES } from './courses.js?v=202701011514';
+import { FIGS } from './figs.js?v=202701011514';
+import { mountSims } from './sims.js?v=202701011514';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202701011514';
+import { PRACTICE } from './practice.js?v=202701011514';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011514';
+import { PREDICT } from './pneu/predict.js?v=202701011514';
+import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011514';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011514';
+import { openBoard, closeBoard, boardOpen, openSaved } from './board.js?v=202701011514';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -397,7 +398,7 @@ function vStudentHome() {
   }).join('');
   const max = Math.max(1, ...mates.map(x => x.points || 0));
   const myLs = [...S.lessons].sort((a, b) => (lessonStatus(a, uid).done - lessonStatus(b, uid).done) || (b.at ?? 0) - (a.at ?? 0));
-  return `${annCard()}${dueCard(uid)}${examCard(uid)}${reviewCard(uid)}${contCard(uid)}${homeNext(uid)}${improveCard(uid)}${streakCard(uid)}${myMonthCard(uid)}${myLs.length ? `<section class="sec" id="mycourses"><h2>הקורסים שלי</h2><div class="card">${myLs.map(l => { const x = lessonStatus(l, uid); return `<a class="row" href="#l-${esc(l.id)}">${courseArt(courseOf(l), 'art thumb')}<div class="grow"><b>${esc(l.title)}</b><br><small>${l.pages ? `קורס · ${l.pages.length} עמודים ו-${(l.qs || []).length} שאלות` : `הסבר${(l.qs || []).length ? ` ו-${l.qs.length} שאלות תרגול` : ''}`}</small></div><span class="pill ${x.cls}">${x.txt}</span></a>`; }).join('')}</div></section>` : ''}
+  return `${annCard()}${pushAsk()}${dueCard(uid)}${examCard(uid)}${reviewCard(uid)}${contCard(uid)}${homeNext(uid)}${improveCard(uid)}${streakCard(uid)}${myMonthCard(uid)}${myLs.length ? `<section class="sec" id="mycourses"><h2>הקורסים שלי</h2><div class="card">${myLs.map(l => { const x = lessonStatus(l, uid); return `<a class="row" href="#l-${esc(l.id)}">${courseArt(courseOf(l), 'art thumb')}<div class="grow"><b>${esc(l.title)}</b><br><small>${l.pages ? `קורס · ${l.pages.length} עמודים ו-${(l.qs || []).length} שאלות` : `הסבר${(l.qs || []).length ? ` ו-${l.qs.length} שאלות תרגול` : ''}`}</small></div><span class="pill ${x.cls}">${x.txt}</span></a>`; }).join('')}</div></section>` : ''}
     ${myExamsList(uid)}
     ${fresh.length ? `<section class="sec"><h2>משוב חדש</h2><div class="card">${fresh.map(subRowStudent).join('')}</div></section>` : ''}
     ${pend ? `<p class="note">${pend} הגשות ממתינות לבדיקת המורה. הנקודות יתעדכנו אחרי הבדיקה.</p>` : ''}
@@ -512,7 +513,7 @@ function vTeacherHome() {
   const pend = S.users.filter(u => u.status === 'pending'), toReview = subsOf(u => u.status !== 'reviewed'), nAns = pendingAnswers().length, h = helpList(), cls = [...S.classes].sort(byOrder);
   heroBand(`${greet()}, ${((isAdmin ? teacherInfo?.name : myT?.name) || 'המורה').split(' ')[0]}`, new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }),
     [[toReview.length + nAns, 'לבדיקה', toReview.length + nAns > 0], [pend.length, 'ממתינים', pend.length > 0], [h ? h.length : '…', 'צריכים עזרה']], cls[0] ? classArt(cls[0]) : COURSES.find(x => x.id === 'a-opamp'));
-  const alerts = [rulesOld ? '<b>צריך לעדכן את חוקי האבטחה ב-Firebase</b> כדי שהבדיקה האוטומטית, הבדיקה שלך וההתראות יעבדו.' : '', !S.notify ? 'רוצה לקבל התראה בטלפון כשתלמיד מגיש?' : ''].filter(Boolean);
+  const alerts = [rulesOld ? '<b>צריך לעדכן את חוקי האבטחה ב-Firebase</b> כדי שהבדיקה האוטומטית, הבדיקה שלך וההתראות יעבדו.' : '', !S.notify && pushState() !== 'on' ? 'רוצה לקבל התראה בטלפון כשתלמיד מגיש?' : ''].filter(Boolean);
   return `<div class="tbody">${alerts.length ? `<div class="warn">${alerts.map(a => `<p style="margin:0 0 6px">${a}</p>`).join('')}<button class="btn sm" data-act="settings">להגדרה</button></div>` : ''}${teachersCard()}${helpReqCard()}${reqsCard()}
     ${pend.length ? `<div class="card"><h3>🙋 בקשות הצטרפות</h3>${pend.map(reqRow).join('')}</div>` : ''}
     ${h == null ? '' : `<div class="card"><h3>🆘 מי צריך עזרה</h3>${h.length ? `<div class="chips hs">${h.map(helpChip).join('')}</div><details class="more"><summary>פירוט</summary>${h.slice(0, 12).map(helpRow).join('')}</details>` : '<p class="mute" style="margin:0">אין כרגע תלמיד תקוע. כולם מתקדמים 👍</p>'}</div>`}
@@ -626,12 +627,14 @@ async function wipeStudent(uid, byTeacher) {
   for (const k of ['subs', 'lessonRuns', 'lrev']) await delAll(await refsOf(mineOnly(query(collection(db, k), where('uid', '==', uid)))));
   await wipeBoard(uid);
   await deleteDoc(doc(db, 'live', uid)).catch(() => {});
+  if (!byTeacher) await deleteDoc(doc(db, 'push', uid)).catch(() => {});
   await deleteDoc(doc(db, 'users', uid));
 }
 // מורה שמוחק את החשבון: כל מה שלו, ובסוף הרישום כמורה
 async function wipeTeacher(uid) {
   const mine = k => query(collection(db, k), where('owner', '==', uid));
   for (const s of await getDocs(mine('sessions')).then(x => x.docs).catch(() => [])) await wipeBoard(s.id);
+  await deleteDoc(doc(db, 'push', auth.currentUser.uid)).catch(() => {});
   for (const k of ['lrev', 'subs', 'lessonRuns', 'live', 'users', 'stages', 'exercises', 'lessons', 'keys', 'notes', 'classes']) await delAll(await refsOf(mine(k)));
   await deleteDoc(doc(db, 'config', 'notify_' + uid)).catch(() => {});
   await deleteDoc(doc(db, 'teachers', uid));
@@ -842,6 +845,7 @@ const FORMS = {
       try { await setDoc(doc(db, 'teachers', cred.user.uid), { name, username: u, status: 'pending', at: Date.now() }); }
       catch (e) { await cred.user.delete().catch(() => {}); f.querySelector('button').disabled = false; return setStatus(isDenied(e) ? 'ההרשמה למורים עוד לא פתוחה: מנהל האפליקציה צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'ההרשמה נכשלה.'); }
       getDoc(doc(db, 'config', 'notify')).then(d => d.exists() && ntfy(d.data().topic, 'מורה חדש מבקש להצטרף', `${name} (@${u}) נרשם כמורה וממתין לאישור שלך.`)).catch(() => {});
+      await Promise.race([pushTo([teacherInfo?.uid], '👩‍🏫 מורה חדש מבקש להצטרף', `${name} (@${u}) נרשם כמורה וממתין לאישור שלך.`, '#k-teachers'), new Promise(r => setTimeout(r, 2000))]);
       location.hash = 'home'; location.reload(); }
     catch (e) { f.querySelector('button').disabled = false; setStatus(authErr(e)); }
   },
@@ -877,9 +881,71 @@ async function notifyT(kind, title, message, owner = S.myClass?.owner) {
   try {
     const id = !owner || owner === teacherInfo?.uid ? 'notify' : 'notify_' + owner;
     if (!(id in ntCache)) { const d = await getDoc(doc(db, 'config', id)); ntCache[id] = d.exists() ? d.data() : null; }
-    const n = ntCache[id]; if (n?.topic && n.ev?.[kind] !== false) await ntfy(n.topic, title, message);
+    const n = ntCache[id]; if (n?.ev?.[kind] === false) return;
+    pushTo([owner || teacherInfo?.uid], title, message, kind === 'help' ? '#k-live' : '#home');
+    if (n?.topic) await ntfy(n.topic, title, message);
   } catch (err) { console.warn('notify', err); }
 }
+/* ---------- התראות Push (דרך השרת push-worker ב-Cloudflare) ----------
+   כל מכשיר נרשם פעם אחת: הכתובת שלו נשמרת ב-push/{uid} (רק המשתמש רואה). השליחה עוברת דרך השרת,
+   שבודק שהשולח מורשה (מורה לתלמידים שלו, תלמיד למורה שלו). בלי הגדרה (pushConfig ריק) הכול מוסתר. */
+const PUSH = EMU ? { url: localStorage.getItem('pushUrl') || '', vapidKey: 'emu' } : (CFG.pushConfig || {});
+const FM = () => NATIVE ? window.Capacitor.Plugins?.FirebaseMessaging : null;
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const tokKey = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return 'k' + (h >>> 0).toString(36) + t.length.toString(36); };
+const pushLS = () => 'push:' + auth.currentUser?.uid;
+// מצב ההתראות במכשיר הזה: none (לא מוגדר בשרת) / unsupported / install (אייפון: צריך להוסיף למסך הבית) / denied / on / off
+function pushState() {
+  if (!PUSH.url) return 'none';
+  if (NATIVE) return FM() ? (localStorage.getItem(pushLS()) ? 'on' : 'off') : 'unsupported';
+  if (!EMU && (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window))) return isIOS && !standalone() ? 'install' : 'unsupported';
+  if (!EMU && Notification.permission === 'denied') return 'denied';
+  return localStorage.getItem(pushLS()) ? 'on' : 'off';
+}
+async function pushEnable() {
+  const uid = auth.currentUser.uid; let token, p = 'web';
+  if (EMU) token = 'emu-' + uid + '-' + Math.random().toString(36).slice(2, 7);
+  else if (NATIVE) { const P = FM(); const r = await P.requestPermissions(); if (r.receive !== 'granted') throw new Error('denied'); token = (await P.getToken()).token; p = window.Capacitor.getPlatform(); }
+  else { if (!(await messagingSupported())) throw new Error('unsupported'); if (await Notification.requestPermission() !== 'granted') throw new Error('denied');
+    token = await getToken(getMessaging(fb), { vapidKey: PUSH.vapidKey, serviceWorkerRegistration: await navigator.serviceWorker.ready }); }
+  if (!token) throw new Error('no token');
+  const ref = doc(db, 'push', uid), cur = (await getDoc(ref).catch(() => null))?.data()?.tokens || {}, k = tokKey(token);
+  const keep = Object.entries(cur).filter(([x]) => x !== k).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 9);
+  await setDoc(ref, { tokens: { ...Object.fromEntries(keep), [k]: { t: token, p, at: now() } }, off: false, at: now() }, { strict: true });
+  localStorage.setItem(pushLS(), k); pushListen();
+}
+async function pushDisable() {
+  const uid = auth.currentUser.uid, k = localStorage.getItem(pushLS()), ref = doc(db, 'push', uid);
+  const cur = (await getDoc(ref).catch(() => null))?.data()?.tokens || {}; delete cur[k];
+  await setDoc(ref, { tokens: cur, off: false, at: now() }); localStorage.removeItem(pushLS());
+}
+// שליחה: לא מחכים לה ולא מפריעה לפעולה אם נכשלה
+function pushTo(uids, title, body, url = '') {
+  const to = [...new Set(uids.filter(Boolean))]; if (!PUSH.url || !to.length || !auth.currentUser) return Promise.resolve();
+  return (async () => { try { const r = await fetch(PUSH.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await auth.currentUser.getIdToken() }, body: JSON.stringify({ to, title, body: String(body || '').slice(0, 300), url }), keepalive: true });
+    if (!r.ok) console.warn('push', r.status); } catch (err) { console.warn('push', err); } })();
+}
+// התראה שמגיעה כשהאפליקציה פתוחה: הודעה קטנה על המסך. לחיצה על התראה: פותחת את העמוד הנכון.
+let pushListening = false;
+function pushListen() {
+  if (pushListening || !PUSH.url || EMU) return; pushListening = true;
+  if (NATIVE) { const P = FM(); P?.addListener('notificationReceived', e => toast(`🔔 ${e.notification?.title || ''}: ${e.notification?.body || ''}`));
+    P?.addListener('notificationActionPerformed', e => { const u = e.notification?.data?.url; if (u) location.hash = u.replace(/^#?/, '#'); }); }
+  else navigator.serviceWorker?.addEventListener('message', ev => { if (ev.data?.push) toast(`🔔 ${ev.data.title}: ${ev.data.body}`); if (ev.data?.open) location.hash = ev.data.open; });
+}
+function pushCard(kind) {
+  const st = pushState(); if (st === 'none' || st === 'unsupported') return '';
+  const what = kind === 'teacher' ? 'כשתלמיד מגיש, מבקש עזרה או מצטרף' : 'כשהמורה בודק תרגיל, שולח הודעה או קורס חדש';
+  return `<section class="card" id="pushcard"><b>🔔 התראות בטלפון הזה</b><p class="mute" style="margin:4px 0 10px">${what}.</p>${
+    st === 'on' ? `<div class="acts"><span class="pill ok">פעיל</span><button class="btn ghost sm" data-act="pushTest">שליחת התראת ניסיון</button><button class="btn ghost sm" data-act="pushOff">כיבוי</button></div>`
+    : st === 'install' ? '<p class="note" style="margin:0">באייפון, התראות עובדות אחרי שמוסיפים את האפליקציה למסך הבית (Safari ← שיתוף ← "הוסף למסך הבית") ופותחים אותה משם.</p>'
+    : st === 'denied' ? '<p class="note" style="margin:0">ההתראות חסומות. אפשר להפעיל אותן בהגדרות הטלפון ← האפליקציה / האתר ← התראות.</p>'
+    : '<div class="acts"><button class="btn or" data-act="pushOn">הפעלת התראות</button></div>'}<div class="status" role="status"></div></section>`;
+}
+function pushAsk() { if (pushState() !== 'off' || localStorage.getItem('pushAsk:' + auth.currentUser.uid)) return '';
+  return `<section class="card" id="pushcard"><b>🔔 לקבל התראה כשהמורה בודק?</b><p class="mute" style="margin:4px 0 10px">התראה בטלפון כשהמורה בודק תרגיל, שולח הודעה לכיתה או קורס חדש.</p><div class="acts"><button class="btn or" data-act="pushOn">הפעלת התראות</button><button class="btn ghost" data-act="pushLater">לא עכשיו</button></div></section>`; }
+function refreshPushCard() { const c = document.getElementById('pushcard'); if (!c || !c.closest('#sbody')) return render(); c.outerHTML = pushCard(teacher ? 'teacher' : 'student') || ''; }
 function notifyTeacher(e) { return notifyT('sub', '📝 הגשה חדשה', `${fname()} הגיש/ה: ${e.title} (${S.myClass?.name || ''})`); }
 let working = false; const tried = new Set();
 
@@ -1055,7 +1121,7 @@ async function teacherWork() {
       const e = find('exercises', u.exerciseId), k = S.keys['ex_' + u.exerciseId], sc = e && grade(u.type, k?.answer, u.answer);
       if (sc == null) continue;
       const points = e.points ?? 10, data = { status: 'reviewed', score: sc, points, earned: Math.round(sc / 100 * points * attemptFactor(u.attempt || 1)), errors: sc < 100 && e.tag ? [e.tag] : [], reviewedAt: Date.now(), auto: true };
-      try { await updateDoc(doc(db, 'subs', u.id), data); Object.assign(u, data); touched.add(u.uid); } catch (err) { console.warn('auto grade', err); }
+      try { await updateDoc(doc(db, 'subs', u.id), data); Object.assign(u, data); touched.add(u.uid); pushTo([u.uid], '✅ התרגיל נבדק', `${e.title}: ציון ${sc}`, '#f-' + u.id); } catch (err) { console.warn('auto grade', err); }
     }
     for (const uid of touched) await recalcPoints(uid);
     if (S.got.runs && S.got.lessons && S.got.users) for (const s of S.users.filter(u => u.status === 'approved' && (u.cpts || 0) !== lessonPtsOf(u.id))) { try { await recalcPoints(s.id); } catch (err) { console.warn('points', err); } }
@@ -1088,6 +1154,10 @@ const A = {
     try { await updateDoc(doc(db, 'classes', cid), { star: x ? { uid, name: x.s.name.split(' ')[0], d: x.d, wk: sunOf(now()) } : null }); if (c) c.star = x ? { uid, name: x.s.name.split(' ')[0], d: x.d, wk: sunOf(now()) } : null; render(); toast(x ? `פורסם: ${x.s.name.split(' ')[0]} הכי משתפר השבוע 🎉` : 'הפרסום בוטל'); } catch (err) { toast('השמירה נכשלה: ' + (err.code || err.message)); } },
   async weekSend(ws) { try { await ntfy(S.notify.topic, 'סיכום שבועי – מסלול למידה', weekText(+ws)); toast('נשלח לטלפון'); } catch { toast('השליחה נכשלה'); } },
   weekCopy(ws) { copy(weekText(+ws)); },
+  async pushOn(_, b) { b.disabled = true; try { await pushEnable(); toast('ההתראות הופעלו'); } catch (err) { b.disabled = false; toast(err.message === 'denied' ? 'לא אישרת התראות. אפשר להפעיל בהגדרות הטלפון.' : 'לא הצלחתי להפעיל התראות'); console.warn(err); } refreshPushCard(); },
+  async pushOff() { try { await pushDisable(); toast('ההתראות כובו בטלפון הזה'); } catch (err) { console.warn(err); } refreshPushCard(); },
+  pushLater() { localStorage.setItem('pushAsk:' + auth.currentUser.uid, '1'); document.getElementById('pushcard')?.remove(); },
+  pushTest() { pushTo([auth.currentUser.uid], '🔔 התראת ניסיון', 'ההתראות עובדות. ככה ייראו התראות מהאפליקציה.', '#home'); toast('נשלחה. היא תגיע בעוד רגע.'); },
   mPrint() { document.activeElement?.blur();
     for (const t of document.querySelectorAll('textarea.mnote')) { let p = t.nextElementSibling; if (!p?.classList.contains('printonly')) { p = document.createElement('p'); p.className = 'wl printonly'; t.after(p); } const v = t.value.trim(); p.innerHTML = v ? `<b>הערת המורה:</b> ${esc(v)}` : ''; }
     setTimeout(() => print(), 50); },
@@ -1159,14 +1229,14 @@ const A = {
     openSheet('הודעה לכל הכיתה', `<p class="mute" style="margin-top:0">ההודעה תופיע בראש המסך של כל התלמידים ב${esc(c.name)}, עד שיסמנו "הבנתי".</p>
       <label for="an-t">ההודעה</label><textarea id="an-t" maxlength="400" style="min-height:100px" placeholder="למשל: מחר מבחן על לולאות. לחזור על קורס לולאת for.">${esc(c.ann?.t || '')}</textarea>
       <div class="acts"><button class="btn or" data-act="annSave" data-id="${esc(cid)}">שליחה לכיתה</button>${c.ann?.t ? `<button class="btn ghost" data-act="annClear" data-id="${esc(cid)}">הסרת ההודעה</button>` : ''}</div><div class="status" role="alert"></div>`); },
-  async annSave(cid) { const t = val('an-t').slice(0, 400); if (!t) return setStatus('כתבו הודעה.'); try { await updateDoc(doc(db, 'classes', cid), { ann: { t, at: Date.now() } }); closeSheet(); toast('ההודעה נשלחה לכיתה'); } catch { setStatus('השליחה נכשלה'); } },
+  async annSave(cid) { const t = val('an-t').slice(0, 400); if (!t) return setStatus('כתבו הודעה.'); try { await updateDoc(doc(db, 'classes', cid), { ann: { t, at: Date.now() } }); pushTo(classStudents(cid).map(x => x.id), '📣 הודעה מהמורה', t.slice(0, 160), '#home'); closeSheet(); toast('ההודעה נשלחה לכיתה'); } catch { setStatus('השליחה נכשלה'); } },
   async annClear(cid) { try { await updateDoc(doc(db, 'classes', cid), { ann: null }); closeSheet(); toast('ההודעה הוסרה'); } catch { setStatus('השמירה נכשלה'); } },
   annSeen(cid) { try { localStorage.setItem('ann_' + cid, String(S.myClass?.ann?.at || '')); } catch {} render(); },
   setTheme(k, b) { try { localStorage.setItem('theme', k); } catch {} window.applyTheme?.(); b.closest('.seg')?.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); },
   account() {
     const who = teacher ? (isAdmin ? teacherInfo?.name : myT?.name) : (S.profile?.name || myT?.name || '');
     openSheet('החשבון שלי', `<section class="card"><b>${esc(who || '')}</b><p class="mute" style="margin:4px 0 8px" dir="ltr">@${esc(auth.currentUser.email.split('@')[0])}</p>
-      <div class="acts"><button class="btn ghost sm" data-act="logout">יציאה</button><a class="btn ghost sm" href="privacy.html" target="_blank">מדיניות פרטיות</a><a class="btn ghost sm" href="terms.html" target="_blank">תנאי שימוש</a></div></section>${themeCard()}
+      <div class="acts"><button class="btn ghost sm" data-act="logout">יציאה</button><a class="btn ghost sm" href="privacy.html" target="_blank">מדיניות פרטיות</a><a class="btn ghost sm" href="terms.html" target="_blank">תנאי שימוש</a></div></section>${themeCard()}${pushCard('student')}
       <section class="card danger"><b>🗑️ מחיקת החשבון</b>${isAdmin ? `<p class="mute" style="margin:6px 0 0">אתה מנהל האפליקציה, ולכן אי אפשר למחוק את החשבון שלך מכאן: בלעדיו אף מורה לא יוכל להיות מאושר. אפשר למחוק כיתות ותלמידים אחד-אחד.</p>`
         : `<p style="margin:6px 0 8px">${teacher ? 'יימחקו לצמיתות החשבון, כל הכיתות, התלמידים ברשימות שלך, ההגשות, החומר שהעלית והמשובים. לתלמידים יישאר חשבון, והם יוכלו להצטרף לכיתה אחרת.' : 'יימחקו לצמיתות החשבון, ההגשות, ההתקדמות, המשובים והשיחות עם המורה. אי אפשר לשחזר אחר כך.'}</p>
         <label for="del-pass">כדי לאשר, הקלידו את הסיסמה</label><input id="del-pass" type="password" autocomplete="current-password">
@@ -1450,7 +1520,7 @@ const A = {
   settings() {
     const t = S.notify?.topic; if (!rulesText) fetch('firestore.rules', { cache: 'no-store' }).then(r => r.text()).then(x => { rulesText = x; }).catch(() => {});
     openSheet('הגדרות', `<section class="card"><b>החשבון שלי</b><p class="mute" style="margin:6px 0 8px">${esc((isAdmin ? teacherInfo?.name : myT?.name) || '')} · <span dir="ltr">@${esc(auth.currentUser.email.split('@')[0])}</span></p>
-      <div class="acts"><button class="btn ghost sm" data-act="logout">יציאה</button><button class="btn ghost sm" data-act="account">מחיקת החשבון</button><a class="btn ghost sm" href="privacy.html" target="_blank">מדיניות פרטיות</a><a class="btn ghost sm" href="terms.html" target="_blank">תנאי שימוש</a></div></section>${themeCard()}
+      <div class="acts"><button class="btn ghost sm" data-act="logout">יציאה</button><button class="btn ghost sm" data-act="account">מחיקת החשבון</button><a class="btn ghost sm" href="privacy.html" target="_blank">מדיניות פרטיות</a><a class="btn ghost sm" href="terms.html" target="_blank">תנאי שימוש</a></div></section>${themeCard()}${pushCard('teacher')}
       <section class="card"><b>AI לכתיבת חומר</b><p class="mute" style="margin:6px 0 0">ה-AI עוזר רק לך: לכתוב נושאים ולסדר קבצים. את התשובות של התלמידים בודק רק אתה.</p><p style="margin:6px 0">${aiState === 'on' ? '✅ פועל.' : aiState === 'off' ? '⛔ עוד לא מופעל בפרויקט.' : 'עוד לא נבדק.'}</p>
       ${aiState !== 'on' ? `<p class="mute" style="margin:0 0 8px">הפעלה חד-פעמית: ב-Firebase, בתפריט הצד, פותחים <b dir="ltr">AI Logic</b>, לוחצים <b dir="ltr">Get started</b> ובוחרים <b dir="ltr">Gemini Developer API</b> (חינמי).</p>` : ''}
       <button class="btn sm" data-act="aiTest">בדיקת חיבור ל-AI</button><div class="status" id="ai-status"></div></section>
@@ -1488,7 +1558,7 @@ const A = {
       const score = Math.round((st.parts.understanding + st.parts.plan + st.parts.code * 2) / 4), points = e?.points ?? u.points ?? 10;
       b.disabled = true;
       const data = { status: 'reviewed', parts: st.parts, score, points, earned: Math.round(score / 100 * points), errors: [...st.errors], feedback: { understanding: val('fb-understanding'), plan: val('fb-plan'), code: val('fb-code') }, summary: val('fb-sum'), hint: val('fb-hint'), solution: document.getElementById('fb-sol')?.value.replace(/\s+$/, '') || '', reviewedAt: Date.now() };
-      try { await updateDoc(doc(db, 'subs', id), data); Object.assign(u, data); await recalcPoints(u.uid); sheet.hidden = true; sbody.innerHTML = ''; toast(`נשמר · ציון ${score}`); const next = subsOf(x => x.classId === u.classId && x.status !== 'reviewed' && x.id !== id)[0]; location.hash = next ? 'r-' + next.id : 'c-' + u.classId; render(); }
+      try { await updateDoc(doc(db, 'subs', id), data); Object.assign(u, data); await recalcPoints(u.uid); pushTo([u.uid], '📝 המורה בדק את התרגיל', `${e?.title || 'תרגיל'}: ציון ${score}`, '#f-' + id); sheet.hidden = true; sbody.innerHTML = ''; toast(`נשמר · ציון ${score}`); const next = subsOf(x => x.classId === u.classId && x.status !== 'reviewed' && x.id !== id)[0]; location.hash = next ? 'r-' + next.id : 'c-' + u.classId; render(); }
       catch (err) { b.disabled = false; setStatus('השמירה נכשלה: ' + (err.code || err.message)); }
     };
   }
@@ -2312,7 +2382,7 @@ function revHtml(x, q, isText) {
 }
 let lcRedraw = null;
 /* ---------- הרצת C# בטלפון (csharp.js נטען רק בלחיצה הראשונה) ---------- */
-let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011400');
+let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011514');
 const isCs = (subject, code = '') => (subject || 'C#') === 'C#' || /Console\.\w+\s*\(/.test(code);
 // src: ה-id של תיבת הקוד (textarea) או של ה-pre שמציג קוד
 const runBox = src => `<div class="csrun" id="csr-${src}"><button type="button" class="btn ghost csbtn" data-act="csRun" data-id="${src}">▶ הרצה</button><div class="csin" hidden><label for="csi-${src}">קלט לתוכנית <small>(כל שורה היא Console.ReadLine אחד)</small></label><textarea id="csi-${src}" class="code" dir="ltr" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea></div><div class="csout" aria-live="polite"></div></div>`;
@@ -2496,8 +2566,10 @@ Object.assign(A, {
     b.disabled = true;
     try {
       const due = dueVal();
+      const before = new Set(l?.assigned || []);
       if (l) { await updateDoc(doc(db, 'lessons', l.id), { assigned: us, sentAt: sentFor(l, us), due }); }
       else { const id = await newCourseLesson(cid, co, us); if (due) await updateDoc(doc(db, 'lessons', id), { due }); }
+      pushTo(us.filter(x => !before.has(x)), '📚 קורס חדש מהמורה', co.title, '#home');
       closeSheet(); toast(us.length ? `הקורס "${co.title}" נשלח ל-${us.length} תלמידים` : 'נשמר. לא נבחרו תלמידים.');
     } catch (err) { b.disabled = false; setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'השליחה נכשלה: ' + (err.code || err.message)); } },
   bulkAssign(cid) { const ls = classLessons(cid);
@@ -2527,6 +2599,7 @@ Object.assign(A, {
       const fb = val('lr-fb'), sol = document.getElementById('lr-sol').value.replace(/\s+$/, ''), all = [{ r, i, x }, ...(document.getElementById('lr-all')?.checked ? same : [])];
       try { for (const a of all) { const id = lrevId(a.r.id, a.i), v = { runId: a.r.id, q: a.i, uid: a.r.uid, classId: a.r.classId, lessonId: a.r.lessonId, ok: st.ok, fb, sol, ansAt: a.x.at, at: Date.now() };
           await setDoc(doc(db, 'lrev', id), v); const o = S.lrev.findIndex(y => y.id === id); if (o >= 0) S.lrev.splice(o, 1); S.lrev.push({ id, ...v }); }
+        pushTo(all.map(a => a.r.uid), st.ok ? '✅ המורה בדק את התשובה: נכון' : '💬 המורה הגיב לתשובה שלך', find('lessons', r.lessonId)?.title || '', '#l-' + r.lessonId);
         applyRevs(); closeSheet(); toast(all.length > 1 ? `נשלח ל-${all.length} תלמידים` : st.ok ? 'נשלח: נכון ✓' : 'נשלח לתלמיד'); render();
         const nx = pendingAnswers()[0]; if (nx) setTimeout(() => A.lrevOpen(nx.r.id, { dataset: { q: nx.i } }), 250); }
       catch (err) { bb.disabled = false; setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase (הגדרות ← העתקת החוקים).' : 'השמירה נכשלה: ' + (err.code || err.message)); } };
@@ -2567,6 +2640,9 @@ if (NATIVE) { const P = window.Capacitor.Plugins || {};
 
 /* ---------- boot ---------- */
 netUI();
+// אחרי כניסה: מאזינים להתראות, ופעם ביום מרעננים את כתובת המכשיר (היא יכולה להשתנות)
+function pushResume() { if (pushState() !== 'on') return; pushListen(); const k = 'pushAt:' + auth.currentUser.uid;
+  if (now() - (+localStorage.getItem(k) || 0) > DAY) { localStorage.setItem(k, now()); pushEnable().catch(err => console.warn('push refresh', err)); } }
 if (!configured && !EMU) render();
 else onAuthStateChanged(auth, async user => {
   stopAll(); ready = false; teacher = false;
@@ -2575,6 +2651,7 @@ else onAuthStateChanged(auth, async user => {
   teacher = isAdmin = teacherInfo?.uid === user.uid; myT = null;
   if (!teacher) { try { const t = await getDoc(doc(db, 'teachers', user.uid)); myT = t.exists() ? t.data() : null; } catch { myT = null; } teacher = myT?.status === 'approved'; }
   try { if (teacher) localStorage.removeItem('maslul-uid'); else localStorage.setItem('maslul-uid', user.uid); } catch {}
+  setTimeout(pushResume, 1500);
   if (myT && !teacher) { ready = true; render(); subsc.push(onSnapshot(doc(db, 'teachers', user.uid), d => { if (!deleting && d.data()?.status !== myT.status) location.reload(); }, () => {})); return; }
   if (teacher) {
     const U = user.uid, mineQ = k => isAdmin && !teacherInfo.v2 ? collection(db, k) : query(collection(db, k), where('owner', '==', U)); // עד שהחוקים החדשים פעילים, המנהל רואה הכל כמו קודם

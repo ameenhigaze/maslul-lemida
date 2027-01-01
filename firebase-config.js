@@ -9,3 +9,7 @@ export const firebaseConfig = {
 
 // מודלים של Gemini למשוב AI, לפי סדר העדפה. אם הראשון לא זמין, האפליקציה עוברת לבא.
 export const aiModels = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];
+
+// התראות Push. url = כתובת השרת ב-Cloudflare (push-worker), vapidKey = מפתח Web Push מ-Firebase (ציבורי, לא סודי).
+// כל עוד הם ריקים, כפתור ההתראות לא מופיע והאפליקציה עובדת כרגיל.
+export const pushConfig = { url: '', vapidKey: '' };

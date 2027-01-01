@@ -56,6 +56,13 @@ service cloud.firestore {
       allow delete: if mine(resource.data);
     }
     // תלמידים: נרשמים כ"ממתין", רק המורה של הכיתה מאשר ומעדכן ניקוד.
+    // כתובות התראות Push של המשתמש (לכל מכשיר). רק המשתמש עצמו קורא וכותב. השרת של ההתראות קורא עם חשבון שירות.
+    match /push/{uid} {
+      allow read, delete: if signed() && request.auth.uid == uid;
+      allow create, update: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tokens', 'off', 'at'])
+        && (!('tokens' in request.resource.data) || (request.resource.data.tokens is map && request.resource.data.tokens.size() <= 10));
+    }
     match /users/{uid} {
       allow read: if mine(resource.data)
         || (signed() && request.auth.uid == uid)

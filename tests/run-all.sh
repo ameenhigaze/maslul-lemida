@@ -25,6 +25,9 @@ if [ $# -eq 0 ]; then
   echo "=== csharp (מנוע ההרצה של C#: כל הקוד מהקורסים ובדיקות שפה)"
   if node tests/csharp/features.mjs > tests/out-csharp.log 2>&1 && node tests/csharp/corpus.mjs >> tests/out-csharp.log 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); failed+=(csharp); fi
   grep -E "^(FAIL|features|courses|PAGE|PRACTICE)" tests/out-csharp.log
+  echo "=== push-worker (שרת ההתראות: אימות חתימה, הרשאות, חשבון שירות)"
+  if node tests/push-worker/worker.test.mjs > tests/out-push-worker.log 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); failed+=(push-worker); fi
+  grep -E "^(FAIL|push worker)" tests/out-push-worker.log
 fi
 for t in "${tests[@]}"; do
   curl -s -m 10 -X DELETE "http://$FS/emulator/v1/projects/demo-maslul/databases/(default)/documents" >/dev/null
