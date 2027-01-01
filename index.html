@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>מסלול למידה</title>
 <meta name="theme-color" content="#10223a">
+<script>/* מראה כהה או בהיר: לפני שהדף מצויר, כדי שלא יהבהב */(function () { var q = matchMedia('(prefers-color-scheme: dark)');
+  function a() { var t; try { t = localStorage.getItem('theme'); } catch (e) {} var d = t === 'dark' || (t !== 'light' && q.matches); document.documentElement.dataset.theme = d ? 'dark' : 'light';
+    var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#0c1622' : '#10223a'; }
+  window.applyTheme = a; a(); q.addEventListener ? q.addEventListener('change', a) : q.addListener(a); })();</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="מסלול">
@@ -16,11 +20,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>
 // אם בשרת יש גרסה חדשה יותר מזו שבטלפון, טוענים מחדש בלי העותק השמור.
-(function () { const V = '202701011110'; fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { t = t.trim();
+(function () { const V = '202701011233'; fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { t = t.trim();
   if (!t || t === V || sessionStorage.getItem('upd') === t) return; sessionStorage.setItem('upd', t);
   const u = new URL(location.href); u.searchParams.set('r', t); location.replace(u.href); }).catch(() => {}); })();
 </script>
-<link rel="stylesheet" href="style.css?v=202701011110">
+<link rel="stylesheet" href="style.css?v=202701011233">
 </head>
 <body>
 <header class="band"><div class="wrap" id="head"><h1>מסלול למידה</h1><p>טוען…</p></div></header>
@@ -29,6 +33,6 @@
 <div id="sheet" hidden><div class="sh" role="dialog" aria-modal="true" aria-labelledby="stitle"><header><h2 id="stitle"></h2><button class="x" data-act="close" aria-label="סגירה">×</button></header><div id="sbody"></div></div></div>
 <div id="toast" role="status" hidden></div>
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
-<script type="module" src="app.js?v=202701011110"></script>
+<script type="module" src="app.js?v=202701011233"></script>
 </body>
 </html>

@@ -1,6 +1,10 @@
 import { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator, deleteUser, EmailAuthProvider, reauthenticateWithCredential,
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, waitForPendingWrites, terminate, clearIndexedDbPersistence, collection, doc, getDoc, setDoc as fsSetDoc, updateDoc as fsUpdateDoc, deleteDoc as fsDeleteDoc, onSnapshot, query, where, writeBatch as fsWriteBatch, connectFirestoreEmulator, getDocs } from './vendor/firebase.js?h=2641440ffe';
 // כל מה שמורה יוצר מסומן בשם שלו (owner), כדי שכל מורה יראה רק את שלו.
+// מראה: לפי הטלפון (ברירת מחדל), בהיר או כהה. ההחלה עצמה ב-index.html, לפני שהדף מצויר.
+const THEMES = [['auto', '📱 אוטומטי'], ['light', '☀️ בהיר'], ['dark', '🌙 כהה']];
+const themeCard = () => { let t = 'auto'; try { t = localStorage.getItem('theme') || 'auto'; } catch {}
+  return `<section class="card"><b>מראה</b><div class="seg" role="group" aria-label="מראה">${THEMES.map(([k, l]) => `<button type="button" data-act="setTheme" data-id="${k}" class="${t === k ? 'on' : ''}" aria-pressed="${t === k}">${l}</button>`).join('')}</div></section>`; };
 const OWNED = new Set(['classes', 'stages', 'exercises', 'lessons', 'keys', 'notes', 'lrev']);
 const stamp = (r, d) => teacher && d && typeof d === 'object' && OWNED.has(r.type === 'collection' ? r.id : r.parent?.id) ? { ...d, owner: auth.currentUser.uid } : d;
 // בלי אינטרנט: כל כתיבה נשמרת מיד בטלפון ונשלחת לבד כשהחיבור חוזר (גם אחרי סגירת האפליקציה).
@@ -12,18 +16,18 @@ const soft = p => { pend++; netUI(); let fin = false; const done = p.finally(() 
 const setDoc = (r, d, o) => soft(fsSetDoc(r, stamp(r, d), o)), updateDoc = (r, d) => soft(fsUpdateDoc(r, d)), deleteDoc = r => soft(fsDeleteDoc(r));
 const addDoc = (c, d) => { const r = doc(c); return setDoc(r, d).then(() => r); };
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b), commit = b.commit.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); b.commit = () => soft(commit()); return b; };
-import * as CFG from './firebase-config.js?v=202701011110';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011110';
-import { COURSES } from './courses.js?v=202701011110';
-import { FIGS } from './figs.js?v=202701011110';
-import { mountSims } from './sims.js?v=202701011110';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202701011110';
-import { PRACTICE } from './practice.js?v=202701011110';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011110';
-import { PREDICT } from './pneu/predict.js?v=202701011110';
-import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011110';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011110';
-import { openBoard, closeBoard, boardOpen, openSaved } from './board.js?v=202701011110';
+import * as CFG from './firebase-config.js?v=202701011233';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011233';
+import { COURSES } from './courses.js?v=202701011233';
+import { FIGS } from './figs.js?v=202701011233';
+import { mountSims } from './sims.js?v=202701011233';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202701011233';
+import { PRACTICE } from './practice.js?v=202701011233';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011233';
+import { PREDICT } from './pneu/predict.js?v=202701011233';
+import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011233';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011233';
+import { openBoard, closeBoard, boardOpen, openSaved } from './board.js?v=202701011233';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -233,7 +237,7 @@ function vLogin() {
     <div class="card"><b>תלמיד חדש?</b><p class="mute" style="margin:4px 0 10px">צריך את קוד הכיתה מהמורה.</p><a class="btn ghost wide" href="#signup">הרשמה</a></div>
     ${teacherInfo ? `<div class="card"><b>מורה?</b><p class="mute" style="margin:4px 0 10px">אפשר לפתוח חשבון מורה עם כיתות וחומר משלך. מנהל האפליקציה צריך לאשר.</p><a class="btn ghost wide" href="#tsignup">הרשמה כמורה</a></div>` : ''}
     ${teacherInfo === null ? `<div class="card"><b>המורה עוד לא נרשם.</b><p class="mute" style="margin:4px 0 10px">החשבון הראשון שנפתח כאן הוא חשבון המורה.</p><a class="btn wide" href="#setup">פתיחת חשבון מורה</a></div>` : ''}
-    ${installTip()}</div>`;
+    ${installTip()}${themeCard()}</div>`;
 }
 function vSignup(isTeacher, more) {
   band([['login', 'כניסה']], more ? 'הרשמה כמורה' : isTeacher ? 'פתיחת חשבון מורה' : 'הרשמה', more ? 'מנהל האפליקציה יאשר את החשבון, ואז תוכלו לפתוח כיתות ולהעלות חומר.' : isTeacher ? 'פעם אחת בלבד. החשבון הזה ינהל את כל הכיתות.' : 'נרשמים פעם אחת, והמורה מאשר אתכם לכיתה.');
@@ -260,11 +264,11 @@ function vJoin() {
   const p = S.profile;
   band([], 'הצטרפות לכיתה', p?.status === 'rejected' ? 'המורה לא אישר את הבקשה. בדקו את הקוד ונסו שוב.' : 'הכניסו את קוד הכיתה שקיבלתם מהמורה.', null, '<button class="btn ghost" data-act="logout">יציאה</button>');
   return `<div class="auth"><form class="card" data-form="join"><label for="j-code">קוד הכיתה</label><input id="j-code" class="code" autocapitalize="characters" autocorrect="off" spellcheck="false" required><div class="acts"><button class="btn or wide">שליחת בקשה</button></div><div class="status" role="alert"></div></form>
-    ${teacherInfo === null && !p ? `<div class="card"><b>זה חשבון המורה?</b><p class="mute" style="margin:4px 0 10px">עוד לא הוגדר מורה באפליקציה. אם פתחת את החשבון הזה בתור מורה, הגדר אותו כאן.</p><label for="t-name">השם שלך</label><input id="t-name" autocomplete="name"><div class="acts"><button class="btn wide" data-act="claimTeacher">הגדר אותי כמורה</button></div><div class="status" id="t-status" role="alert"></div></div>` : ''}</div>`;
+    ${teacherInfo === null && !p ? `<div class="card"><b>זה חשבון המורה?</b><p class="mute" style="margin:4px 0 10px">עוד לא הוגדר מורה באפליקציה. אם פתחת את החשבון הזה בתור מורה, הגדר אותו כאן.</p><label for="t-name">השם שלך</label><input id="t-name" autocomplete="name"><div class="acts"><button class="btn wide" data-act="claimTeacher">הגדר אותי כמורה</button></div><div class="status" id="t-status" role="alert"></div></div>` : ''}</div>${themeCard()}`;
 }
 function vWaiting() {
   band([], 'ממתין לאישור המורה', `שלום ${S.profile.name}. הבקשה להצטרף ל${S.myClass?.name || 'כיתה'} נשלחה.`, null, '<button class="btn ghost" data-act="logout">יציאה</button>');
-  return `<div class="card empty">ברגע שהמורה יאשר, השלבים יופיעו כאן בלי לרענן את הדף.<br><br><button class="btn ghost" data-act="cancelJoin">ביטול הבקשה וקוד אחר</button></div>${installTip()}`;
+  return `<div class="card empty">ברגע שהמורה יאשר, השלבים יופיעו כאן בלי לרענן את הדף.<br><br><button class="btn ghost" data-act="cancelJoin">ביטול הבקשה וקוד אחר</button></div>${installTip()}${themeCard()}`;
 }
 
 
@@ -445,7 +449,7 @@ function vFeedback(u, forTeacher) {
     ${u.status !== 'reviewed' && !forTeacher ? '<div class="note" style="margin-bottom:14px">המורה עוד לא בדק. הציון והמשוב של המורה יופיעו כאן.</div>' : ''}
     ${u.summary ? `<div class="note" style="margin-bottom:14px"><b>${esc(u.summary)}</b></div>` : ''}
     ${PARTS.map(([k, l]) => `<section class="card fb"><h3>${l}${u.status === 'reviewed' && u.parts?.[k] != null ? `<span class="pill ${pillCls(u.parts[k])}">${u.parts[k]}</span>` : ''}</h3>${k === 'code' ? `<pre class="code">${esc(u[k] || '(ריק)')}</pre>` : `<div class="q">${esc(u[k] || '(ריק)')}</div>`}${u.feedback?.[k] ? `<p style="margin:10px 0 0">${esc(u.feedback[k])}</p>` : ''}</section>`).join('')}
-    ${u.errors?.length ? `<section class="sec"><h2>סוג הטעות</h2><div class="chips">${u.errors.map(t => `<span class="pill" style="background:#fde8e6;color:#9b1c14">${esc(t)}</span>`).join('')}</div></section>` : ''}
+    ${u.errors?.length ? `<section class="sec"><h2>סוג הטעות</h2><div class="chips">${u.errors.map(t => `<span class="pill errp" style="background:#fde8e6;color:#9b1c14">${esc(t)}</span>`).join('')}</div></section>` : ''}
     ${u.hint ? `<section class="sec"><h2>רמז להמשך</h2><div class="note">${esc(u.hint)}</div></section>` : ''}
     ${u.status === 'reviewed' && u.solution ? `<section class="sec"><h2>✅ הפתרון הנכון</h2><pre class="code" dir="ltr">${esc(u.solution)}</pre></section>` : ''}
     ${!forTeacher && u.status === 'reviewed' ? aiFeedbackHtml(u, false) : ''}
@@ -636,7 +640,7 @@ function vTWait() {
   const rej = myT.status === 'rejected' || myT.status === 'removed';
   band([], rej ? 'החשבון לא אושר' : 'ממתינים לאישור', myT.name);
   return `<div class="auth"><div class="card"><h2>${rej ? 'מנהל האפליקציה לא אישר את החשבון' : 'הבקשה נשלחה ✓'}</h2><p>${rej ? 'אם זו טעות, פנו למנהל האפליקציה.' : 'מנהל האפליקציה צריך לאשר את החשבון שלך כמורה. ברגע שיאשר, הדף ייפתח לבד.'}</p>
-    <div class="acts"><button class="btn ghost" data-act="logout">יציאה</button><button class="btn ghost" data-act="account">מחיקת החשבון</button></div></div></div>`;
+    <div class="acts"><button class="btn ghost" data-act="logout">יציאה</button><button class="btn ghost" data-act="account">מחיקת החשבון</button></div></div></div>${themeCard()}`;
 }
 function vTTeachers() {
   const ts = [...S.teachers].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)), pend = ts.filter(t => t.status === 'pending'), ok = ts.filter(t => t.status === 'approved'), other = ts.filter(t => !['pending', 'approved'].includes(t.status));
@@ -769,7 +773,7 @@ function sheetBusy() { return !sheet.hidden && sheet.contains(document.activeEle
 addEventListener('hashchange', () => { scrollTo(0, 0); render(); toCourses(); });
 
 /* ---------- sheet ---------- */
-function openSheet(title, html) { setTimeout(() => liveTick(), 50); $('#stitle').textContent = title; sbody.innerHTML = html; mountSims(sbody); sheet.hidden = false; sbody.querySelector('input,textarea,select')?.focus({ preventScroll: true }); }
+function openSheet(title, html) { setTimeout(() => liveTick(), 50); $('#stitle').textContent = title; sbody.innerHTML = html; mountSims(sbody); sheet.hidden = false; sbody.querySelector('input:not([type=password]),textarea,select')?.focus({ preventScroll: true }); }
 function closeSheet() { sheet.hidden = true; sbody.innerHTML = ''; render(); }
 
 /* ---------- auth flows ---------- */
@@ -1029,10 +1033,11 @@ const A = {
   async annSave(cid) { const t = val('an-t').slice(0, 400); if (!t) return setStatus('כתבו הודעה.'); try { await updateDoc(doc(db, 'classes', cid), { ann: { t, at: Date.now() } }); closeSheet(); toast('ההודעה נשלחה לכיתה'); } catch { setStatus('השליחה נכשלה'); } },
   async annClear(cid) { try { await updateDoc(doc(db, 'classes', cid), { ann: null }); closeSheet(); toast('ההודעה הוסרה'); } catch { setStatus('השמירה נכשלה'); } },
   annSeen(cid) { try { localStorage.setItem('ann_' + cid, String(S.myClass?.ann?.at || '')); } catch {} render(); },
+  setTheme(k, b) { try { localStorage.setItem('theme', k); } catch {} window.applyTheme?.(); b.closest('.seg')?.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); },
   account() {
     const who = teacher ? (isAdmin ? teacherInfo?.name : myT?.name) : (S.profile?.name || myT?.name || '');
     openSheet('החשבון שלי', `<section class="card"><b>${esc(who || '')}</b><p class="mute" style="margin:4px 0 8px" dir="ltr">@${esc(auth.currentUser.email.split('@')[0])}</p>
-      <div class="acts"><button class="btn ghost sm" data-act="logout">יציאה</button><a class="btn ghost sm" href="privacy.html" target="_blank">מדיניות פרטיות</a><a class="btn ghost sm" href="terms.html" target="_blank">תנאי שימוש</a></div></section>
+      <div class="acts"><button class="btn ghost sm" data-act="logout">יציאה</button><a class="btn ghost sm" href="privacy.html" target="_blank">מדיניות פרטיות</a><a class="btn ghost sm" href="terms.html" target="_blank">תנאי שימוש</a></div></section>${themeCard()}
       <section class="card danger"><b>🗑️ מחיקת החשבון</b>${isAdmin ? `<p class="mute" style="margin:6px 0 0">אתה מנהל האפליקציה, ולכן אי אפשר למחוק את החשבון שלך מכאן: בלעדיו אף מורה לא יוכל להיות מאושר. אפשר למחוק כיתות ותלמידים אחד-אחד.</p>`
         : `<p style="margin:6px 0 8px">${teacher ? 'יימחקו לצמיתות החשבון, כל הכיתות, התלמידים ברשימות שלך, ההגשות, החומר שהעלית והמשובים. לתלמידים יישאר חשבון, והם יוכלו להצטרף לכיתה אחרת.' : 'יימחקו לצמיתות החשבון, ההגשות, ההתקדמות, המשובים והשיחות עם המורה. אי אפשר לשחזר אחר כך.'}</p>
         <label for="del-pass">כדי לאשר, הקלידו את הסיסמה</label><input id="del-pass" type="password" autocomplete="current-password">
@@ -1316,7 +1321,7 @@ const A = {
   settings() {
     const t = S.notify?.topic; if (!rulesText) fetch('firestore.rules', { cache: 'no-store' }).then(r => r.text()).then(x => { rulesText = x; }).catch(() => {});
     openSheet('הגדרות', `<section class="card"><b>החשבון שלי</b><p class="mute" style="margin:6px 0 8px">${esc((isAdmin ? teacherInfo?.name : myT?.name) || '')} · <span dir="ltr">@${esc(auth.currentUser.email.split('@')[0])}</span></p>
-      <div class="acts"><button class="btn ghost sm" data-act="logout">יציאה</button><button class="btn ghost sm" data-act="account">מחיקת החשבון</button><a class="btn ghost sm" href="privacy.html" target="_blank">מדיניות פרטיות</a><a class="btn ghost sm" href="terms.html" target="_blank">תנאי שימוש</a></div></section>
+      <div class="acts"><button class="btn ghost sm" data-act="logout">יציאה</button><button class="btn ghost sm" data-act="account">מחיקת החשבון</button><a class="btn ghost sm" href="privacy.html" target="_blank">מדיניות פרטיות</a><a class="btn ghost sm" href="terms.html" target="_blank">תנאי שימוש</a></div></section>${themeCard()}
       <section class="card"><b>AI לכתיבת חומר</b><p class="mute" style="margin:6px 0 0">ה-AI עוזר רק לך: לכתוב נושאים ולסדר קבצים. את התשובות של התלמידים בודק רק אתה.</p><p style="margin:6px 0">${aiState === 'on' ? '✅ פועל.' : aiState === 'off' ? '⛔ עוד לא מופעל בפרויקט.' : 'עוד לא נבדק.'}</p>
       ${aiState !== 'on' ? `<p class="mute" style="margin:0 0 8px">הפעלה חד-פעמית: ב-Firebase, בתפריט הצד, פותחים <b dir="ltr">AI Logic</b>, לוחצים <b dir="ltr">Get started</b> ובוחרים <b dir="ltr">Gemini Developer API</b> (חינמי).</p>` : ''}
       <button class="btn sm" data-act="aiTest">בדיקת חיבור ל-AI</button><div class="status" id="ai-status"></div></section>
@@ -1588,7 +1593,7 @@ function vPractice(l, r) {
   if (i == null) {
     const ok = answered.filter(x => x?.ok).length, wrong = pr.map((_, j) => j).filter(j => !answered[j]?.ok);
     const byL = [1, 2, 3].map(v => { const js = pr.map((q, j) => [q, j]).filter(([q]) => q.lvl === v); return `<div><b>${js.filter(([, j]) => answered[j]?.ok).length}/${js.length}</b><small>${LVL[v][0]}</small></div>`; }).join('');
-    return `${dots}<section class="card celebrate" style="background:linear-gradient(160deg,#eefaf4,#eaf7ff);border-color:#bfe6d3"><div class="trophy">${ok >= 8 ? '🥇' : ok >= 5 ? '💪' : '🌱'}</div><h2>סיימת את התרגול!</h2><p class="mute" style="margin:0">${ok} מתוך ${n} נכונות בניסיון הראשון · +${practicePts(l, r)} נקודות</p>
+    return `${dots}<section class="card celebrate" style="background:linear-gradient(160deg,#eefaf4,#eaf7ff);border-color:#bfe6d3" data-okc><div class="trophy">${ok >= 8 ? '🥇' : ok >= 5 ? '💪' : '🌱'}</div><h2>סיימת את התרגול!</h2><p class="mute" style="margin:0">${ok} מתוך ${n} נכונות בניסיון הראשון · +${practicePts(l, r)} נקודות</p>
       <div class="celstats">${byL}</div>
       ${wrong.length ? `<button class="btn or" data-act="prRetry" data-id="${esc(l.id)}">לתרגל שוב את ${wrong.length} השאלות שטעיתי</button><p class="mute" style="margin:8px 0 0;font-size:14px">בתרגול החוזר לא מקבלים נקודות, אבל זו הדרך הכי טובה לסגור פערים.</p>` : '<p style="margin:8px 0 0"><b>כל התשובות נכונות. מצוין!</b></p>'}${backBtn()}</section>${nextBox(l, r)}
       <div class="acts"><button class="btn ghost" data-act="coursePage" data-id="${esc(l.id)}" data-p="${l.pages.length}">חזרה לשאלות הסיום</button></div>`;
@@ -2178,7 +2183,7 @@ function revHtml(x, q, isText) {
 }
 let lcRedraw = null;
 /* ---------- הרצת C# בטלפון (csharp.js נטען רק בלחיצה הראשונה) ---------- */
-let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011110');
+let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011233');
 const isCs = (subject, code = '') => (subject || 'C#') === 'C#' || /Console\.\w+\s*\(/.test(code);
 // src: ה-id של תיבת הקוד (textarea) או של ה-pre שמציג קוד
 const runBox = src => `<div class="csrun" id="csr-${src}"><button type="button" class="btn ghost csbtn" data-act="csRun" data-id="${src}">▶ הרצה</button><div class="csin" hidden><label for="csi-${src}">קלט לתוכנית <small>(כל שורה היא Console.ReadLine אחד)</small></label><textarea id="csi-${src}" class="code" dir="ltr" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea></div><div class="csout" aria-live="polite"></div></div>`;
