@@ -2,3 +2,4 @@ __pycache__/
 tests/out/
 tests/out-*.log
 node_modules/
+*-debug.log
