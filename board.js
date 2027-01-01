@@ -1,7 +1,7 @@
 // לוח משותף ושיחה בין מורה לתלמיד.
 // המסמך sessions/{uid של התלמיד}: מצב השיחה. בתוכו strokes (קווים שצוירו) ו-msgs (הודעות).
 // הלוח נפתח מעל הדף (לא בתוך #app), כדי שרענון של האפליקציה לא ימחק את מה שמצויר.
-import { collection, doc, setDoc, updateDoc, onSnapshot, writeBatch, getDocs } from './vendor/firebase.js?h=a7d014fdd1';
+import { collection, doc, setDoc, updateDoc, onSnapshot, writeBatch, getDocs } from './vendor/firebase.js?h=2641440ffe';
 
 const W = 1000, H = 1300, FLUSH = 250, HERE = 70000;
 const COLORS = [['#1d2b3a', 'שחור'], ['#0a63d8', 'כחול'], ['#d9423a', 'אדום'], ['#16946a', 'ירוק']];

@@ -442,3 +442,7 @@ body:has(.fab) #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .csrun .cslbl{display:block;margin-top:8px;font-size:15px}
 .csrun .res{margin:8px 0}
 .csrun .csin textarea{min-height:0;height:80px}
+/* בלי אינטרנט */
+#net{position:sticky;top:0;z-index:30;padding:9px 14px;font-size:14px;line-height:1.45;text-align:center}
+#net.off{background:#3b3f46;color:#fff}
+#net.sync{background:#fff3cd;color:#5c4300}

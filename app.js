@@ -1,29 +1,36 @@
 import { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator, deleteUser, EmailAuthProvider, reauthenticateWithCredential,
-  getFirestore, collection, doc, getDoc, setDoc as fsSetDoc, addDoc as fsAddDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch as fsWriteBatch, connectFirestoreEmulator, getDocs } from './vendor/firebase.js?h=a7d014fdd1';
+  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, waitForPendingWrites, terminate, clearIndexedDbPersistence, collection, doc, getDoc, setDoc as fsSetDoc, updateDoc as fsUpdateDoc, deleteDoc as fsDeleteDoc, onSnapshot, query, where, writeBatch as fsWriteBatch, connectFirestoreEmulator, getDocs } from './vendor/firebase.js?h=2641440ffe';
 // כל מה שמורה יוצר מסומן בשם שלו (owner), כדי שכל מורה יראה רק את שלו.
 const OWNED = new Set(['classes', 'stages', 'exercises', 'lessons', 'keys', 'notes', 'lrev']);
 const stamp = (r, d) => teacher && d && typeof d === 'object' && OWNED.has(r.type === 'collection' ? r.id : r.parent?.id) ? { ...d, owner: auth.currentUser.uid } : d;
-const setDoc = (r, d, o) => fsSetDoc(r, stamp(r, d), o), addDoc = (r, d) => fsAddDoc(r, stamp(r, d));
-const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); return b; };
-import * as CFG from './firebase-config.js?v=202701011022';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011022';
-import { COURSES } from './courses.js?v=202701011022';
-import { FIGS } from './figs.js?v=202701011022';
-import { mountSims } from './sims.js?v=202701011022';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202701011022';
-import { PRACTICE } from './practice.js?v=202701011022';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011022';
-import { PREDICT } from './pneu/predict.js?v=202701011022';
-import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011022';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011022';
-import { openBoard, closeBoard, boardOpen } from './board.js?v=202701011022';
+// בלי אינטרנט: כל כתיבה נשמרת מיד בטלפון ונשלחת לבד כשהחיבור חוזר (גם אחרי סגירת האפליקציה).
+// השרת לא עונה כשאין חיבור, ולכן לא מחכים לו: אחרת המסך נתקע על "שולח…".
+let pend = 0, strict = false;
+const soft = p => { pend++; netUI(); let fin = false; const done = p.finally(() => { fin = true; pend--; netUI(); }); done.catch(err => console.warn('write', err?.code || err));
+  if (strict) return done;
+  return Promise.race([done, new Promise(r => setTimeout(r, navigator.onLine ? 10000 : 250))]).then(v => { if (!fin) netUI(true); return v; }); };
+const setDoc = (r, d, o) => soft(fsSetDoc(r, stamp(r, d), o)), updateDoc = (r, d) => soft(fsUpdateDoc(r, d)), deleteDoc = r => soft(fsDeleteDoc(r));
+const addDoc = (c, d) => { const r = doc(c); return setDoc(r, d).then(() => r); };
+const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b), commit = b.commit.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); b.commit = () => soft(commit()); return b; };
+import * as CFG from './firebase-config.js?v=202701011058';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011058';
+import { COURSES } from './courses.js?v=202701011058';
+import { FIGS } from './figs.js?v=202701011058';
+import { mountSims } from './sims.js?v=202701011058';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202701011058';
+import { PRACTICE } from './practice.js?v=202701011058';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011058';
+import { PREDICT } from './pneu/predict.js?v=202701011058';
+import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011058';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011058';
+import { openBoard, closeBoard, boardOpen } from './board.js?v=202701011058';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
 const EMU = new URLSearchParams(location.search).has('emu');
 const configured = !String(firebaseConfig.apiKey).startsWith('PASTE');
 const fb = initializeApp(EMU ? { apiKey: 'demo-key', authDomain: 'demo-maslul.firebaseapp.com', projectId: 'demo-maslul', appId: 'demo' } : firebaseConfig);
-const auth = getAuth(fb), db = getFirestore(fb);
+const auth = getAuth(fb), db = (() => { try { return initializeFirestore(fb, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); } catch (err) { console.warn('offline cache', err); return getFirestore(fb); } })();
 initAI(fb, CFG.aiModels);
 if (EMU) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectFirestoreEmulator(db, '127.0.0.1', 8080); }
 const DOMAIN = '@students.maslul.app';
@@ -113,7 +120,20 @@ function md(t) {
 const app = $('#app'), head = $('#head'), sheet = $('#sheet'), sbody = $('#sbody');
 const val = id => (document.getElementById(id)?.value ?? '').trim();
 const setStatus = m => { const s = sbody.querySelector('.status') || app.querySelector('.status'); if (s) s.textContent = m; };
-function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
+/* ---------- מצב בלי אינטרנט ---------- */
+let wasOff = !navigator.onLine;
+function netUI(queued) {
+  const el = document.getElementById('net'); if (!el) return; const off = !navigator.onLine;
+  if (off) wasOff = true;
+  el.hidden = !off && !(pend && wasOff);
+  el.className = off ? 'off' : 'sync';
+  el.textContent = off ? `📴 אין אינטרנט. אפשר להמשיך לעבוד: מה ששומרים נשמר בטלפון ויישלח לבד כשהחיבור יחזור.${pend ? ` (${pend === 1 ? 'שינוי אחד ממתין' : `${pend} שינויים ממתינים`})` : ''}` : '⏳ החיבור חזר. שולח את מה שנשמר…';
+}
+addEventListener('offline', () => netUI());
+addEventListener('online', () => { netUI(); if (!wasOff) return; waitForPendingWrites(db).then(() => { wasOff = false; netUI(); toast('✓ החיבור חזר, וכל מה שנשמר בלי אינטרנט נשלח'); }).catch(() => {}); });
+// יציאה מהחשבון מוחקת את העותק שנשמר בטלפון (טלפון משותף: התלמיד הבא לא יראה אותו)
+async function wipeLocal() { try { await terminate(db); await clearIndexedDbPersistence(db); } catch (err) { console.warn('clear cache', err); } }
+function toast(m) { if (!navigator.onLine && pend && /נשלח|נשמר|נשלחו/.test(m)) m = '📴 ' + m.replace(/[.!]$/, '') + ': נשמר בטלפון, ויישלח לבד כשיחזור האינטרנט'; const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
 async function copy(text) { try { await navigator.clipboard.writeText(text); toast('הועתק'); } catch { toast('לא הצלחתי להעתיק'); } }
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.at ?? 0) - (b.at ?? 0);
 const date = t => t ? new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' }) + ' ' + new Date(t).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -757,7 +777,7 @@ const normUser = u => u.trim().toLowerCase();
 const userOk = u => /^[a-z0-9._-]{3,24}$/.test(u);
 const PASS_MSG = 'סיסמה: לפחות 8 תווים, ובהם לפחות אות אחת ומספר אחד.';
 const passOk = p => p.length >= 8 && /[A-Za-z\u0590-\u05FF]/.test(p) && /\d/.test(p);
-function authErr(e) { const c = e?.code || ''; return c.includes('email-already-in-use') ? 'שם המשתמש הזה תפוס. בחרו שם אחר.' : c.includes('weak-password') ? PASS_MSG : c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') ? 'שם המשתמש או הסיסמה לא נכונים.' : c.includes('too-many-requests') ? 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.' : c.includes('network') ? 'אין חיבור לאינטרנט.' : 'משהו השתבש: ' + (c || e?.message); }
+function authErr(e) { const c = e?.code || ''; return c.includes('email-already-in-use') ? 'שם המשתמש הזה תפוס. בחרו שם אחר.' : c.includes('weak-password') ? PASS_MSG : c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') ? 'שם המשתמש או הסיסמה לא נכונים.' : c.includes('too-many-requests') ? 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.' : c.includes('network') ? 'אין חיבור לאינטרנט. כדי להיכנס או להירשם צריך חיבור. אחרי הכניסה אפשר לעבוד גם בלי.' : 'משהו השתבש: ' + (c || e?.message); }
 // מיד אחרי פתיחת חשבון, החיבור למסד הנתונים עובר למשתמש החדש רק אחרי רגע.
 // כתיבה באותו רגע נרשמת בשם "אורח" ולא מגיעה (זה מה שתקע הרשמות באייפון). מחכים שהמעבר יסתיים.
 async function fsReady() {
@@ -987,7 +1007,10 @@ const A = {
 
   close: closeSheet,
   tab(id) { tab = id; render(); },
-  async logout() { await signOut(auth); location.hash = 'login'; },
+  async logout() {
+    try { await Promise.race([waitForPendingWrites(db), new Promise((_, j) => setTimeout(j, navigator.onLine ? 6000 : 1500))]); }
+    catch { if (!confirm('יש שינויים שעוד לא נשלחו, כי אין אינטרנט. אם תצאו עכשיו הם יימחקו. לצאת בכל זאת?')) return; }
+    await signOut(auth); await wipeLocal(); location.hash = 'login'; location.reload(); },
   qcAdd(t, b) { const ta = document.getElementById(b.closest('.qc').dataset.t); if (!ta) return; ta.value = ta.value.trim() ? ta.value.trim() + '\n' + t : t; ta.focus(); },
   async qcSave(_, b) { const box = b.closest('.qc'), tid = box.dataset.t, t = (document.getElementById(tid)?.value || '').trim();
     if (!t) return toast('כתבו קודם משוב בתיבה, ואז שמרו אותו');
@@ -1018,15 +1041,16 @@ const A = {
   async deleteAccount(_, b) {
     const st = document.getElementById('del-status'), pass = val('del-pass'), u = auth.currentUser;
     if (!pass) return (st.textContent = 'הקלידו את הסיסמה.');
+    if (!navigator.onLine) return (st.textContent = 'כדי למחוק את החשבון צריך חיבור לאינטרנט.');
     b.disabled = true; st.textContent = 'בודק את הסיסמה…';
     try { await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pass)); }
     catch (err) { b.disabled = false; return (st.textContent = authErr(err)); }
-    st.textContent = 'מוחק…'; deleting = true;
+    st.textContent = 'מוחק…'; deleting = true; strict = true;
     try {
       if (teacher) await wipeTeacher(u.uid); else if (myT) await deleteDoc(doc(db, 'teachers', u.uid)); else await wipeStudent(u.uid, false);
-      await deleteUser(u);
-    } catch (err) { console.warn(err); b.disabled = false; deleting = false; return (st.textContent = isDenied(err) ? 'המחיקה נחסמה: מנהל האפליקציה צריך לעדכן את חוקי האבטחה. נסו שוב מאוחר יותר.' : 'המחיקה לא הושלמה. בדקו את החיבור ונסו שוב.'); }
-    closeSheet(); location.hash = 'login'; toast('החשבון נמחק');
+      await deleteUser(u); strict = false;
+    } catch (err) { console.warn(err); b.disabled = false; deleting = false; strict = false; return (st.textContent = isDenied(err) ? 'המחיקה נחסמה: מנהל האפליקציה צריך לעדכן את חוקי האבטחה. נסו שוב מאוחר יותר.' : 'המחיקה לא הושלמה. בדקו את החיבור ונסו שוב.'); }
+    closeSheet(); await wipeLocal(); location.hash = 'login'; sessionStorage.setItem('deleted', '1'); location.reload();
   },
   async approve(id) { await updateDoc(doc(db, 'users', id), { status: 'approved', approvedAt: Date.now() }); toast('אושר'); },
   forgot() { openSheet('שכחתי שם משתמש או סיסמה', `<p><b>שכחתי את שם המשתמש</b><br>פנו למורה. המורה רואה את שם המשתמש שלכם ברשימת הכיתה.</p>
@@ -1847,6 +1871,10 @@ function vLessonS(l) {
       return `<div class="card"><div class="row" style="border:0;padding:0"><div class="grow"><b>שאלה ${i + 1}</b> <span class="kind">${esc(LQ[q.type] || '')}</span><br><small>${qStat(x)}</small></div><button class="btn ${x?.ok || x?.pending ? 'ghost' : 'or'} sm" data-act="lessonQ" data-id="${esc(l.id)}" data-q="${i}">${x ? (x.pending ? 'לצפייה' : x.rev ? 'לצפייה במשוב' : x.ok ? 'שוב' : 'לנסות שוב') : 'לפתור'}</button></div>
         ${x?.rev?.fb && !x.pending ? `<p class="mute" style="margin:8px 0 0">👩‍🏫 ${esc(x.rev.fb)}</p>` : ''}${x && !x.ok && !x.pending && !x.rev && q.explain ? `<details style="margin-top:8px"><summary><b>דרך הפתרון</b></summary><div class="lesson">${md(q.explain)}</div></details>` : ''}</div>`; }).join('')}</section>` : ''}`;
 }
+// ההתקדמות של התלמיד נשמרת קודם בזיכרון. עדכון שמגיע מהמסד יכול להביא עותק ישן יותר (לפני השמירה האחרונה),
+// ואז תשובה שנענתה הרגע הייתה נעלמת בשמירה הבאה. לכן עותק ישן מהשמירה האחרונה שלנו לא מחליף אותה.
+const myRuns = {};
+const freshRuns = snap => snap.docs.map(d => { const r = { ...d.data(), id: d.id }, m = myRuns[r.id]; if (m && (r.at || 0) < m.at) return { ...r, ...m }; if (m) delete myRuns[r.id]; return r; });
 async function saveRun(l, i, ok, extra = {}) {
   const uid = auth.currentUser.uid, id = l.id + '_' + uid, run = runOf(l.id, uid), res = { ...(run?.res || {}) }, isL = S.lessons.includes(l), was = isL && lessonStatus(l, uid).done;
   if (i != null) { const cur = res['q' + i] || { tries: 0, ok: false }; res['q' + i] = { tries: cur.tries + 1, ok: cur.ok || !!ok, at: now(), ...extra }; if (!cur.ok && ok) res['q' + i].okTry = cur.tries + 1; else if (cur.okTry) res['q' + i].okTry = cur.okTry; }
@@ -1854,8 +1882,9 @@ async function saveRun(l, i, ok, extra = {}) {
   if (extra.check) res['c' + extra.check[0]] = extra.check[1];
   if (extra.set) Object.assign(res, extra.set);
   res.days = [...new Set([...(res.days || []), dayKey(now())])].slice(-200);
-  const data = { uid, lessonId: l.id, classId: l.classId, read: true, res, at: now() };
+  const data = { uid, lessonId: l.id, classId: l.classId, read: true, res, at: Math.max(now(), (run?.at || 0) + 1) };
   if (run) Object.assign(run, data); else S.runs.push({ id, ...data });
+  myRuns[id] = data;
   liveEvt(l, i, ok, extra);
   if (isL && !was && lessonStatus(l, uid).done) notifyT('lesson', '🏆 קורס הושלם', `${fname()} סיים/ה את "${l.title}"`);
   if (extra.set?.sub) notifyT('exam', '📝 מבחן הוגש', `${fname()} הגיש/ה את המבחן "${l.title}". הציון: ${extra.set.sub.score}`);
@@ -2147,7 +2176,7 @@ function revHtml(x, q, isText) {
 }
 let lcRedraw = null;
 /* ---------- הרצת C# בטלפון (csharp.js נטען רק בלחיצה הראשונה) ---------- */
-let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011022');
+let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011058');
 const isCs = (subject, code = '') => (subject || 'C#') === 'C#' || /Console\.\w+\s*\(/.test(code);
 // src: ה-id של תיבת הקוד (textarea) או של ה-pre שמציג קוד
 const runBox = src => `<div class="csrun" id="csr-${src}"><button type="button" class="btn ghost csbtn" data-act="csRun" data-id="${src}">▶ הרצה</button><div class="csin" hidden><label for="csi-${src}">קלט לתוכנית <small>(כל שורה היא Console.ReadLine אחד)</small></label><textarea id="csi-${src}" class="code" dir="ltr" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea></div><div class="csout" aria-live="polite"></div></div>`;
@@ -2396,11 +2425,12 @@ sheet.addEventListener('click', ev => { if (ev.target === sheet) closeSheet(); }
 addEventListener('keydown', ev => { if (ev.key === 'Escape' && !sheet.hidden) closeSheet(); });
 
 /* ---------- boot ---------- */
+netUI();
 if (!configured && !EMU) render();
 else onAuthStateChanged(auth, async user => {
   stopAll(); ready = false; teacher = false;
   try { const t = await getDoc(doc(db, 'config', 'teacher')); teacherInfo = t.exists() ? t.data() : null; } catch { teacherInfo = undefined; }
-  if (!user) { try { localStorage.removeItem('maslul-uid'); } catch {} ready = true; render(); return; }
+  if (!user) { try { localStorage.removeItem('maslul-uid'); } catch {} ready = true; render(); if (sessionStorage.getItem('deleted')) { sessionStorage.removeItem('deleted'); toast('החשבון נמחק'); } return; }
   teacher = isAdmin = teacherInfo?.uid === user.uid; myT = null;
   if (!teacher) { try { const t = await getDoc(doc(db, 'teachers', user.uid)); myT = t.exists() ? t.data() : null; } catch { myT = null; } teacher = myT?.status === 'approved'; }
   try { if (teacher) localStorage.removeItem('maslul-uid'); else localStorage.setItem('maslul-uid', user.uid); } catch {}
@@ -2458,7 +2488,7 @@ else onAuthStateChanged(auth, async user => {
         listen(query(collection(db, 'exercises'), where('classId', '==', key), where('open', '==', true)), 'exercises');
         listen(query(collection(db, 'subs'), where('uid', '==', uid)), 'subs');
         subsc.push(onSnapshot(query(collection(db, 'lessons'), where('assigned', 'array-contains', uid)), snap => { setLessons(snap.docs.map(d => ({ ...d.data(), id: d.id })).filter(l => l.classId === key)); S.got.lessons = true; render(); drainSim(); }, err => console.warn('lessons', err)));
-        subsc.push(onSnapshot(query(collection(db, 'lessonRuns'), where('uid', '==', uid)), snap => { S.runs = snap.docs.map(d => ({ ...d.data(), id: d.id })); applyRevs(); S.got.runs = true; render(); drainSim(); }, err => console.warn('runs', err)));
+        subsc.push(onSnapshot(query(collection(db, 'lessonRuns'), where('uid', '==', uid)), snap => { S.runs = freshRuns(snap); applyRevs(); S.got.runs = true; render(); drainSim(); }, err => console.warn('runs', err)));
         subsc.push(onSnapshot(query(collection(db, 'lrev'), where('uid', '==', uid)), snap => { const old = S.lrev.length, n = snap.docs.length; S.lrev = snap.docs.map(d => ({ ...d.data(), id: d.id })); applyRevs(); if (lcRedraw && !sheet.hidden && document.getElementById('lc-code')) lcRedraw(); if (S.got.lrev && n >= old && snap.docChanges().length) { toast('👩‍🏫 המורה בדק את התשובה שלך'); navigator.vibrate?.(120); } S.got.lrev = true; render(); }, err => console.warn('lrev', err)));
       }
     }
