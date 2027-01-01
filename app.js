@@ -18,18 +18,18 @@ const soft = p => { pend++; netUI(); let fin = false; const done = p.finally(() 
 const setDoc = (r, d, o) => soft(fsSetDoc(r, stamp(r, d), o)), updateDoc = (r, d) => soft(fsUpdateDoc(r, d)), deleteDoc = r => soft(fsDeleteDoc(r));
 const addDoc = (c, d) => { const r = doc(c); return setDoc(r, d).then(() => r); };
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b), commit = b.commit.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); b.commit = () => soft(commit()); return b; };
-import * as CFG from './firebase-config.js?v=202701011345';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011345';
-import { COURSES } from './courses.js?v=202701011345';
-import { FIGS } from './figs.js?v=202701011345';
-import { mountSims } from './sims.js?v=202701011345';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202701011345';
-import { PRACTICE } from './practice.js?v=202701011345';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011345';
-import { PREDICT } from './pneu/predict.js?v=202701011345';
-import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011345';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011345';
-import { openBoard, closeBoard, boardOpen, openSaved } from './board.js?v=202701011345';
+import * as CFG from './firebase-config.js?v=202701011353';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701011353';
+import { COURSES } from './courses.js?v=202701011353';
+import { FIGS } from './figs.js?v=202701011353';
+import { mountSims } from './sims.js?v=202701011353';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202701011353';
+import { PRACTICE } from './practice.js?v=202701011353';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701011353';
+import { PREDICT } from './pneu/predict.js?v=202701011353';
+import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701011353';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701011353';
+import { openBoard, closeBoard, boardOpen, openSaved } from './board.js?v=202701011353';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -2312,7 +2312,7 @@ function revHtml(x, q, isText) {
 }
 let lcRedraw = null;
 /* ---------- הרצת C# בטלפון (csharp.js נטען רק בלחיצה הראשונה) ---------- */
-let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011345');
+let CS = null; const csLib = () => CS ||= import('./csharp.js?v=202701011353');
 const isCs = (subject, code = '') => (subject || 'C#') === 'C#' || /Console\.\w+\s*\(/.test(code);
 // src: ה-id של תיבת הקוד (textarea) או של ה-pre שמציג קוד
 const runBox = src => `<div class="csrun" id="csr-${src}"><button type="button" class="btn ghost csbtn" data-act="csRun" data-id="${src}">▶ הרצה</button><div class="csin" hidden><label for="csi-${src}">קלט לתוכנית <small>(כל שורה היא Console.ReadLine אחד)</small></label><textarea id="csi-${src}" class="code" dir="ltr" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea></div><div class="csout" aria-live="polite"></div></div>`;

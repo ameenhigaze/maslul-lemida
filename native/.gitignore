@@ -10,3 +10,4 @@ ios/App/build/
 *.keystore
 *.jks
 keystore.properties
+ios/App/CapApp-SPM/symlinks/
