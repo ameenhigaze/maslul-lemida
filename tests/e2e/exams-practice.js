@@ -16,10 +16,10 @@ const pass = async (P, co, p) => { await P.click(`[data-act=selfCheck][data-o="$
   const errs = []; for (const [n, p] of [['T', T], ['N', N], ['D', D]]) { p.on('pageerror', e => errs.push(n + ' pageerror ' + e.message)); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(n + ' ' + m.type() + ' ' + m.text().slice(0, 200)); }); }
   const step = async (n, f) => { try { await f(); console.log('OK', n); } catch (e) { console.log('FAIL', n, e.message.split('\n')[0]); for (const [k, p] of [['T', T], ['N', N], ['D', D]]) await p.screenshot({ path: shots + 'fail-' + k + '.png', fullPage: true }); console.log(errs.join('\n')); throw e; } };
   await step('setup', async () => {
-    await T.goto(URL); await T.click('text=פתיחת חשבון מורה'); await T.fill('#s-name', 'אמין המורה'); await T.fill('#s-user', 'teacher'); await T.fill('#s-pass', 'secret123'); await T.click('form button');
+    await T.goto(URL); await T.click('text=פתיחת חשבון מורה'); await T.fill('#s-name', 'אמין המורה'); await T.fill('#s-user', 'teacher'); await T.fill('#s-pass', 'secret123'); await T.check('#s-ok'); await T.click('form button');
     await T.waitForSelector('text=כיתה חדשה', { timeout: 15000 }); await T.click('[data-act=classForm]'); await T.fill('#f-name', "י'1"); await T.click('[data-act=saveClass]'); await T.waitForSelector('[data-act=seed]');
     await T.click('[data-act=tab][data-id=students]'); const code = (await T.textContent('.code-box b')).trim();
-    for (const [P, name, u] of [[N, 'נועה לוי', 'noa'], [D, 'דן כהן', 'dan']]) { await P.goto(URL); await P.click('a[href="#signup"]'); await P.fill('#s-name', name); await P.fill('#s-user', u); await P.fill('#s-pass', 'pass1234'); await P.fill('#s-code', code); await P.click('form button'); await P.waitForSelector('text=ממתין לאישור המורה', { timeout: 15000 }); }
+    for (const [P, name, u] of [[N, 'נועה לוי', 'noa'], [D, 'דן כהן', 'dan']]) { await P.goto(URL); await P.click('a[href="#signup"]'); await P.fill('#s-name', name); await P.fill('#s-user', u); await P.fill('#s-pass', 'pass1234'); await P.check('#s-ok'); await P.fill('#s-code', code); await P.click('form button'); await P.waitForSelector('text=ממתין לאישור המורה', { timeout: 15000 }); }
     for (let i = 0; i < 2; i++) { await T.waitForSelector('[data-act=approve]'); await T.click('[data-act=approve] >> nth=0'); await T.waitForTimeout(700); }
     await N.waitForSelector('text=המסלול שלי', { timeout: 15000 });
   });
@@ -57,7 +57,7 @@ const pass = async (P, co, p) => { await P.click(`[data-act=selfCheck][data-o="$
     await T.goto(URL + '#home'); await T.click('a.tile[href^="#c-"]'); await T.click('[data-act=tab][data-id=lessons]'); await T.waitForSelector('h2:has-text("מבחנים")');
     await T.click('[data-act=examForm]'); await T.check('input[name=xc][value=for]'); await T.check('input[name=xc][value=e-ohm]'); await T.selectOption('#x-n', '8'); await T.selectOption('#x-m', '10');
     await T.screenshot({ path: shots + 'b0-exam-form.png', fullPage: true });
-    await T.click('[data-act=saveExam]'); await T.waitForSelector('text=הגישו'); examId = (await T.evaluate(() => location.hash)).slice(3);
+    await T.click('[data-act=saveExam]'); await T.waitForFunction(() => location.hash.startsWith('#t-'), null, { timeout: 15000 }); await T.waitForSelector('text=הגישו'); examId = (await T.evaluate(() => location.hash)).slice(3);
   });
   let noaScore;
   await step('Noa takes the exam: timer, navigation, no feedback, submit, report', async () => {
@@ -87,7 +87,7 @@ const pass = async (P, co, p) => { await P.click(`[data-act=selfCheck][data-o="$
     if (!(await N.textContent('details.exq >> nth=2')).includes('התיקון')) throw new Error('detail');
   });
   await step('Dan: time runs out, exam auto-submits', async () => {
-    await D.goto(URL + '#t-' + examId); await D.click('[data-act=exStart]'); await D.waitForSelector('#exTimer');
+    await D.goto(URL + '#t-' + examId); await D.waitForSelector('[data-act=exStart]', { timeout: 8000 }).catch(async () => { await D.reload(); await D.goto(URL + '#t-' + examId); }); await D.click('[data-act=exStart]'); await D.waitForSelector('#exTimer');
     const q = qOf(await D.getAttribute('.prq', 'data-q')); await fillAns(D, q, q.a, null); await D.click('.exnav [data-act=exGo]:has-text("הבאה")'); await D.waitForTimeout(500);
     await D.evaluate(() => localStorage.setItem('skewDays', '0.01')); await D.reload(); await D.waitForSelector('.exres', { timeout: 15000 });
     console.log('  dan score', await D.textContent('.exres h2')); await D.evaluate(() => localStorage.removeItem('skewDays'));

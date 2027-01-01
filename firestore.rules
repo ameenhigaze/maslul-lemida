@@ -45,7 +45,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'username', 'status', 'at'])
         && userOk(request.resource.data);
       allow update: if isAdmin();
-      allow delete: if isAdmin() || (signed() && request.auth.uid == uid && resource.data.status != 'approved');
+      // מחיקת חשבון: המורה יכול למחוק את עצמו
+      allow delete: if (signed() && request.auth.uid == uid) || isAdmin();
     }
     // כיתות: כל מי שמחובר יכול לחפש כיתה לפי קוד. רק המורה של הכיתה משנה.
     match /classes/{id} {
@@ -66,7 +67,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'username', 'classId', 'status', 'points', 'at', 'owner'])
         && userOk(request.resource.data);
       allow update: if keepMine() && ownsClass(request.resource.data.classId);
-      allow delete: if mine(resource.data) || (signed() && request.auth.uid == uid && resource.data.status != 'approved');
+      // מחיקת חשבון: התלמיד יכול למחוק את עצמו בכל שלב
+      allow delete: if (signed() && request.auth.uid == uid) || mine(resource.data);
     }
     // שלבים ותרגולים: התלמיד רואה רק מה שהמורה פתח לכיתה שלו.
     match /stages/{id} {
@@ -99,7 +101,7 @@ service cloud.firestore {
         && short(request.resource.data, 'understanding', 5000) && short(request.resource.data, 'plan', 5000);
       // רק המורה של הכיתה נותן ציון ומשוב
       allow update: if keepMine();
-      allow delete: if mine(resource.data);
+      allow delete: if (signed() && resource.data.uid == request.auth.uid) || mine(resource.data);
     }
     // נושאים וקורסים: התלמיד רואה רק מה שהמורה שלח אליו.
     match /lessons/{id} {
@@ -118,13 +120,14 @@ service cloud.firestore {
         && (!('res' in request.resource.data) || request.resource.data.res.size() <= 300);
       // המנהל משייך התקדמות ישנה למורה (פעם אחת)
       allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owner']);
-      allow delete: if mine(resource.data);
+      allow delete: if (signed() && resource.data.uid == request.auth.uid) || mine(resource.data);
     }
     // בזמן אמת: מה התלמיד עושה עכשיו. התלמיד כותב רק את שלו, והמורה של הכיתה קורא.
     match /live/{uid} {
       allow read: if mine(resource.data) || (signed() && request.auth.uid == uid);
       allow create, update: if signed() && request.auth.uid == uid && request.resource.data.uid == uid
         && classOwnerOk(request.resource.data) && approvedIn(request.resource.data.classId);
+      allow delete: if (signed() && request.auth.uid == uid) || mine(resource.data);
     }
     // לוח משותף ושיחה בין מורה לתלמיד. המזהה הוא ה-uid של התלמיד.
     function sesDoc(s) { return /databases/$(database)/documents/sessions/$(s); }
@@ -134,13 +137,14 @@ service cloud.firestore {
       allow create, update: if (signed() && request.auth.uid == sid && request.resource.data.uid == sid
           && classOwnerOk(request.resource.data) && approvedIn(request.resource.data.classId))
         || (mine(request.resource.data) && ownsClass(request.resource.data.classId) && (resource == null || mine(resource.data)));
+      allow delete: if (signed() && request.auth.uid == sid) || mine(resource.data);
       match /strokes/{id} {
         allow read, delete: if inSession(sid);
         allow create: if inSession(sid) && request.resource.data.by == request.auth.uid
           && request.resource.data.pts is list && request.resource.data.pts.size() <= 4000;
       }
       match /msgs/{id} {
-        allow read: if inSession(sid);
+        allow read, delete: if inSession(sid);
         allow create: if inSession(sid) && request.resource.data.by == request.auth.uid && short(request.resource.data, 't', 500);
       }
     }
@@ -150,7 +154,7 @@ service cloud.firestore {
       // המשוב הולך רק לתלמיד שבאמת לומד בכיתה של המורה
       allow create, update: if newMine() && ownsClass(request.resource.data.classId)
         && get(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.classId == request.resource.data.classId;
-      allow delete: if mine(resource.data);
+      allow delete: if (signed() && resource.data.uid == request.auth.uid) || mine(resource.data);
     }
     match /notes/{id} {
       allow read, delete: if mine(resource.data);

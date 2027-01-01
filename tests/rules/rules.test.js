@@ -105,6 +105,23 @@ const big = n => 'x'.repeat(n);
   await t('admin reviews own student answer', () => assertSucceeds(setDoc(doc(db('admin'), 'lrev/L1_s1_q3'), { uid: 's1', classId: 'c1', owner: 'admin', ok: true, runId: 'L1_s1', q: 3 })));
   await t('admin approves teacher', () => assertSucceeds(updateDoc(doc(db('admin'), 'teachers/t3'), { status: 'approved' })));
 
+  // --- מחיקת חשבון (דרישה של אפל וגוגל)
+  await t('student cannot delete another student', () => assertFails(deleteDoc(doc(db('s2'), 'users/s1'))));
+  await t('student cannot delete another student submission', () => assertFails(deleteDoc(doc(db('s2'), 'subs/sub1'))));
+  await t('student cannot delete another student review', () => assertFails(deleteDoc(doc(db('s2'), 'lrev/L1_s1_q1'))));
+  await t('student cannot delete another student chat', () => assertFails(deleteDoc(doc(db('s2'), 'sessions/s1/msgs/m1'))));
+  await t('student cannot delete another student board', () => assertFails(deleteDoc(doc(db('s2'), 'sessions/s1'))));
+  await t('teacher cannot delete another teacher student', () => assertFails(deleteDoc(doc(db('t2'), 'users/s1'))));
+  await t('teacher cannot delete another teacher', () => assertFails(deleteDoc(doc(db('t2'), 'teachers/t3'))));
+  await t('student deletes own submissions', () => assertSucceeds(getDocs(query(collection(db('s1'), 'subs'), where('uid', '==', 's1'))).then(x => Promise.all(x.docs.map(d => deleteDoc(d.ref))))));
+  await t('student deletes own progress', () => assertSucceeds(deleteDoc(doc(db('s1'), 'lessonRuns/L1_s1'))));
+  await t('student deletes own reviews', () => assertSucceeds(getDocs(query(collection(db('s1'), 'lrev'), where('uid', '==', 's1'))).then(x => Promise.all(x.docs.map(d => deleteDoc(d.ref))))));
+  await t('student deletes own chat and board', () => assertSucceeds(getDocs(collection(db('s1'), 'sessions/s1/msgs')).then(x => Promise.all(x.docs.map(d => deleteDoc(d.ref)))).then(() => deleteDoc(doc(db('s1'), 'sessions/s1')))));
+  await t('student deletes own live status', () => assertSucceeds(deleteDoc(doc(db('s1'), 'live/s1'))));
+  await t('approved student deletes own account', () => assertSucceeds(deleteDoc(doc(db('s1'), 'users/s1'))));
+  await t('teacher deletes own student', () => assertSucceeds(deleteDoc(doc(db('t2'), 'users/s3'))));
+  await t('teacher deletes own account record', () => assertSucceeds(deleteDoc(doc(db('t2'), 'teachers/t2'))));
+
   await env.cleanup();
   for (const [s, n] of results) console.log(s, n);
   const bad = results.filter(r => r[0] !== 'OK').length;

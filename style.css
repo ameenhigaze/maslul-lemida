@@ -427,3 +427,5 @@ body:has(.fab) #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .btn.backc{margin-top:12px}
 .reqb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #mycourses{scroll-margin-top:12px}
+.card.danger{border:1.5px solid var(--bad)}
+.consent{display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:14px;margin:12px 0 0;line-height:1.5}.consent input{width:20px;height:20px;flex:none;margin:1px 0 0}

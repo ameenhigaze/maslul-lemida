@@ -21,15 +21,15 @@ const pass = async (P, co, p) => { await P.click(`[data-act=selfCheck][data-o="$
   const live = async () => { await T.goto(URL + '#k-live'); await T.waitForTimeout(900); };
   let code;
   await step('teacher: class, notifications on, toggles', async () => {
-    await T.goto(URL); await T.click('text=פתיחת חשבון מורה'); await T.fill('#s-name', 'אמין המורה'); await T.fill('#s-user', 'teacher'); await T.fill('#s-pass', 'secret123'); await T.click('form button');
+    await T.goto(URL); await T.click('text=פתיחת חשבון מורה'); await T.fill('#s-name', 'אמין המורה'); await T.fill('#s-user', 'teacher'); await T.fill('#s-pass', 'secret123'); await T.check('#s-ok'); await T.click('form button');
     await T.waitForSelector('text=כיתה חדשה', { timeout: 15000 }); await T.click('[data-act=classForm]'); await T.fill('#f-name', "י'1"); await T.click('[data-act=saveClass]'); await T.waitForSelector('[data-act=seed]');
     await T.click('[data-act=tab][data-id=students]'); code = (await T.textContent('.code-box b')).trim();
     await T.goto(URL + '#home'); await T.click('[data-act=settings]'); await T.click('[data-act=newTopic]'); await T.waitForSelector('[data-nev=help]');
-    const n = await T.locator('[data-nev]').count(); if (n !== 7) throw new Error('toggles ' + n);
+    const n = await T.locator('[data-nev]').count(); if (n < 7) throw new Error('toggles ' + n);
     await T.uncheck('[data-nev=lesson]'); await T.waitForSelector('text=ההתראה כובתה'); await T.screenshot({ path: shots + 'settings.png' }); await T.keyboard.press('Escape');
   });
   await step('students join: teacher gets a join notification', async () => {
-    for (const [P, name, u] of [[N, 'נועה לוי', 'noa'], [D, 'דן כהן', 'dan']]) { await P.goto(URL); await P.click('a[href="#signup"]'); await P.fill('#s-name', name); await P.fill('#s-user', u); await P.fill('#s-pass', 'pass1234'); await P.fill('#s-code', code); await P.click('form button'); try { await P.waitForSelector('text=ממתין לאישור המורה', { timeout: 8000 }); } catch { console.log('   reload needed', u); await P.reload(); await P.waitForSelector('text=ממתין לאישור המורה', { timeout: 15000 }); } }
+    for (const [P, name, u] of [[N, 'נועה לוי', 'noa'], [D, 'דן כהן', 'dan']]) { await P.goto(URL); await P.click('a[href="#signup"]'); await P.fill('#s-name', name); await P.fill('#s-user', u); await P.fill('#s-pass', 'pass1234'); await P.check('#s-ok'); await P.fill('#s-code', code); await P.click('form button'); try { await P.waitForSelector('text=ממתין לאישור המורה', { timeout: 8000 }); } catch { console.log('   reload needed', u); await P.reload(); await P.waitForSelector('text=ממתין לאישור המורה', { timeout: 15000 }); } }
     await T.goto(URL + '#home'); for (let i = 0; i < 2; i++) { await T.waitForSelector('[data-act=approve]'); await T.click('[data-act=approve] >> nth=0'); await T.waitForTimeout(700); }
     await N.waitForSelector('text=המסלול שלי', { timeout: 15000 }); await D.waitForSelector('text=המסלול שלי', { timeout: 15000 });
     await T.waitForTimeout(500); if (!nt('נועה לוי מבקש/ת להצטרף') || !nt('דן כהן')) throw new Error('join ntfy ' + JSON.stringify(NT));

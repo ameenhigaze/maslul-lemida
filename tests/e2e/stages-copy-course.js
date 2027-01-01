@@ -11,11 +11,11 @@ require('fs').mkdirSync(require('path').join(__dirname, '..', 'out'), { recursiv
   const step = async (n, f) => { try { await f(); console.log('OK', n); } catch (e) { console.log('FAIL', n, e.message.split('\n')[0]); for (const [k, p] of [['T', T], ['N', N]]) await p.screenshot({ path: shots + 'fail-' + k + '.png', fullPage: true }); console.log(errs.join('\n')); process.exit(1); } };
   let code;
   await step('setup: class + approved student + classic C# stages', async () => {
-    await T.goto(URL); await T.click('text=פתיחת חשבון מורה'); await T.fill('#s-name', 'אמין המורה'); await T.fill('#s-user', 'teacher'); await T.fill('#s-pass', 'secret123'); await T.click('form button');
+    await T.goto(URL); await T.click('text=פתיחת חשבון מורה'); await T.fill('#s-name', 'אמין המורה'); await T.fill('#s-user', 'teacher'); await T.fill('#s-pass', 'secret123'); await T.check('#s-ok'); await T.click('form button');
     await T.waitForSelector('text=כיתה חדשה', { timeout: 15000 }); await T.click('[data-act=classForm]'); await T.fill('#f-name', "י'1"); await T.click('[data-act=saveClass]'); await T.waitForSelector('[data-act=seed]');
     await T.screenshot({ path: shots + 'empty.png' });
     await T.click('[data-act=tab][data-id=students]'); code = (await T.textContent('.code-box b')).trim();
-    await N.goto(URL); await N.click('a[href="#signup"]'); await N.fill('#s-name', 'נועה לוי'); await N.fill('#s-user', 'noa'); await N.fill('#s-pass', 'pass1234'); await N.fill('#s-code', code); await N.click('form button');
+    await N.goto(URL); await N.click('a[href="#signup"]'); await N.fill('#s-name', 'נועה לוי'); await N.fill('#s-user', 'noa'); await N.fill('#s-pass', 'pass1234'); await N.check('#s-ok'); await N.fill('#s-code', code); await N.click('form button');
     try { await N.waitForSelector('text=ממתין לאישור המורה', { timeout: 8000 }); } catch { await N.reload(); await N.waitForSelector('text=ממתין לאישור המורה', { timeout: 15000 }); }
     await T.goto(URL + '#home'); await T.waitForSelector('[data-act=approve]'); await T.click('[data-act=approve]'); await N.waitForSelector('text=המסלול שלי', { timeout: 15000 });
     await T.click('a.tile[href^="#c-"]'); await T.click('[data-act=tab][data-id=stages]'); await T.click('.empty [data-act=seed]'); await T.waitForTimeout(2500);

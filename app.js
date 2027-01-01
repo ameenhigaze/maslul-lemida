@@ -1,22 +1,22 @@
-import { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator,
-  getFirestore, collection, doc, getDoc, setDoc as fsSetDoc, addDoc as fsAddDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch as fsWriteBatch, connectFirestoreEmulator, getDocs } from './vendor/firebase.js';
+import { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator, deleteUser, EmailAuthProvider, reauthenticateWithCredential,
+  getFirestore, collection, doc, getDoc, setDoc as fsSetDoc, addDoc as fsAddDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch as fsWriteBatch, connectFirestoreEmulator, getDocs } from './vendor/firebase.js?h=a7d014fdd1';
 // כל מה שמורה יוצר מסומן בשם שלו (owner), כדי שכל מורה יראה רק את שלו.
 const OWNED = new Set(['classes', 'stages', 'exercises', 'lessons', 'keys', 'notes', 'lrev']);
 const stamp = (r, d) => teacher && d && typeof d === 'object' && OWNED.has(r.type === 'collection' ? r.id : r.parent?.id) ? { ...d, owner: auth.currentUser.uid } : d;
 const setDoc = (r, d, o) => fsSetDoc(r, stamp(r, d), o), addDoc = (r, d) => fsAddDoc(r, stamp(r, d));
 const writeBatch = x => { const b = fsWriteBatch(x), set = b.set.bind(b); b.set = (r, d, o) => set(r, stamp(r, d), o); return b; };
-import * as CFG from './firebase-config.js?v=202701010755';
-import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701010755';
-import { COURSES } from './courses.js?v=202701010755';
-import { FIGS } from './figs.js?v=202701010755';
-import { mountSims } from './sims.js?v=202701010755';
-import { courseArt, subjectBanner, artBg } from './art.js?v=202701010755';
-import { PRACTICE } from './practice.js?v=202701010755';
-import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701010755';
-import { PREDICT } from './pneu/predict.js?v=202701010755';
-import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701010755';
-import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701010755';
-import { openBoard, closeBoard, boardOpen } from './board.js?v=202701010755';
+import * as CFG from './firebase-config.js?v=202701010823';
+import { KINDS, isAuto, attemptFactor, build, checkLocal, grade, parseNum } from './kinds.js?v=202701010823';
+import { COURSES } from './courses.js?v=202701010823';
+import { FIGS } from './figs.js?v=202701010823';
+import { mountSims } from './sims.js?v=202701010823';
+import { courseArt, subjectBanner, artBg } from './art.js?v=202701010823';
+import { PRACTICE } from './practice.js?v=202701010823';
+import { pfig, pneuCard, CYL } from './pneu/symbols.js?v=202701010823';
+import { PREDICT } from './pneu/predict.js?v=202701010823';
+import { initAI, askJSON, aiOffReason, lessonPrompt, coursePrompt, exercisesPrompt } from './ai.js?v=202701010823';
+import { readFile, fitImages, fileError, fileB64 } from './upload.js?v=202701010823';
+import { openBoard, closeBoard, boardOpen } from './board.js?v=202701010823';
 const { firebaseConfig } = CFG;
 
 /* ---------- setup ---------- */
@@ -126,7 +126,7 @@ function bars(rows, max) { max = max || Math.max(1, ...rows.map(r => r[1])); ret
 function newCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c; do { c = Array.from({ length: 5 }, () => A[Math.floor(Math.random() * A.length)]).join(''); } while (S.classes.some(x => x.code === c)); return c; }
 
 /* ---------- state ---------- */
-let isAdmin = false, myT = null, S = blank(), teacher = false, teacherInfo = null, subsc = [], tab = 'students', ready = false;
+let deleting = false, isAdmin = false, myT = null, S = blank(), teacher = false, teacherInfo = null, subsc = [], tab = 'students', ready = false;
 let aiState = 'unknown', rulesOld = false, rulesText = '';
 function blank() { return { classes: [], users: [], stages: [], exercises: [], subs: [], lessons: [], exams: [], runs: [], lrev: [], keys: {}, notes: {}, notify: null, teachers: [], got: {}, profile: undefined, myClass: null }; }
 const find = (k, id) => S[k].find(x => x.id === id);
@@ -222,6 +222,7 @@ function vSignup(isTeacher, more) {
     <label for="s-user">שם משתמש <small>(אותיות באנגלית, מספרים, נקודה)</small></label><input id="s-user" class="code" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
     <label for="s-pass">סיסמה <small>(לפחות 8 תווים, עם אות ומספר)</small></label><input id="s-pass" type="password" autocomplete="new-password" minlength="8" required>
     ${isTeacher ? '' : `<label for="s-code">קוד הכיתה <small>(מהמורה)</small></label><input id="s-code" class="code" autocapitalize="characters" autocorrect="off" spellcheck="false" required>`}
+    <label class="consent"><input id="s-ok" type="checkbox" required><span>קראתי ואני מסכים/ה ל<a href="terms.html" target="_blank">תנאי השימוש</a> ול<a href="privacy.html" target="_blank">מדיניות הפרטיות</a></span></label>
     <div class="acts"><button class="btn or wide">${more ? 'שליחת בקשה' : isTeacher ? 'פתיחת חשבון מורה' : 'הרשמה'}</button></div><div class="status" role="alert"></div></form>
     <p class="mute">שמרו את שם המשתמש והסיסמה. ${isTeacher ? '' : 'אם שכחתם, המורה יכול למחוק את החשבון ותירשמו מחדש.'}</p></div>`;
 }
@@ -356,7 +357,7 @@ function contCard(uid) {
 }
 function vStudentHome() {
   const p = S.profile, { uid, mates, rank, solved } = myStats();
-  band([], 'שלום ' + p.name.split(' ')[0], S.myClass?.name || '', [[myPoints(), 'נקודות', 1], [(rank || '–') + '/' + mates.length, 'מקום בכיתה'], [solved, 'תרגולים נפתרו'], ['🔥' + streakOf(uid), 'ימים ברצף']], '<button class="btn ghost sm" data-act="logout">יציאה</button>', 1, courseOf(nextLesson(uid)[0]));
+  band([], 'שלום ' + p.name.split(' ')[0], S.myClass?.name || '', [[myPoints(), 'נקודות', 1], [(rank || '–') + '/' + mates.length, 'מקום בכיתה'], [solved, 'תרגולים נפתרו'], ['🔥' + streakOf(uid), 'ימים ברצף']], '<button class="btn ghost sm" data-act="account">⚙️ החשבון</button>', 1, courseOf(nextLesson(uid)[0]));
   const stages = S.stages.filter(s => s.classId === p.classId && stageFor(s, uid)).sort(byOrder);
   const fresh = subsOf(u => u.status === 'reviewed' && Date.now() - (u.reviewedAt || 0) < 4 * 864e5).slice(0, 3);
   const pend = subsOf(u => u.status !== 'reviewed').length;
@@ -495,7 +496,7 @@ function vTeacherHome() {
     ${answersCard()}
     ${toReview.length ? `<div class="card"><h3>📝 הגשות שממתינות לך</h3>${toReview.slice(0, 5).map(subRowTeacher).join('')}${toReview.length > 5 ? `<p class="mute" style="margin:6px 0 0"><small>ועוד ${toReview.length - 5}. בכל כיתה בלשונית "משובים".</small></p>` : ''}</div>` : ''}
     <h3 class="tsec">הכיתות שלי</h3>${cls.map(classTile).join('') || '<div class="card empty">אין עדיין כיתות. צור כיתה, ותקבל קוד שאותו שולחים לתלמידים.</div>'}
-    <div class="acts"><button class="btn or" data-act="classForm">כיתה חדשה</button>${cls.length && !cls.some(c => c.goal) ? `<button class="btn ghost" data-act="setGoal" data-id="${esc(cls[0].id)}">🎯 יעד שבועי לכיתה</button>` : ''}<button class="btn ghost" data-act="settings">AI והתראות</button><button class="btn ghost" data-act="logout">יציאה</button></div></div>`;
+    <div class="acts"><button class="btn or" data-act="classForm">כיתה חדשה</button>${cls.length && !cls.some(c => c.goal) ? `<button class="btn ghost" data-act="setGoal" data-id="${esc(cls[0].id)}">🎯 יעד שבועי לכיתה</button>` : ''}<button class="btn ghost" data-act="settings">⚙️ הגדרות</button><button class="btn ghost" data-act="logout">יציאה</button></div></div>`;
 }
 function vTClasses() {
   const cls = [...S.classes].sort(byOrder);
@@ -587,12 +588,35 @@ async function saveOv(cid, ov) {
   if (ls.length) await batch.commit();
 }
 
+/* ---------- מחיקת חשבון ונתונים ---------- */
+async function delAll(refs) { for (let i = 0; i < refs.length; i += 400) { const bt = fsWriteBatch(db); refs.slice(i, i + 400).forEach(r => bt.delete(r)); await bt.commit(); } }
+const refsOf = async q => (await getDocs(q)).docs.map(d => d.ref);
+async function wipeBoard(uid) { const sref = doc(db, 'sessions', uid);
+  for (const sc of ['strokes', 'msgs']) await delAll(await refsOf(collection(sref, sc)).catch(() => []));
+  await deleteDoc(sref).catch(() => {}); }
+// כל מה שקשור לתלמיד. byTeacher: המורה מוחק תלמיד מהכיתה שלו.
+async function wipeStudent(uid, byTeacher) {
+  const mineOnly = q => byTeacher && !isAdmin ? query(q, where('owner', '==', auth.currentUser.uid)) : q;
+  for (const k of ['subs', 'lessonRuns', 'lrev']) await delAll(await refsOf(mineOnly(query(collection(db, k), where('uid', '==', uid)))));
+  await wipeBoard(uid);
+  await deleteDoc(doc(db, 'live', uid)).catch(() => {});
+  await deleteDoc(doc(db, 'users', uid));
+}
+// מורה שמוחק את החשבון: כל מה שלו, ובסוף הרישום כמורה
+async function wipeTeacher(uid) {
+  const mine = k => query(collection(db, k), where('owner', '==', uid));
+  for (const s of await getDocs(mine('sessions')).then(x => x.docs).catch(() => [])) await wipeBoard(s.id);
+  for (const k of ['lrev', 'subs', 'lessonRuns', 'live', 'users', 'stages', 'exercises', 'lessons', 'keys', 'notes', 'classes']) await delAll(await refsOf(mine(k)));
+  await deleteDoc(doc(db, 'config', 'notify_' + uid)).catch(() => {});
+  await deleteDoc(doc(db, 'teachers', uid));
+}
+
 /* ---------- מורים: המתנה לאישור, ודף המורים של המנהל ---------- */
 function vTWait() {
   const rej = myT.status === 'rejected' || myT.status === 'removed';
   band([], rej ? 'החשבון לא אושר' : 'ממתינים לאישור', myT.name);
   return `<div class="auth"><div class="card"><h2>${rej ? 'מנהל האפליקציה לא אישר את החשבון' : 'הבקשה נשלחה ✓'}</h2><p>${rej ? 'אם זו טעות, פנו למנהל האפליקציה.' : 'מנהל האפליקציה צריך לאשר את החשבון שלך כמורה. ברגע שיאשר, הדף ייפתח לבד.'}</p>
-    <div class="acts"><button class="btn ghost" data-act="logout">יציאה</button></div></div></div>`;
+    <div class="acts"><button class="btn ghost" data-act="logout">יציאה</button><button class="btn ghost" data-act="account">מחיקת החשבון</button></div></div></div>`;
 }
 function vTTeachers() {
   const ts = [...S.teachers].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)), pend = ts.filter(t => t.status === 'pending'), ok = ts.filter(t => t.status === 'approved'), other = ts.filter(t => !['pending', 'approved'].includes(t.status));
@@ -734,12 +758,18 @@ const userOk = u => /^[a-z0-9._-]{3,24}$/.test(u);
 const PASS_MSG = 'סיסמה: לפחות 8 תווים, ובהם לפחות אות אחת ומספר אחד.';
 const passOk = p => p.length >= 8 && /[A-Za-z\u0590-\u05FF]/.test(p) && /\d/.test(p);
 function authErr(e) { const c = e?.code || ''; return c.includes('email-already-in-use') ? 'שם המשתמש הזה תפוס. בחרו שם אחר.' : c.includes('weak-password') ? PASS_MSG : c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') ? 'שם המשתמש או הסיסמה לא נכונים.' : c.includes('too-many-requests') ? 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.' : c.includes('network') ? 'אין חיבור לאינטרנט.' : 'משהו השתבש: ' + (c || e?.message); }
+// מיד אחרי פתיחת חשבון, החיבור למסד הנתונים עובר למשתמש החדש רק אחרי רגע.
+// כתיבה באותו רגע נרשמת בשם "אורח" ולא מגיעה (זה מה שתקע הרשמות באייפון). מחכים שהמעבר יסתיים.
+async function fsReady() {
+  for (let i = 0; i < 15; i++) { try { await getDoc(doc(db, 'users', auth.currentUser.uid)); return; } catch (err) { if (!isDenied(err)) return; } await new Promise(r => setTimeout(r, 200 + i * 100)); }
+}
 async function findClass(code) { const r = await getDocs(query(collection(db, 'classes'), where('code', '==', code.trim().toUpperCase()))); return r.docs[0] ? { id: r.docs[0].id, ...r.docs[0].data() } : null; }
 async function requestJoin(code, name, username) {
   const c = await findClass(code); if (!c) throw new Error('nocode');
   await stuWrite(d => setDoc(doc(db, 'users', auth.currentUser.uid), d), { name, username, classId: c.id, status: 'pending', points: 0, at: Date.now() }, c.owner);
-  // אם המסך לא עבר ל"ממתין לאישור" תוך כמה שניות, טוענים מחדש (קרה שהעדכון מהשרת לא הגיע)
-  setTimeout(() => { if (auth.currentUser && !teacher && S.profile?.status !== 'pending' && S.profile?.status !== 'approved') location.reload(); }, 3500);
+  // רשת ביטחון: אם המסך לא עבר ל"ממתין לאישור", קוראים את הפרופיל ישירות מהשרת
+  setTimeout(async () => { if (!auth.currentUser || teacher || S.profile?.status) return; console.warn('join: profile not seen, reading directly');
+    try { const d = await getDoc(doc(db, 'users', auth.currentUser.uid)); if (d.exists()) { S.profile = { id: d.id, ...d.data() }; render(); } else location.reload(); } catch { location.reload(); } }, 4000);
   notifyT('join', '🙋 בקשת הצטרפות', `${name} מבקש/ת להצטרף לכיתה ${c.name}`, c.owner);
 }
 const FORMS = {
@@ -750,7 +780,7 @@ const FORMS = {
     if (!name) return setStatus('צריך שם מלא');
     if (!passOk(val('s-pass'))) return setStatus(PASS_MSG);
     f.querySelector('button').disabled = true; setStatus('נרשמים…');
-    try { await createUserWithEmailAndPassword(auth, u + DOMAIN, val('s-pass')); } catch (e) { f.querySelector('button').disabled = false; return setStatus(authErr(e)); }
+    try { await createUserWithEmailAndPassword(auth, u + DOMAIN, val('s-pass')); await fsReady(); } catch (e) { f.querySelector('button').disabled = false; return setStatus(authErr(e)); }
     try { await requestJoin(code, name, u); location.hash = 'home'; } catch (e) { pendingName = { name, username: u }; location.hash = 'home'; toast(e.message === 'nocode' ? 'החשבון נפתח, אבל קוד הכיתה לא נמצא. נסו שוב.' : 'החשבון נפתח. נסו לשלוח את קוד הכיתה שוב.'); }
   },
   async tsignup(f) {
@@ -759,7 +789,7 @@ const FORMS = {
     if (!name) return setStatus('צריך שם מלא');
     if (!passOk(val('s-pass'))) return setStatus(PASS_MSG);
     f.querySelector('button').disabled = true;
-    try { const cred = await createUserWithEmailAndPassword(auth, u + DOMAIN, val('s-pass'));
+    try { const cred = await createUserWithEmailAndPassword(auth, u + DOMAIN, val('s-pass')); await fsReady();
       try { await setDoc(doc(db, 'teachers', cred.user.uid), { name, username: u, status: 'pending', at: Date.now() }); }
       catch (e) { await cred.user.delete().catch(() => {}); f.querySelector('button').disabled = false; return setStatus(isDenied(e) ? 'ההרשמה למורים עוד לא פתוחה: מנהל האפליקציה צריך לעדכן את חוקי האבטחה ב-Firebase.' : 'ההרשמה נכשלה.'); }
       getDoc(doc(db, 'config', 'notify')).then(d => d.exists() && ntfy(d.data().topic, 'מורה חדש מבקש להצטרף', `${name} (@${u}) נרשם כמורה וממתין לאישור שלך.`)).catch(() => {});
@@ -772,7 +802,7 @@ const FORMS = {
     if (!name) return setStatus('צריך שם מלא');
     if (!passOk(val('s-pass'))) return setStatus(PASS_MSG);
     f.querySelector('button').disabled = true;
-    try { const cred = await createUserWithEmailAndPassword(auth, u + DOMAIN, val('s-pass')); await setDoc(doc(db, 'config', 'teacher'), { uid: cred.user.uid, name, username: u }); location.hash = 'home'; location.reload(); }
+    try { const cred = await createUserWithEmailAndPassword(auth, u + DOMAIN, val('s-pass')); await fsReady(); await setDoc(doc(db, 'config', 'teacher'), { uid: cred.user.uid, name, username: u }); location.hash = 'home'; location.reload(); }
     catch (e) { f.querySelector('button').disabled = false; setStatus(authErr(e)); }
   },
   async join(f) {
@@ -958,6 +988,28 @@ const A = {
   close: closeSheet,
   tab(id) { tab = id; render(); },
   async logout() { await signOut(auth); location.hash = 'login'; },
+  account() {
+    const who = teacher ? (isAdmin ? teacherInfo?.name : myT?.name) : (S.profile?.name || myT?.name || '');
+    openSheet('החשבון שלי', `<section class="card"><b>${esc(who || '')}</b><p class="mute" style="margin:4px 0 8px" dir="ltr">@${esc(auth.currentUser.email.split('@')[0])}</p>
+      <div class="acts"><button class="btn ghost sm" data-act="logout">יציאה</button><a class="btn ghost sm" href="privacy.html" target="_blank">מדיניות פרטיות</a><a class="btn ghost sm" href="terms.html" target="_blank">תנאי שימוש</a></div></section>
+      <section class="card danger"><b>🗑️ מחיקת החשבון</b>${isAdmin ? `<p class="mute" style="margin:6px 0 0">אתה מנהל האפליקציה, ולכן אי אפשר למחוק את החשבון שלך מכאן: בלעדיו אף מורה לא יוכל להיות מאושר. אפשר למחוק כיתות ותלמידים אחד-אחד.</p>`
+        : `<p style="margin:6px 0 8px">${teacher ? 'יימחקו לצמיתות החשבון, כל הכיתות, התלמידים ברשימות שלך, ההגשות, החומר שהעלית והמשובים. לתלמידים יישאר חשבון, והם יוכלו להצטרף לכיתה אחרת.' : 'יימחקו לצמיתות החשבון, ההגשות, ההתקדמות, המשובים והשיחות עם המורה. אי אפשר לשחזר אחר כך.'}</p>
+        <label for="del-pass">כדי לאשר, הקלידו את הסיסמה</label><input id="del-pass" type="password" autocomplete="current-password">
+        <div class="acts"><button class="btn danger" data-act="deleteAccount">מחיקת החשבון לצמיתות</button></div>`}<div class="status" id="del-status"></div></section>`);
+  },
+  async deleteAccount(_, b) {
+    const st = document.getElementById('del-status'), pass = val('del-pass'), u = auth.currentUser;
+    if (!pass) return (st.textContent = 'הקלידו את הסיסמה.');
+    b.disabled = true; st.textContent = 'בודק את הסיסמה…';
+    try { await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pass)); }
+    catch (err) { b.disabled = false; return (st.textContent = authErr(err)); }
+    st.textContent = 'מוחק…'; deleting = true;
+    try {
+      if (teacher) await wipeTeacher(u.uid); else if (myT) await deleteDoc(doc(db, 'teachers', u.uid)); else await wipeStudent(u.uid, false);
+      await deleteUser(u);
+    } catch (err) { console.warn(err); b.disabled = false; deleting = false; return (st.textContent = isDenied(err) ? 'המחיקה נחסמה: מנהל האפליקציה צריך לעדכן את חוקי האבטחה. נסו שוב מאוחר יותר.' : 'המחיקה לא הושלמה. בדקו את החיבור ונסו שוב.'); }
+    closeSheet(); location.hash = 'login'; toast('החשבון נמחק');
+  },
   async approve(id) { await updateDoc(doc(db, 'users', id), { status: 'approved', approvedAt: Date.now() }); toast('אושר'); },
   forgot() { openSheet('שכחתי שם משתמש או סיסמה', `<p><b>שכחתי את שם המשתמש</b><br>פנו למורה. המורה רואה את שם המשתמש שלכם ברשימת הכיתה.</p>
     <p><b>שכחתי את הסיסמה</b></p><ol style="padding-inline-start:20px;margin:0 0 12px"><li>לחצו "הרשמה" ופתחו חשבון חדש עם <b>שם משתמש חדש</b>.</li><li>כתבו את <b>אותו שם מלא</b> שהיה לכם, ואת קוד הכיתה.</li><li>בקשו מהמורה לבחור "שחזור". כל הנקודות והתשובות שלכם יעברו לחשבון החדש.</li></ol>
@@ -1187,7 +1239,7 @@ const A = {
   async delEx(id, b) { if (!sure(b)) return; if (S.subs.some(u => u.exerciseId === id)) return setStatus('יש הגשות לתרגול הזה, ולכן אי אפשר למחוק אותו.'); await deleteDoc(doc(db, 'exercises', id)); await deleteDoc(doc(db, 'keys', 'ex_' + id)); const c = find('exercises', id)?.classId; closeSheet(); location.hash = 'c-' + (c || ''); },
   studentForm(id) { const s = find('users', id); openSheet('עריכת תלמיד', `<label for="f-name">שם</label><input id="f-name" value="${esc(s.name)}"><label for="f-class">כיתה</label><select id="f-class">${S.classes.map(c => `<option value="${esc(c.id)}"${c.id === s.classId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select><label for="f-lvl">רמה</label><select id="f-lvl">${[0, 1, 2, 3].map(n => `<option value="${n}"${(s.level || 0) === n ? ' selected' : ''}>${n ? LEVELS[n] : 'ללא'}</option>`).join('')}</select><p class="mute">שכח סיסמה? מחק את התלמיד, והוא יירשם מחדש עם שם משתמש אחר. ההגשות שלו יימחקו.</p><div class="acts"><button class="btn or" data-act="saveStudent" data-id="${esc(id)}">שמירה</button><button class="btn danger" data-act="delStudent" data-id="${esc(id)}">מחיקת התלמיד</button></div><div class="status"></div>`); },
   async saveStudent(id) { await updateDoc(doc(db, 'users', id), { name: val('f-name') || find('users', id).name, classId: val('f-class'), level: +val('f-lvl') || 0 }); closeSheet(); },
-  async delStudent(id, b) { if (!sure(b)) return; const c = find('users', id)?.classId; for (const u of S.subs.filter(u => u.uid === id)) await deleteDoc(doc(db, 'subs', u.id)); await deleteDoc(doc(db, 'users', id)); closeSheet(); location.hash = 'c-' + c; },
+  async delStudent(id, b) { if (!sure(b)) return; const c = find('users', id)?.classId; try { await wipeStudent(id, true); } catch (err) { console.warn(err); return toast(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה (הגדרות ← העתקת החוקים).' : 'המחיקה נכשלה. נסו שוב.'); } closeSheet(); location.hash = 'c-' + c; },
   async delSub(id, b) { if (!sure(b)) return; const u = find('subs', id); await deleteDoc(doc(db, 'subs', id)); S.subs = S.subs.filter(x => x.id !== id); await recalcPoints(u.uid); location.hash = 'c-' + u.classId; },
   solve(eid) {
     const e = find('exercises', eid); if (isAuto(e.type)) return solveAuto(e);
@@ -1219,7 +1271,9 @@ const A = {
   },
   settings() {
     const t = S.notify?.topic; if (!rulesText) fetch('firestore.rules', { cache: 'no-store' }).then(r => r.text()).then(x => { rulesText = x; }).catch(() => {});
-    openSheet('AI והתראות', `<section class="card"><b>AI לכתיבת חומר</b><p class="mute" style="margin:6px 0 0">ה-AI עוזר רק לך: לכתוב נושאים ולסדר קבצים. את התשובות של התלמידים בודק רק אתה.</p><p style="margin:6px 0">${aiState === 'on' ? '✅ פועל.' : aiState === 'off' ? '⛔ עוד לא מופעל בפרויקט.' : 'עוד לא נבדק.'}</p>
+    openSheet('הגדרות', `<section class="card"><b>החשבון שלי</b><p class="mute" style="margin:6px 0 8px">${esc((isAdmin ? teacherInfo?.name : myT?.name) || '')} · <span dir="ltr">@${esc(auth.currentUser.email.split('@')[0])}</span></p>
+      <div class="acts"><button class="btn ghost sm" data-act="logout">יציאה</button><button class="btn ghost sm" data-act="account">מחיקת החשבון</button><a class="btn ghost sm" href="privacy.html" target="_blank">מדיניות פרטיות</a><a class="btn ghost sm" href="terms.html" target="_blank">תנאי שימוש</a></div></section>
+      <section class="card"><b>AI לכתיבת חומר</b><p class="mute" style="margin:6px 0 0">ה-AI עוזר רק לך: לכתוב נושאים ולסדר קבצים. את התשובות של התלמידים בודק רק אתה.</p><p style="margin:6px 0">${aiState === 'on' ? '✅ פועל.' : aiState === 'off' ? '⛔ עוד לא מופעל בפרויקט.' : 'עוד לא נבדק.'}</p>
       ${aiState !== 'on' ? `<p class="mute" style="margin:0 0 8px">הפעלה חד-פעמית: ב-Firebase, בתפריט הצד, פותחים <b dir="ltr">AI Logic</b>, לוחצים <b dir="ltr">Get started</b> ובוחרים <b dir="ltr">Gemini Developer API</b> (חינמי).</p>` : ''}
       <button class="btn sm" data-act="aiTest">בדיקת חיבור ל-AI</button><div class="status" id="ai-status"></div></section>
       <section class="card"><b>התראות בטלפון</b>${t ? `<ol style="padding-inline-start:20px;margin:8px 0"><li>מתקינים את האפליקציה החינמית <b dir="ltr">ntfy</b>: <a href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener">אייפון</a> · <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener">אנדרואיד</a>.</li><li>באפליקציה לוחצים <b>+</b> ומוסיפים את הנושא הזה (בלי לשנות את השרת):</li></ol>
@@ -2155,7 +2209,7 @@ Object.assign(A, {
     b.disabled = true;
     try { let id = lid; if (lid) await updateDoc(doc(db, 'lessons', lid), data); else { const r = await addDoc(collection(db, 'lessons'), { ...data, at: Date.now() }); id = r.id; }
       await setDoc(doc(db, 'keys', 'ls_' + id), { qs: srcs }); closeSheet(); location.hash = 'n-' + id; toast(data.assigned.length ? `נשלח ל-${data.assigned.length} תלמידים` : 'נשמר. עוד לא בחרת תלמידים.'); }
-    catch (err) { b.disabled = false; setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase (AI והתראות ← העתקת החוקים).' : 'השמירה נכשלה: ' + (err.code || err.message)); }
+    catch (err) { b.disabled = false; setStatus(isDenied(err) ? 'צריך לעדכן את חוקי האבטחה ב-Firebase (הגדרות ← העתקת החוקים).' : 'השמירה נכשלה: ' + (err.code || err.message)); }
   },
   async delLesson(id, b) { if (!sure(b)) return; const l = find('lessons', id); const batch = writeBatch(db);
     S.runs.filter(r => r.lessonId === id).forEach(r => batch.delete(doc(db, 'lessonRuns', r.id))); batch.delete(doc(db, 'lessons', id)); batch.delete(doc(db, 'keys', 'ls_' + id));
@@ -2280,11 +2334,11 @@ else onAuthStateChanged(auth, async user => {
   teacher = isAdmin = teacherInfo?.uid === user.uid; myT = null;
   if (!teacher) { try { const t = await getDoc(doc(db, 'teachers', user.uid)); myT = t.exists() ? t.data() : null; } catch { myT = null; } teacher = myT?.status === 'approved'; }
   try { if (teacher) localStorage.removeItem('maslul-uid'); else localStorage.setItem('maslul-uid', user.uid); } catch {}
-  if (myT && !teacher) { ready = true; render(); subsc.push(onSnapshot(doc(db, 'teachers', user.uid), d => { if (d.data()?.status !== myT.status) location.reload(); }, () => {})); return; }
+  if (myT && !teacher) { ready = true; render(); subsc.push(onSnapshot(doc(db, 'teachers', user.uid), d => { if (!deleting && d.data()?.status !== myT.status) location.reload(); }, () => {})); return; }
   if (teacher) {
     const U = user.uid, mineQ = k => isAdmin && !teacherInfo.v2 ? collection(db, k) : query(collection(db, k), where('owner', '==', U)); // עד שהחוקים החדשים פעילים, המנהל רואה הכל כמו קודם
     if (isAdmin && !teacherInfo.v2) await migrateOwner(U);
-    if (!isAdmin) subsc.push(onSnapshot(doc(db, 'teachers', U), d => { if (d.data()?.status !== 'approved') location.reload(); }, () => location.reload()));
+    if (!isAdmin) subsc.push(onSnapshot(doc(db, 'teachers', U), d => { if (!deleting && d.data()?.status !== 'approved') location.reload(); }, () => deleting || location.reload()));
     ready = true;
     for (const k of ['classes', 'users', 'stages', 'exercises']) listen(mineQ(k), k);
     listen(mineQ('subs'), 'subs', rows => {
@@ -2317,7 +2371,7 @@ else onAuthStateChanged(auth, async user => {
   }
   ready = true;
   let classKey = null;
-  subsc.push(onSnapshot(doc(db, 'users', user.uid), async snap => {
+  const onProfile = async snap => {
     S.profile = snap.exists() ? { id: snap.id, ...snap.data() } : null;
     const key = S.profile?.status === 'approved' ? S.profile.classId : null;
     if (S.profile?.classId && S.myClass?.id !== S.profile.classId) { try { const c = await getDoc(doc(db, 'classes', S.profile.classId)); S.myClass = c.exists() ? { id: c.id, ...c.data() } : null; } catch {} }
@@ -2339,5 +2393,12 @@ else onAuthStateChanged(auth, async user => {
       }
     }
     render();
-  }, err => { console.error(err); S.profile = null; render(); }));
+  };
+  // מיד אחרי ההרשמה, לפעמים החיבור למסד הנתונים עוד לא קיבל את פרטי הכניסה החדשים, והמאזין נדחה.
+  // במקום להיתקע (זה מה שקרה באייפון), מנסים שוב כמה פעמים.
+  const watchProfile = n => { subsc[0] = onSnapshot(doc(db, 'users', user.uid), onProfile, err => {
+    console.warn('profile', err?.code);
+    if (n < 6 && auth.currentUser?.uid === user.uid) setTimeout(() => auth.currentUser?.uid === user.uid && watchProfile(n + 1), 600 * (n + 1));
+    else { S.profile = null; render(); } }); };
+  subsc.splice(0).forEach(f => f && f()); watchProfile(0);
 });
