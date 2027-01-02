@@ -15,5 +15,5 @@ export const aiModels = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3.5-
 // כל עוד הם ריקים, כפתור ההתראות לא מופיע והאפליקציה עובדת כרגיל.
 export const pushConfig = { url: 'https://maslul-push.ameenhigaze.workers.dev/', vapidKey: 'BLI0fPyLIf2paroRYaDolLwythioAM7JyccidxEmAzlPB8GcM1iAVyuEfOFNTmJbidrsfXLnuOAfAX2S_5jfXSA' };
 
-// App Check (הגנה מפני גישה שלא מהאפליקציה). siteKey = מפתח האתר של reCAPTCHA v3 (ציבורי, לא סודי). ריק = כבוי.
-export const appCheck = { siteKey: '6LfIEFcuAAAAAG7nJBBiKxqA7XUfXIY7H6Ig4O38' };
+// App Check (הגנה מפני גישה שלא מהאפליקציה). siteKey = מפתח אתר של Fraud Defense / reCAPTCHA Enterprise (ציבורי, לא סודי). ריק = כבוי.
+export const appCheck = { siteKey: '' };
