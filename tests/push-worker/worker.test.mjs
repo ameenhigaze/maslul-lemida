@@ -42,4 +42,7 @@ const unsignedTok = b64u(JSON.stringify({ alg: 'none' })) + '.' + b64u(JSON.stri
 [st, j] = await call(await sign({ alg: 'RS256', kid: 'k1' }, claims('X9')), { to: ['S1'], title: 'x' }); ok(st === 200 && j.denied === 1 && j.sent === 0, 'stranger → student is denied ' + JSON.stringify(j));
 [st, j] = await call(await sign({ alg: 'RS256', kid: 'k1' }, claims('S1')), { to: ['T1'], title: 'עזרה' }); ok(st === 200 && j.denied === 0, 'student → own teacher allowed ' + JSON.stringify(j));
 ok(calls.oauth === 1, 'access token is cached between requests');
+// הגדרות האפליקציה: בלי messagingSenderId, ‏getToken נכשל (messaging/missing-app-config-values)
+{ const cfg = await import(new URL('../../firebase-config.js', import.meta.url)); const c = cfg.firebaseConfig, pc = cfg.pushConfig;
+  if (pc?.url) ok(c.messagingSenderId && c.appId?.split(':')[1] === c.messagingSenderId && c.apiKey && c.projectId && pc.vapidKey, 'firebase-config has everything push needs (messagingSenderId matches appId)'); }
 console.log(fail ? `push worker: ${fail} failed` : 'push worker: all passed'); process.exit(fail ? 1 : 0);
