@@ -558,3 +558,6 @@ html[data-theme=dark]{color-scheme:dark;--deep:#2b4560;--bg:#0c1622;--card:#1422
 [data-theme=dark] .btn.danger,[data-theme=dark] [data-act=deleteAccount]{color:#ff8a82}
 .fig.hot b,.fig.hot span,.band .fig.hot b,.band .fig.hot span{color:#10223a!important;text-shadow:none!important}
 h1[tabindex="-1"]:focus{outline:none}
+
+/* reCAPTCHA (App Check) פועל ברקע; ההודעה הנדרשת עליו נמצאת במדיניות הפרטיות */
+.grecaptcha-badge{visibility:hidden}

@@ -47,6 +47,8 @@
 <li><b>Google Firebase</b> (Authentication ו-Cloud Firestore): שמירת החשבונות וכל נתוני האפליקציה, בשרתים של Google. <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener">מדיניות הפרטיות של Firebase</a>.</li>
 <li><b>Google Gemini</b> (דרך Firebase AI Logic): משמש רק את המורה, לכתיבת חומר לימוד ולסידור קבצים שהמורה מעלה. תשובות של תלמידים לא נשלחות ל-AI.</li>
 <li><b>ntfy.sh</b>: אם המורה הפעיל התראות לטלפון, נשלחת אליו התראה קצרה (למשל "נועה הגישה תרגיל"), שכוללת את השם הפרטי של התלמיד.</li>
+<li><b>התראות Push</b> (Firebase Cloud Messaging של Google, דרך שרת קטן ב-Cloudflare Workers): אם משתמש הפעיל התראות, נשמרת כתובת התראות של המכשיר שלו, והשרת שולח אליה התראה קצרה (למשל "המורה בדק את התרגיל"). השרת לא שומר את ההתראות. אפשר לכבות בכל רגע בהגדרות, והכתובת נמחקת יחד עם החשבון.</li>
+<li><b>Google reCAPTCHA</b> (דרך Firebase App Check): בודק ברקע שהגישה לנתונים מגיעה מהאפליקציה עצמה ולא מתוכנה זדונית. חלים עליו <a href="https://policies.google.com/privacy">מדיניות הפרטיות</a> ו<a href="https://policies.google.com/terms">תנאי השימוש</a> של Google.</li>
 <li><b>GitHub Pages</b>: אחסון קובצי האפליקציה. <b>Google Fonts</b>: הגופן של האפליקציה. שני השירותים מקבלים, כמו כל אתר, את כתובת ה-IP של המכשיר.</li>
 </ul>
 </section>

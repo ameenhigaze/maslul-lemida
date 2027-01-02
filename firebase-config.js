@@ -14,3 +14,6 @@ export const aiModels = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3.5-
 // התראות Push. url = כתובת השרת ב-Cloudflare (push-worker), vapidKey = מפתח Web Push מ-Firebase (ציבורי, לא סודי).
 // כל עוד הם ריקים, כפתור ההתראות לא מופיע והאפליקציה עובדת כרגיל.
 export const pushConfig = { url: 'https://maslul-push.ameenhigaze.workers.dev/', vapidKey: 'BLI0fPyLIf2paroRYaDolLwythioAM7JyccidxEmAzlPB8GcM1iAVyuEfOFNTmJbidrsfXLnuOAfAX2S_5jfXSA' };
+
+// App Check (הגנה מפני גישה שלא מהאפליקציה). siteKey = מפתח האתר של reCAPTCHA v3 (ציבורי, לא סודי). ריק = כבוי.
+export const appCheck = { siteKey: '' };
