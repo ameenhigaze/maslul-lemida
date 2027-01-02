@@ -38,6 +38,7 @@ const other = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modul
 [st] = await call(await sign({ alg: 'RS256', kid: 'k1' }, claims('T1'), other.privateKey), { to: ['S1'], title: 'x' }); ok(st === 401, 'forged signature → 401');
 const unsignedTok = b64u(JSON.stringify({ alg: 'none' })) + '.' + b64u(JSON.stringify(claims('T1'))) + '.';
 [st] = await call(unsignedTok, { to: ['S1'], title: 'x' }); ok(st === 401, 'unsigned (emulator-style) token refused in production → 401');
+[st] = await call('a.b.c', { to: ['S1'], title: 'x' }); ok(st === 401, 'garbage token → 401');
 [st, j] = await call(await sign({ alg: 'RS256', kid: 'k1' }, claims('X9')), { to: ['S1'], title: 'x' }); ok(st === 200 && j.denied === 1 && j.sent === 0, 'stranger → student is denied ' + JSON.stringify(j));
 [st, j] = await call(await sign({ alg: 'RS256', kid: 'k1' }, claims('S1')), { to: ['T1'], title: 'עזרה' }); ok(st === 200 && j.denied === 0, 'student → own teacher allowed ' + JSON.stringify(j));
 ok(calls.oauth === 1, 'access token is cached between requests');

@@ -67,7 +67,7 @@ const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') +
 const unauthorized = m => Object.assign(new Error(m), { status: 401 });
 async function verifyIdToken(tok, env) {
   const parts = tok.split('.'); if (parts.length !== 3) throw unauthorized('token');
-  const head = JSON.parse(new TextDecoder().decode(b64u(parts[0]))), p = JSON.parse(new TextDecoder().decode(b64u(parts[1])));
+  let head, p; try { head = JSON.parse(new TextDecoder().decode(b64u(parts[0]))); p = JSON.parse(new TextDecoder().decode(b64u(parts[1]))); } catch { throw unauthorized('malformed'); }
   const pid = env.PROJECT_ID, now = Date.now() / 1000;
   if (env.EMULATOR) { if (!p.user_id && !p.sub) throw unauthorized('emu token'); return p.user_id || p.sub; } // אמולטור מקומי לבדיקות: טוקן לא חתום
   if (head.alg !== 'RS256' || p.aud !== pid || p.iss !== 'https://securetoken.google.com/' + pid || !p.sub || p.exp < now || p.iat > now + 300) throw unauthorized('claims');
