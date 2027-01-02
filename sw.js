@@ -1,8 +1,8 @@
 // שומר את קובצי האפליקציה בטלפון: פתיחה מהירה, וגם פתיחה בלי אינטרנט.
 // הנתונים עצמם (כיתות, הגשות) לא עוברים כאן: הם הולכים ישר ל-Firebase.
 // הרשימה והגרסה מתעדכנות אוטומטית ב-content/bump.py.
-const V = '202701011514';
-const CORE = ["./", "style.css?v=202701011514", "app.js?v=202701011514", "vendor/firebase.js?h=b14443af39", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-180.png", "firebase-config.js?v=202701011514", "kinds.js?v=202701011514", "courses.js?v=202701011514", "figs.js?v=202701011514", "sims.js?v=202701011514", "art.js?v=202701011514", "practice.js?v=202701011514", "ai.js?v=202701011514", "upload.js?v=202701011514", "board.js?v=202701011514", "pneu/symbols.js?v=202701011514", "pneu/predict.js?v=202701011514", "csharp.js?v=202701011514"];
+const V = '202701020739';
+const CORE = ["./", "style.css?v=202701020739", "app.js?v=202701020739", "vendor/firebase.js?h=b14443af39", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-180.png", "firebase-config.js?v=202701020739", "kinds.js?v=202701020739", "courses.js?v=202701020739", "figs.js?v=202701020739", "sims.js?v=202701020739", "art.js?v=202701020739", "practice.js?v=202701020739", "ai.js?v=202701020739", "upload.js?v=202701020739", "board.js?v=202701020739", "pneu/symbols.js?v=202701020739", "pneu/predict.js?v=202701020739", "csharp.js?v=202701020739"];
 const NAME = 'maslul-' + V;
 self.addEventListener('install', e => { e.waitUntil(caches.open(NAME).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('maslul-') && k !== NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
